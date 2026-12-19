@@ -490,9 +490,23 @@ EFFORT_CANON = {
     "极高": "xhigh",
     "max": "max",
     "ultra": "ultra",
+    "ultracode": "ultracode",
     "persistent": "persistent",
 }
 EFFORT_WHITELIST = set(EFFORT_CANON.values())
+# Google Gemini 4 xhigh-tier models use minimal/low/medium/high/xhigh with no `max` tier;
+# third-party sites (e.g. SWE-sweep) occasionally label their top tier `(max)`.
+_GEMINI_XHIGH_ONLY_MODELS = {
+    "gemini 4 neon",
+    "gemini 4 helium",
+    "gemini 4 hydrogen",
+}
+
+
+def normalize_vendor_effort(model: str, effort: str | None) -> str | None:
+    if effort == "max" and (model or "").strip().lower() in _GEMINI_XHIGH_ONLY_MODELS:
+        return "xhigh"
+    return effort
 _DIRTY_EFFORT_RE = re.compile(
     r"(,?\s*default fallback)|(~?\s*estimated)|(~\s*estimated)",
     re.IGNORECASE,
@@ -662,13 +676,15 @@ def normalize_model_row(row: dict) -> dict:
     name_wo_effort, parsed_effort = extract_effort_from_name(raw_name)
     if not effort:
         effort = parsed_effort
+    vendor = row.get("vendor") or ""
+    canonical_model = canonicalize_model_name(name_wo_effort, vendor)
+    effort = normalize_vendor_effort(canonical_model, effort)
     if effort:
         extra["effort"] = effort
     elif "effort" in extra:
         extra["effort"] = None
-    vendor = row.get("vendor") or ""
     row = dict(row)
-    row["model"] = canonicalize_model_name(name_wo_effort, vendor)
+    row["model"] = canonical_model
     row["vendor"] = vendor
     row["extra"] = extra
     return row

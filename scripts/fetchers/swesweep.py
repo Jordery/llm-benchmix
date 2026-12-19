@@ -18,14 +18,18 @@ import re
 from bs4 import BeautifulSoup
 
 from scripts.common import (
+    canonicalize_model_name,
     extract_effort_from_name,
     fetch_text,
     find_table_near_text,
-    parse_html_table,
+    normalize_effort,
+    normalize_vendor_effort,
     to_float,
 )
 
 PAGE_URL = "https://swesweep.com/"
+
+_SLUG_EFFORT_RE = re.compile(r"-(minimal|low|medium|high|xhigh|max)/?$")
 
 # 厂商名列表，按词数从多到少排列，保证优先匹配 "Moonshot AI" 这种两个词的
 _VENDOR_SUFFIXES = [
@@ -72,14 +76,27 @@ def _canonicalize(model_part: str, vendor: str) -> str:
     return f"{base} {effort}".strip() if effort else base
 
 
+def _effort_from_href(href: str | None) -> str | None:
+    """SWE-sweep omits `(max)` from display text on a few older rows (e.g. `Astra 6` ->
+    `/model/astra-max/`, `Fable 5.1` -> `/model/fable-max/`) while keeping it in `data-href`."""
+    if not href:
+        return None
+    m = _SLUG_EFFORT_RE.search(href.strip().lower())
+    return normalize_effort(m.group(1)) if m else None
+
+
 def fetch() -> list[dict]:
     html = fetch_text(PAGE_URL)
     soup = BeautifulSoup(html, "lxml")
     table = find_table_near_text(soup, "Rank", "Model") or soup.find("table")
     if table is None:
         raise RuntimeError("页面结构变化，没找到榜单表格")
-    rows = parse_html_table(table)
-    header = [h.lower() for h in rows[0]] if rows else []
+    parsed_trs = []
+    for tr in table.find_all("tr"):
+        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"])]
+        if any(cells):
+            parsed_trs.append((cells, tr.get("data-href")))
+    header = [h.lower() for h in parsed_trs[0][0]] if parsed_trs else []
 
     def col_index(*names):
         for name in names:
@@ -92,7 +109,7 @@ def fetch() -> list[dict]:
     score_i = col_index("bugs resolved", "score")
 
     out = []
-    for row in rows[1:]:
+    for row, href in parsed_trs[1:]:
         if len(row) <= max(model_i, score_i or 0):
             continue
         score = to_float(row[score_i]) if score_i is not None else None
@@ -101,6 +118,9 @@ def fetch() -> list[dict]:
         model_part, vendor = _split_vendor(row[model_i])
         model_name = _canonicalize(model_part, vendor)
         base, effort = extract_effort_from_name(model_name)
+        if not effort:
+            effort = _effort_from_href(href)
+        effort = normalize_vendor_effort(canonicalize_model_name(base, vendor), effort)
         extra = {}
         if effort:
             extra["effort"] = effort
