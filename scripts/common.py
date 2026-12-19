@@ -296,6 +296,101 @@ def fetch_aa_rsc_array(eval_url: str, markers: list[str], min_len: int = 5) -> l
     return pool[0]
 
 
+AA_EVAL_MODELS_API = "https://artificialanalysis.ai/api/evaluations/{slug}/models"
+
+
+def _aa_label(val) -> str:
+    if isinstance(val, dict):
+        return (val.get("label") or val.get("name") or val.get("slug") or "").strip()
+    if val is None:
+        return ""
+    return str(val).strip()
+
+
+def fetch_aa_evaluation_models(eval_slug: str, min_len: int = 5) -> list[dict]:
+    """抓取 Artificial Analysis 评测页的全量模型列表 JSON。
+
+    /evaluations/<slug> 页面首屏 HTML 的 RSC payload 只内嵌约 31 条默认勾选模型；
+    前端随后调用免鉴权 JSON 接口 /api/evaluations/<slug>/models 获取全部已评测模型
+    与全部推理档位。这里直接请求该 JSON 接口，失败时直接抛错（由 save_result 保留旧的
+    全量数据），绝不静默退回到残缺的 31 条 RSC 子集。
+    """
+    api_url = AA_EVAL_MODELS_API.format(slug=eval_slug)
+    try:
+        payload = json.loads(fetch_text_browser(api_url))
+    except Exception:  # noqa: BLE001
+        payload = fetch_json(api_url)
+    if not isinstance(payload, list) or len(payload) < min_len:
+        raise RuntimeError(
+            f"AA API 返回结构异常或条数过少（{api_url}）："
+            f"type={type(payload).__name__}, len={len(payload) if isinstance(payload, list) else 'n/a'}"
+        )
+    if not _is_scored_model_array(payload):
+        sample_keys = list(payload[0].keys())[:20] if isinstance(payload[0], dict) else []
+        raise RuntimeError(
+            f"AA API 返回元素缺少 name/score 字段（{api_url}）：sample_keys={sample_keys}"
+        )
+    return payload
+
+
+def parse_aa_evaluation_rows(models_raw: list, bench_key: str) -> list[dict]:
+    """把 AA /api/evaluations/<slug>/models 返回的原始模型数组规范化为 BenchMix 行列表。
+
+    - 优先读取结构化 effort.slug，其次解析模型名括号里的档位。
+    - AA 会用 (Non-reasoning) / (Reasoning) 作为 suffix 区分非推理/推理变体（此时 effort
+      字段为 null）；若直接拼进模型名会制造伪重复条目。这里改用 release.name 去掉该后缀，
+      并将 Non-reasoning 映射为 effort="none"（与 FrontierCode 2.0 / Terminal-Bench 4.1 一致），
+      Reasoning 变体保留不带虚构档位的干净模型名。
+    """
+    out = []
+    n_total = len(models_raw)
+    n_with_score = 0
+    sample_keys = list(models_raw[0].keys())[:20] if n_total and isinstance(models_raw[0], dict) else []
+
+    for m in models_raw:
+        if not isinstance(m, dict):
+            continue
+        raw_name = _aa_label(m.get("name")) or _aa_label(m.get("shortName")) or _aa_label(m.get("slug"))
+        score = m.get("score")
+        if not raw_name or score is None or isinstance(score, bool) or not isinstance(score, (int, float)):
+            continue
+        n_with_score += 1
+
+        suffix = str(m.get("suffix") or "").strip()
+        suffix_low = suffix.lower()
+        release_name = _aa_label(m.get("release"))
+        if suffix_low in ("non-reasoning", "reasoning") and release_name:
+            base, parsed_effort = extract_effort_from_name(release_name)
+        else:
+            base, parsed_effort = extract_effort_from_name(raw_name)
+
+        effort = normalize_effort(m.get("effort")) or parsed_effort
+        if not effort and suffix_low == "non-reasoning":
+            effort = "none"
+
+        extra = {"benchmark": bench_key}
+        if effort:
+            extra["effort"] = effort
+        out.append({
+            "model": base,
+            "vendor": _aa_label(m.get("creator")),
+            "score": float(score),
+            "rank": None,
+            "extra": extra,
+        })
+
+    if not out:
+        raise RuntimeError(
+            f"解析到 0 条记录：共 {n_total} 个原始对象，{n_with_score} 个有有效 score。"
+            f"样例字段名：{sample_keys}"
+        )
+    apply_percent_scale(out)
+    out.sort(key=lambda r: (-r["score"], r["model"].lower(), r["extra"].get("effort") or ""))
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
+    return out
+
+
 def find_nested(obj, key_substr: str, _depth: int = 0):
     """在嵌套 dict/list 里递归找第一个 key 包含 key_substr 的值（忽略大小写/下划线/连字符）。"""
     if _depth > 6:

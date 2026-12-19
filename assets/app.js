@@ -12,6 +12,7 @@
 
 const STORAGE_KEY = "benchmix_state_v3";
 const DEFAULT_MIN_COVERAGE = 5;
+const MAX_WEIGHT = 30;
 
 const EFFORT_CANON = {
   none: "none",
@@ -166,8 +167,15 @@ function persistState() {
   }
 }
 
+function parseWeight(value, fallback = 0) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return clamp(Math.round(num), 0, MAX_WEIGHT);
+}
+
 function defaultWeight(bench) {
-  return PRESETS.balanced.weights[bench.id] ?? bench.default_weight ?? 10;
+  return parseWeight(PRESETS.balanced.weights[bench.id] ?? bench.default_weight ?? 10, 10);
 }
 
 function parseMinCoverage(value) {
@@ -209,7 +217,7 @@ function initState() {
   state.sortKey = base.sortKey || "composite";
   state.sortDir = base.sortDir === "asc" ? "asc" : "desc";
   for (const b of BENCHMARKS) {
-    if (!(b.id in state.weights)) state.weights[b.id] = defaultWeight(b);
+    state.weights[b.id] = parseWeight(state.weights[b.id], defaultWeight(b));
     if (!(b.id in state.enabled)) state.enabled[b.id] = true;
   }
 }
@@ -566,7 +574,7 @@ function renderPanel() {
         <a href="${b.official_url}" target="_blank" rel="noopener">来源 ↗</a>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <input type="range" class="weight-slider" data-id="${b.id}" min="0" max="20" step="1" value="${state.weights[b.id]}" />
+        <input type="range" class="weight-slider" data-id="${b.id}" min="0" max="${MAX_WEIGHT}" step="1" value="${state.weights[b.id]}" />
         <span class="weight-value" id="weight-val-${b.id}">${state.weights[b.id]}</span>
       </div>
     `;
@@ -576,9 +584,10 @@ function renderPanel() {
   panel.querySelectorAll(".weight-slider").forEach((el) => {
     el.addEventListener("input", (e) => {
       const id = e.target.dataset.id;
-      state.weights[id] = Number(e.target.value);
+      const w = parseWeight(e.target.value, state.weights[id] ?? 0);
+      state.weights[id] = w;
       state.preset = "custom";
-      document.getElementById(`weight-val-${id}`).textContent = e.target.value;
+      document.getElementById(`weight-val-${id}`).textContent = String(w);
       persistState();
       renderPresetBar();
       renderTable();
