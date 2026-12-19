@@ -1206,6 +1206,27 @@ td.cell-score.is-best {
   flex: none;
 }
 
+.subchannel-tag {
+  position: relative;
+  top: -0.38em;
+  vertical-align: baseline;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  margin-left: 1.5px;
+  color: var(--muted-light);
+  letter-spacing: 0;
+}
+
+td.cell-score.is-best .subchannel-tag {
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+td.cell-score.has-subchannel {
+  cursor: help;
+}
+
 /* Optional Subtle Heatmap Shading */
 #leaderboard-table.heatmap-on td.cell-score[data-heat="high"] {
   background: rgba(79, 70, 229, 0.085);
@@ -1412,6 +1433,53 @@ tbody tr.effort-subrow td.composite-cell.effort-composite.missing {
   color: #94a3b8;
   font-size: 11px;
   margin: 0 0 6px;
+}
+
+.tt-sub-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 7px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-sub-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.tt-sub-label {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.tt-sub-ratio {
+  color: #64748b;
+  font-size: 10.5px;
+  font-weight: 500;
+  margin-left: 3px;
+}
+
+.tt-sub-val {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tt-sub-val.is-missing {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.tt-sub-meta {
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 500;
 }
 
 .tt-foot {

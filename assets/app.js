@@ -4,6 +4,7 @@
 // - zscore：C¹ 平移 Box-Cox 偏态矫正（主流池 p05–p95，λ_j ∈ [0, 1]）+ Huber-IRLS 联合潜因子
 //   跨榜校准 + 实证留一法噪声 τ_j^LOO + 单侧缺测惩罚（缺失质量 EB 收缩 γ=0.20 + LOO 不确定性下界 LCB κ=0.75）。
 // - minmax：传统线性拉伸（每档截断到 [0, 100]）+ 同构单侧缺测惩罚（先验为各有效榜主流池经验中位加权均值），仅供对照。
+// - 双子通道：致知在 UI 保持单列单滑块，内部自动按 60% Agentic + 40% 推理拆分为两个独立校准子通道并按比例计入覆盖（0.6 / 0.4）。
 //
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
 // 再查 config/model_aliases.json。严格按 (model, effort) 独立计分，绝不跨显式档位混分；
@@ -32,6 +33,14 @@ const MINMAX_TAU_MIN = 3.0;
 const MINMAX_TAU_MAX = 30.0;
 const MISSING_EB_GAMMA = 0.2;
 const MISSING_LCB_KAPPA = 0.75;
+
+// 双子通道配置：UI 保持单列与单滑块，内部将权重与覆盖按固定比例拆分为独立校准子通道。
+const BENCH_SUBCHANNELS = {
+  zhizhi: [
+    { id: "zhizhi_agentic", key: "agentic", label: "Agentic", tag: "A", ratio: 0.6 },
+    { id: "zhizhi_logic", key: "logic", label: "推理", tag: "R", ratio: 0.4 },
+  ],
+};
 
 const BENCH_COLORS = {
   terminal_bench_41: "#4f46e5",
@@ -485,11 +494,67 @@ function normalizeVendorEffort(canonicalDisplay, effort) {
 
 const UNLABELED_EFFORT = "__unlabeled__";
 
+function getSubchannels(benchId) {
+  return BENCH_SUBCHANNELS[benchId] || null;
+}
+
+function getScoringChannels(benchmarks) {
+  const channels = [];
+  for (let i = 0; i < benchmarks.length; i += 1) {
+    const b = benchmarks[i];
+    const subs = getSubchannels(b.id);
+    if (subs) {
+      for (let j = 0; j < subs.length; j += 1) {
+        channels.push({ ...subs[j], parentId: b.id, bench: b });
+      }
+    } else {
+      channels.push({
+        id: b.id,
+        key: null,
+        label: b.name,
+        tag: "",
+        ratio: 1,
+        parentId: b.id,
+        bench: b,
+      });
+    }
+  }
+  return channels;
+}
+
+function roundCoverage(cov) {
+  return Math.round(cov * 100) / 100;
+}
+
+function formatCoverage(cov) {
+  const rounded = Math.round(cov * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+function computeFractionalUiCoverage(scoresByBench, benchmarks) {
+  let cov = 0;
+  for (let i = 0; i < benchmarks.length; i += 1) {
+    const b = benchmarks[i];
+    const subs = getSubchannels(b.id);
+    if (subs) {
+      for (let j = 0; j < subs.length; j += 1) {
+        const v = scoresByBench[subs[j].id];
+        if (v !== undefined && Number.isFinite(v)) cov += subs[j].ratio;
+      }
+    } else {
+      const v = scoresByBench[b.id];
+      if (v !== undefined && Number.isFinite(v)) cov += 1;
+    }
+  }
+  return roundCoverage(cov);
+}
+
 function buildUnifiedTable() {
   const registry = new Map();
   for (const b of BENCHMARKS) {
     const d = DATA[b.id];
     if (!d || !Array.isArray(d.models)) continue;
+    const subs = getSubchannels(b.id);
     for (const row of d.models) {
       if (row.score === null || row.score === undefined) continue;
       const canonicalDisplay = resolveCanonicalName(row.model, row.vendor);
@@ -500,45 +565,91 @@ function buildUnifiedTable() {
         registry.set(key, {
           displayName: canonicalDisplay,
           vendor: row.vendor || "",
-          tiers: new Map(), // effort -> { [benchId]: maxScoreWithinThatEffort }
+          tiers: new Map(), // effort -> { [channelId]: maxScoreWithinThatEffort }
+          tierMeta: new Map(), // effort -> { [benchId]: metadata }
         });
       }
       const entry = registry.get(key);
       if (!entry.vendor && row.vendor) entry.vendor = row.vendor;
       if (!entry.tiers.has(effort)) entry.tiers.set(effort, {});
+      if (!entry.tierMeta.has(effort)) entry.tierMeta.set(effort, {});
       const scoresByBench = entry.tiers.get(effort);
-      if (!(b.id in scoresByBench) || row.score > scoresByBench[b.id]) {
+      const metaByBench = entry.tierMeta.get(effort);
+
+      if (subs) {
+        const extra = row.extra || {};
+        let foundSubScore = false;
+        for (let sIdx = 0; sIdx < subs.length; sIdx += 1) {
+          const sub = subs[sIdx];
+          const val = extra[sub.key];
+          if (typeof val === "number" && Number.isFinite(val)) {
+            foundSubScore = true;
+            if (!(sub.id in scoresByBench) || val > scoresByBench[sub.id]) {
+              scoresByBench[sub.id] = val;
+              if (sub.key === "agentic") {
+                metaByBench[b.id] = {
+                  observed: typeof extra.observed === "number" && Number.isFinite(extra.observed) ? extra.observed : null,
+                  totalTasks: typeof extra.total_tasks === "number" && Number.isFinite(extra.total_tasks) ? extra.total_tasks : null,
+                };
+              }
+            }
+          }
+        }
+        if (!foundSubScore && typeof row.score === "number" && Number.isFinite(row.score)) {
+          for (let sIdx = 0; sIdx < subs.length; sIdx += 1) {
+            const sub = subs[sIdx];
+            if (!(sub.id in scoresByBench) || row.score > scoresByBench[sub.id]) {
+              scoresByBench[sub.id] = row.score;
+            }
+          }
+        }
+      } else if (!(b.id in scoresByBench) || row.score > scoresByBench[b.id]) {
         scoresByBench[b.id] = row.score;
       }
     }
   }
 
-  // Attach single-entry unlabeled benchmark scores ONLY when that benchmark has zero explicit-effort
-  // rows for the model, moving them onto the model's primary flagship tier (high/xhigh/max).
+  // Attach single-entry unlabeled benchmark/subchannel scores ONLY when that channel has zero
+  // explicit-effort rows for the model, moving them onto the model's primary flagship tier (high/xhigh/max).
+  const subchannelParentById = {};
+  for (const [parentId, subs] of Object.entries(BENCH_SUBCHANNELS)) {
+    for (const sub of subs) subchannelParentById[sub.id] = parentId;
+  }
+
   for (const entry of registry.values()) {
     const unlabeled = entry.tiers.get(UNLABELED_EFFORT);
     if (!unlabeled) continue;
-    const explicitBenches = new Set();
+    const unlabeledMeta = entry.tierMeta.get(UNLABELED_EFFORT) || {};
+    const explicitChannels = new Set();
     const flagshipCandidates = [];
     for (const [effort, scoresByBench] of entry.tiers.entries()) {
       if (effort === UNLABELED_EFFORT) continue;
-      const benches = Object.keys(scoresByBench);
-      for (const bid of benches) explicitBenches.add(bid);
+      for (const chId of Object.keys(scoresByBench)) explicitChannels.add(chId);
       if (FLAGSHIP_EFFORTS.has(effort)) {
-        flagshipCandidates.push({ effort, count: benches.length });
+        flagshipCandidates.push({
+          effort,
+          count: computeFractionalUiCoverage(scoresByBench, BENCHMARKS),
+        });
       }
     }
     if (!flagshipCandidates.length) continue;
-    const loneBenches = Object.entries(unlabeled).filter(([bid]) => !explicitBenches.has(bid));
-    if (!loneBenches.length) continue;
+    const loneChannels = Object.entries(unlabeled).filter(([chId]) => !explicitChannels.has(chId));
+    if (!loneChannels.length) continue;
     flagshipCandidates.sort((a, b) => b.count - a.count || effortRank(b.effort) - effortRank(a.effort));
-    const targetScores = entry.tiers.get(flagshipCandidates[0].effort);
-    for (const [bid, score] of loneBenches) {
-      targetScores[bid] = score;
-      delete unlabeled[bid];
+    const targetEffort = flagshipCandidates[0].effort;
+    const targetScores = entry.tiers.get(targetEffort);
+    const targetMeta = entry.tierMeta.get(targetEffort);
+    for (const [chId, score] of loneChannels) {
+      targetScores[chId] = score;
+      delete unlabeled[chId];
+      const parentId = subchannelParentById[chId];
+      if (parentId && unlabeledMeta[parentId] && !targetMeta[parentId]) {
+        targetMeta[parentId] = unlabeledMeta[parentId];
+      }
     }
     if (Object.keys(unlabeled).length === 0) {
       entry.tiers.delete(UNLABELED_EFFORT);
+      entry.tierMeta.delete(UNLABELED_EFFORT);
     }
   }
 
@@ -630,35 +741,36 @@ function minmaxScore(raw, stat) {
 }
 
 function computeStatsByBenchmark(registry) {
-  // Build one best raw score per (model, benchmark) so multi-effort models don't skew scale stats.
+  // Build one best raw score per (model, scoring channel) so multi-effort models don't skew scale stats.
+  const channels = getScoringChannels(BENCHMARKS);
+  const benchIds = channels.map((c) => c.id);
   const bestByModel = [];
   for (const entry of registry.values()) {
     const best = {};
     for (const scoresByBench of entry.tiers.values()) {
-      for (const [benchId, v] of Object.entries(scoresByBench)) {
-        if (v !== undefined && Number.isFinite(v) && (!(benchId in best) || v > best[benchId])) {
-          best[benchId] = v;
+      for (const [channelId, v] of Object.entries(scoresByBench)) {
+        if (v !== undefined && Number.isFinite(v) && (!(channelId in best) || v > best[channelId])) {
+          best[channelId] = v;
         }
       }
     }
-    const count = Object.keys(best).length;
+    const count = computeFractionalUiCoverage(best, BENCHMARKS);
     if (count > 0) bestByModel.push({ best, count });
   }
 
   // Stage 1: Fit C¹ Shifted Box-Cox (p05–p95, λ_j ∈ [0, 1]) & Min-Max scale on mainstream anchors.
   const stats = {};
-  const benchIds = BENCHMARKS.map((b) => b.id);
-  for (const b of BENCHMARKS) {
+  for (const ch of channels) {
     const allValues = [];
     const mainstreamValues = [];
     for (const m of bestByModel) {
-      if (b.id in m.best) {
-        allValues.push(m.best[b.id]);
-        if (m.count >= ANCHOR_MIN_BENCHMARKS) mainstreamValues.push(m.best[b.id]);
+      if (ch.id in m.best) {
+        allValues.push(m.best[ch.id]);
+        if (m.count >= ANCHOR_MIN_BENCHMARKS - 1e-9) mainstreamValues.push(m.best[ch.id]);
       }
     }
     if (!allValues.length) {
-      stats[b.id] = {
+      stats[ch.id] = {
         min: 0,
         max: 0,
         bcLo: 0,
@@ -686,7 +798,7 @@ function computeStatsByBenchmark(registry) {
         : [50];
     const minmaxMed = median(minmaxScaleValues) ?? 50;
 
-    stats[b.id] = {
+    stats[ch.id] = {
       min,
       max,
       bcLo: bc.lo,
@@ -703,11 +815,11 @@ function computeStatsByBenchmark(registry) {
   }
 
   // Stage 2: Huber-IRLS Joint Latent-Factor calibration T_{λ_j}(x_{ij}) ≈ a_j θ_i + b_j.
-  const mainstreamPool = bestByModel.filter((m) => m.count >= ANCHOR_MIN_BENCHMARKS);
+  const mainstreamPool = bestByModel.filter((m) => m.count >= ANCHOR_MIN_BENCHMARKS - 1e-9);
   const anchorPool =
     mainstreamPool.length >= ANCHOR_MIN_POOL
       ? mainstreamPool
-      : bestByModel.filter((m) => m.count >= 2);
+      : bestByModel.filter((m) => m.count >= 2 - 1e-9);
   const nModels = anchorPool.length;
 
   if (nModels >= 3) {
@@ -923,7 +1035,8 @@ function compositeFromScores(
   scoresByBench,
   activeBenchmarks,
   stats,
-  totalActiveWeight
+  totalActiveWeight,
+  activeChannelsOverride = null
 ) {
   const isMinmax = state.method === "minmax";
   const totalW = totalActiveWeight > 0 ? totalActiveWeight : 0;
@@ -938,6 +1051,8 @@ function compositeFromScores(
         ? 10
         : 0.4;
 
+  const channels = activeChannelsOverride || getScoringChannels(activeBenchmarks);
+
   let weightedSum = 0;
   let weightTotal = 0;
   let coverage = 0;
@@ -945,10 +1060,10 @@ function compositeFromScores(
   let obsNoiseNum = 0;
   let missNoiseSumSq = 0;
 
-  for (let i = 0; i < activeBenchmarks.length; i += 1) {
-    const b = activeBenchmarks[i];
-    const id = b.id;
-    const w = Number(state.weights[id]) || 0;
+  for (let i = 0; i < channels.length; i += 1) {
+    const ch = channels[i];
+    const id = ch.id;
+    const w = (Number(state.weights[ch.parentId]) || 0) * ch.ratio;
     if (w <= 0) continue;
     const s = stats[id];
     const tau = isMinmax
@@ -959,7 +1074,23 @@ function compositeFromScores(
         ? s.tauLOO
         : 0.4;
     const w2t2 = w * w * tau * tau;
-    const raw = scoresByBench[id];
+
+    let raw = scoresByBench[id];
+    if (raw === undefined && ch.parentId !== id) {
+      const subs = getSubchannels(ch.parentId);
+      let anySubPresent = false;
+      if (subs) {
+        for (let sIdx = 0; sIdx < subs.length; sIdx += 1) {
+          const sv = scoresByBench[subs[sIdx].id];
+          if (sv !== undefined && Number.isFinite(sv)) {
+            anySubPresent = true;
+            break;
+          }
+        }
+      }
+      if (!anySubPresent) raw = scoresByBench[ch.parentId];
+    }
+
     if (raw === undefined || !Number.isFinite(raw)) {
       missNoiseSumSq += w2t2;
       continue;
@@ -969,9 +1100,10 @@ function compositeFromScores(
     weightTotal += w;
     obsNoiseNum += w2t2;
     if (isMinmax) obsPriorSum += w * (s && Number.isFinite(s.minmaxMed) ? s.minmaxMed : 50);
-    coverage += 1;
+    coverage += ch.ratio;
   }
 
+  coverage = roundCoverage(coverage);
   if (weightTotal <= 0) return { composite: null, coverage: 0 };
   const meanScore = weightedSum / weightTotal;
   const wMiss = Math.max(0, totalW - weightTotal);
@@ -1011,6 +1143,59 @@ function compositeFromScores(
   };
 }
 
+function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS) {
+  const subs = getSubchannels(benchId);
+  if (!subs) {
+    const raw = scoresByBench[benchId];
+    if (raw === undefined || !Number.isFinite(raw)) return null;
+    return { raw, sortVal: raw, tag: "", isSubchannel: false };
+  }
+  const observedSubs = [];
+  for (let i = 0; i < subs.length; i += 1) {
+    const sub = subs[i];
+    const val = scoresByBench[sub.id];
+    if (val !== undefined && Number.isFinite(val)) {
+      observedSubs.push({ sub, val });
+    }
+  }
+  if (!observedSubs.length) {
+    const fallback = scoresByBench[benchId];
+    if (fallback !== undefined && Number.isFinite(fallback)) {
+      return { raw: fallback, sortVal: fallback, tag: "", isSubchannel: false };
+    }
+    return null;
+  }
+  let raw = 0;
+  let ratioSum = 0;
+  let zSum = 0;
+  for (let i = 0; i < observedSubs.length; i += 1) {
+    const { sub, val } = observedSubs[i];
+    raw += sub.ratio * val;
+    ratioSum += sub.ratio;
+    const z = stats && stats[sub.id] ? calibratedZScore(val, stats[sub.id]) : 0;
+    zSum += sub.ratio * z;
+  }
+  raw /= ratioSum;
+  const sortVal = zSum / ratioSum;
+  const tag = observedSubs.length === 1 ? observedSubs[0].sub.tag : "";
+  const meta = (tierMeta && tierMeta[benchId]) || {};
+  const subValues = {};
+  for (let i = 0; i < subs.length; i += 1) {
+    const sub = subs[i];
+    const v = scoresByBench[sub.id];
+    subValues[sub.key] = v !== undefined && Number.isFinite(v) ? v : null;
+  }
+  return {
+    raw,
+    sortVal,
+    tag,
+    isSubchannel: true,
+    subValues,
+    observed: typeof meta.observed === "number" && Number.isFinite(meta.observed) ? meta.observed : null,
+    totalTasks: typeof meta.totalTasks === "number" && Number.isFinite(meta.totalTasks) ? meta.totalTasks : null,
+  };
+}
+
 function compareTiers(a, b) {
   const compDiff = (b.composite ?? -Infinity) - (a.composite ?? -Infinity);
   if (compDiff !== 0) return compDiff;
@@ -1026,6 +1211,7 @@ function computeRows(registry, stats) {
   const enabledBenchmarks = getEnabledBenchmarks();
   const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
   if (!activeBenchmarks.length) return [];
+  const activeChannels = getScoringChannels(activeBenchmarks);
   const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
   let totalActiveWeight = 0;
   for (let i = 0; i < activeBenchmarks.length; i += 1) {
@@ -1040,13 +1226,15 @@ function computeRows(registry, stats) {
         scoresByBench,
         activeBenchmarks,
         stats,
-        totalActiveWeight
+        totalActiveWeight,
+        activeChannels
       );
-      if (coverage <= 0 || coverage < effectiveMinCoverage) continue;
+      if (coverage <= 0 || coverage < effectiveMinCoverage - 1e-9) continue;
       qualifyingTiers.push({
         effort,
         displayLabel: effort === UNLABELED_EFFORT ? "未标注" : effort,
         scoresByBench,
+        tierMeta: (entry.tierMeta && entry.tierMeta.get(effort)) || {},
         composite,
         coverage,
       });
@@ -1061,6 +1249,7 @@ function computeRows(registry, stats) {
       winningEffort: winner.effort,
       winningEffortLabel: winner.displayLabel,
       scoresByBench: winner.scoresByBench,
+      tierMeta: winner.tierMeta,
       composite: winner.composite,
       coverage: winner.coverage,
       qualifyingTiers,
@@ -1070,21 +1259,28 @@ function computeRows(registry, stats) {
   return rows;
 }
 
-function sortRows(rows) {
+function sortRows(rows, stats = STATS) {
   const dir = state.sortDir === "asc" ? 1 : -1;
+  const sortKey = state.sortKey;
+  const sortIsSubchannel = Boolean(getSubchannels(sortKey));
   return rows.slice().sort((a, b) => {
     let av, bv;
-    if (state.sortKey === "composite") {
+    if (sortKey === "composite") {
       av = a.composite ?? -Infinity;
       bv = b.composite ?? -Infinity;
-    } else if (state.sortKey === "coverage") {
+    } else if (sortKey === "coverage") {
       av = a.coverage;
       bv = b.coverage;
-    } else if (state.sortKey === "name") {
+    } else if (sortKey === "name") {
       return dir * a.displayName.localeCompare(b.displayName);
+    } else if (sortIsSubchannel) {
+      const ca = getBenchCellInfo(a.scoresByBench, a.tierMeta, sortKey, stats);
+      const cb = getBenchCellInfo(b.scoresByBench, b.tierMeta, sortKey, stats);
+      av = ca ? ca.sortVal : -Infinity;
+      bv = cb ? cb.sortVal : -Infinity;
     } else {
-      av = a.scoresByBench[state.sortKey] ?? -Infinity;
-      bv = b.scoresByBench[state.sortKey] ?? -Infinity;
+      av = a.scoresByBench[sortKey] ?? -Infinity;
+      bv = b.scoresByBench[sortKey] ?? -Infinity;
     }
     if (av === bv) {
       return (b.composite ?? -Infinity) - (a.composite ?? -Infinity);
@@ -1493,10 +1689,25 @@ function setupSearchAndControls() {
   }
 }
 
-/* ---------- Floating Benchmark Header Tooltip ---------- */
+/* ---------- Floating Benchmark Header & Subchannel Cell Tooltip ---------- */
 function hideBenchTooltip() {
   const tip = document.getElementById("bench-tooltip");
   if (tip) tip.classList.add("hidden");
+}
+
+function positionFloatingTooltip(anchor, tip) {
+  tip.classList.remove("hidden");
+  const rect = anchor.getBoundingClientRect();
+  const tipRect = tip.getBoundingClientRect();
+  const pad = 10;
+  let left = rect.left + rect.width / 2 - tipRect.width / 2;
+  left = clamp(left, pad, window.innerWidth - tipRect.width - pad);
+  let top = rect.bottom + 8;
+  if (top + tipRect.height > window.innerHeight - pad) {
+    top = Math.max(pad, rect.top - tipRect.height - 8);
+  }
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
 }
 
 function showBenchTooltip(th, bench, idx) {
@@ -1527,31 +1738,61 @@ function showBenchTooltip(th, bench, idx) {
     </div>
   `;
 
-  tip.classList.remove("hidden");
-  const rect = th.getBoundingClientRect();
-  const tipRect = tip.getBoundingClientRect();
-  const pad = 10;
-  let left = rect.left + rect.width / 2 - tipRect.width / 2;
-  left = clamp(left, pad, window.innerWidth - tipRect.width - pad);
-  let top = rect.bottom + 8;
-  if (top + tipRect.height > window.innerHeight - pad) {
-    top = Math.max(pad, rect.top - tipRect.height - 8);
-  }
-  tip.style.left = `${Math.round(left)}px`;
-  tip.style.top = `${Math.round(top)}px`;
+  positionFloatingTooltip(th, tip);
 }
 
-function buildColumnDistributions(rows, enabledBenchmarks) {
+function showSubchannelTooltip(td, payload) {
+  const tip = document.getElementById("bench-tooltip");
+  if (!tip || !payload) return;
+  const { bench, benchIdx, modelName, effortLabel, cellInfo } = payload;
+  const subs = getSubchannels(bench.id);
+  if (!subs) return;
+  const meta = benchMeta(bench);
+  const rowsHtml = subs
+    .map((sub) => {
+      const val = cellInfo.subValues ? cellInfo.subValues[sub.key] : null;
+      const hasVal = typeof val === "number" && Number.isFinite(val);
+      let taskNote = "";
+      if (hasVal && sub.key === "agentic" && cellInfo.observed !== null) {
+        taskNote =
+          cellInfo.totalTasks !== null
+            ? ` <span class="tt-sub-meta">(${cellInfo.observed}/${cellInfo.totalTasks} 题)</span>`
+            : ` <span class="tt-sub-meta">(${cellInfo.observed} 题)</span>`;
+      }
+      return `
+        <div class="tt-sub-row">
+          <span class="tt-sub-label">${escapeHTML(sub.label)} <span class="tt-sub-ratio">${Math.round(sub.ratio * 100)}%</span></span>
+          <span class="tt-sub-val${hasVal ? "" : " is-missing"}">${hasVal ? `${fmt(val, bench)}${taskNote}` : "—"}</span>
+        </div>
+      `;
+    })
+    .join("");
+
+  tip.innerHTML = `
+    <div class="tt-head">
+      <span class="tt-swatch" style="background:${benchColor(bench, benchIdx)}"></span>
+      <span class="tt-title">${escapeHTML(meta.shortName)} · ${escapeHTML(modelName)} (${escapeHTML(effortLabel)})</span>
+    </div>
+    <div class="tt-sub-rows">${rowsHtml}</div>
+    <div class="tt-foot">
+      <span>内部按 60% Agentic + 40% 推理独立校准</span>
+    </div>
+  `;
+
+  positionFloatingTooltip(td, tip);
+}
+
+function buildColumnDistributions(rows, enabledBenchmarks, stats) {
   const bestByBench = {};
   const quantilesByBench = {};
   for (const b of enabledBenchmarks) {
     const vals = [];
     let best = -Infinity;
     for (const r of rows) {
-      const v = r.scoresByBench[b.id];
-      if (v !== undefined && Number.isFinite(v)) {
-        vals.push(v);
-        if (v > best) best = v;
+      const info = getBenchCellInfo(r.scoresByBench, r.tierMeta, b.id, stats);
+      if (info && Number.isFinite(info.sortVal)) {
+        vals.push(info.sortVal);
+        if (info.sortVal > best) best = info.sortVal;
       }
     }
     bestByBench[b.id] = vals.length ? best : null;
@@ -1569,12 +1810,62 @@ function buildColumnDistributions(rows, enabledBenchmarks) {
   return { bestByBench, quantilesByBench };
 }
 
-function heatBucket(raw, quantiles) {
-  if (raw === undefined || !quantiles) return "";
-  if (raw >= quantiles.p80) return "high";
-  if (raw >= quantiles.p55) return "mid-high";
-  if (raw <= quantiles.p20) return "low";
+function heatBucket(val, quantiles) {
+  if (val === undefined || val === null || !Number.isFinite(val) || !quantiles) return "";
+  if (val >= quantiles.p80) return "high";
+  if (val >= quantiles.p55) return "mid-high";
+  if (val <= quantiles.p20) return "low";
   return "";
+}
+
+function renderBenchCell(
+  bench,
+  benchIdx,
+  cellInfo,
+  bestByBench,
+  quantilesByBench,
+  includeHeat,
+  subTipRegistry,
+  modelName,
+  effortLabel
+) {
+  const isZeroWeight = (Number(state.weights[bench.id]) || 0) <= 0;
+  const isMissing = !cellInfo;
+  const isBest =
+    !isMissing &&
+    bestByBench[bench.id] !== null &&
+    Math.abs(cellInfo.sortVal - bestByBench[bench.id]) < 1e-9;
+  const heat = includeHeat && !isMissing ? heatBucket(cellInfo.sortVal, quantilesByBench[bench.id]) : "";
+  const isSub = Boolean(!isMissing && cellInfo.isSubchannel);
+  const cls = [
+    "cell-score",
+    isMissing ? "missing" : "",
+    isZeroWeight ? "is-zero-weight" : "",
+    isBest ? "is-best" : "",
+    isSub ? "has-subchannel" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const heatAttr = heat ? ` data-heat="${heat}"` : "";
+  let tipAttr = "";
+  if (isSub && subTipRegistry) {
+    const tipId = subTipRegistry.length;
+    subTipRegistry.push({ bench, benchIdx, modelName, effortLabel, cellInfo });
+    tipAttr = ` data-sub-tip="${tipId}"`;
+  }
+  let content = "—";
+  if (!isMissing) {
+    const numStr = fmt(cellInfo.raw, bench);
+    const tagHtml = cellInfo.tag ? `<sup class="subchannel-tag">${escapeHTML(cellInfo.tag)}</sup>` : "";
+    if (isBest) {
+      content = `<span class="score-wrap"><span class="best-dot" title="该榜最高分"></span><span>${numStr}${tagHtml}</span></span>`;
+    } else if (tagHtml) {
+      content = `<span class="score-wrap"><span>${numStr}${tagHtml}</span></span>`;
+    } else {
+      content = numStr;
+    }
+  }
+  return `<td class="${cls}"${heatAttr}${tipAttr}>${content}</td>`;
 }
 
 function matchesFilter(row) {
@@ -1627,25 +1918,34 @@ function sortArrowMarkup(sortKey) {
   return `<span class="sort-indicator is-idle" aria-hidden="true">${sortKey === "name" ? "↑" : "↓"}</span>`;
 }
 
-function renderEffortSubRows(row, enabledBenchmarks, activeCount, bestByBench) {
+function renderEffortSubRows(
+  row,
+  enabledBenchmarks,
+  benchIndexMap,
+  activeCount,
+  bestByBench,
+  stats,
+  subTipRegistry
+) {
   if (!row.hasMultipleEfforts || !row.qualifyingTiers || row.qualifyingTiers.length < 2) return "";
   const totalTiers = row.qualifyingTiers.length;
   return row.qualifyingTiers
     .map((tier, idx) => {
       const cells = enabledBenchmarks
         .map((b) => {
-          const raw = tier.scoresByBench[b.id];
-          const isZeroWeight = (Number(state.weights[b.id]) || 0) <= 0;
-          const isBest = raw !== undefined && bestByBench[b.id] !== null && Math.abs(raw - bestByBench[b.id]) < 1e-9;
-          const cls = [
-            "cell-score",
-            raw === undefined ? "missing" : "",
-            isZeroWeight ? "is-zero-weight" : "",
-            isBest ? "is-best" : "",
-          ]
-            .filter(Boolean)
-            .join(" ");
-          return `<td class="${cls}">${raw === undefined ? "—" : fmt(raw, b)}</td>`;
+          const bIdx = benchIndexMap.get(b.id) ?? 0;
+          const cellInfo = getBenchCellInfo(tier.scoresByBench, tier.tierMeta, b.id, stats);
+          return renderBenchCell(
+            b,
+            bIdx,
+            cellInfo,
+            bestByBench,
+            null,
+            false,
+            subTipRegistry,
+            row.displayName,
+            tier.displayLabel
+          );
         })
         .join("");
       const compositeClass =
@@ -1660,6 +1960,10 @@ function renderEffortSubRows(row, enabledBenchmarks, activeCount, bestByBench) {
         .filter(Boolean)
         .join(" ");
       const winnerBadge = idx === 0 ? `<span class="subrow-winner-tag">主榜</span>` : "";
+      const tierCovCls =
+        Math.abs(tier.coverage - activeCount) < 1e-9 && activeCount > 0
+          ? "coverage-tag is-full"
+          : "coverage-tag";
       return `
         <tr class="${rowClasses}" data-parent-key="${row.key}" data-effort="${escapeHTML(tier.effort)}">
           <td class="col-rank"></td>
@@ -1672,7 +1976,7 @@ function renderEffortSubRows(row, enabledBenchmarks, activeCount, bestByBench) {
           </td>
           <td class="${compositeClass}">${fmt(tier.composite)}</td>
           ${cells}
-          <td class="coverage-tag">${tier.coverage}/${activeCount}</td>
+          <td class="${tierCovCls}">${formatCoverage(tier.coverage)}/${activeCount}</td>
         </tr>
       `;
     })
@@ -1683,7 +1987,7 @@ function renderTable() {
   hideBenchTooltip();
   const registry = REGISTRY || buildUnifiedTable();
   const stats = STATS || computeStatsByBenchmark(registry);
-  const allRows = sortRows(computeRows(registry, stats));
+  const allRows = sortRows(computeRows(registry, stats), stats);
   const enabledBenchmarks = getEnabledBenchmarks();
   const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
   const activeCount = activeBenchmarks.length;
@@ -1741,7 +2045,7 @@ function renderTable() {
         `;
       })
       .join("")}
-    <th class="col-coverage is-sortable" data-sort="coverage" scope="col" title="在当前权重 > 0% 的有效榜单中覆盖的数量">
+    <th class="col-coverage is-sortable" data-sort="coverage" scope="col" title="在当前权重 > 0% 的有效榜单中覆盖的数量（致知双子通道按 0.6 Agentic + 0.4 推理计入覆盖）">
       <div class="th-stack">
         <span class="th-title-row"><span class="th-label">覆盖</span>${sortArrowMarkup("coverage")}</span>
         <span class="th-sub">/${activeCount}</span>
@@ -1775,8 +2079,13 @@ function renderTable() {
   const rankedRows = allRows.map((r, i) => ({ ...r, rank: i + 1 }));
   const visibleRows = rankedRows.filter(matchesFilter);
 
-  const { bestByBench, quantilesByBench } = buildColumnDistributions(allRows, enabledBenchmarks);
+  const { bestByBench, quantilesByBench } = buildColumnDistributions(
+    allRows,
+    enabledBenchmarks,
+    stats
+  );
   const isDefaultRankOrder = state.sortKey === "composite" && state.sortDir === "desc";
+  const subTipRegistry = [];
 
   const tbody = document.getElementById("tbody");
   if (!allRows.length) {
@@ -1820,29 +2129,19 @@ function renderTable() {
         const isExpanded = Boolean(state.expanded[r.key]);
         const cells = enabledBenchmarks
           .map((b) => {
-            const raw = r.scoresByBench[b.id];
-            const isZeroWeight = (Number(state.weights[b.id]) || 0) <= 0;
-            const isBest =
-              raw !== undefined &&
-              bestByBench[b.id] !== null &&
-              Math.abs(raw - bestByBench[b.id]) < 1e-9;
-            const heat = heatBucket(raw, quantilesByBench[b.id]);
-            const cls = [
-              "cell-score",
-              raw === undefined ? "missing" : "",
-              isZeroWeight ? "is-zero-weight" : "",
-              isBest ? "is-best" : "",
-            ]
-              .filter(Boolean)
-              .join(" ");
-            const heatAttr = heat ? ` data-heat="${heat}"` : "";
-            const content =
-              raw === undefined
-                ? "—"
-                : isBest
-                  ? `<span class="score-wrap"><span class="best-dot" title="该榜最高分"></span><span>${fmt(raw, b)}</span></span>`
-                  : fmt(raw, b);
-            return `<td class="${cls}"${heatAttr}>${content}</td>`;
+            const bIdx = benchIndexMap.get(b.id) ?? 0;
+            const cellInfo = getBenchCellInfo(r.scoresByBench, r.tierMeta, b.id, stats);
+            return renderBenchCell(
+              b,
+              bIdx,
+              cellInfo,
+              bestByBench,
+              quantilesByBench,
+              true,
+              subTipRegistry,
+              r.displayName,
+              r.winningEffortLabel
+            );
           })
           .join("");
 
@@ -1868,7 +2167,10 @@ function renderTable() {
           isDefaultRankOrder && r.rank <= 3 ? `rank-num rank-${r.rank}` : "rank-num";
         const rowCls =
           isDefaultRankOrder && r.rank === 1 ? "model-main-row rank-1-row" : "model-main-row";
-        const covCls = r.coverage === activeCount && activeCount > 0 ? "coverage-tag is-full" : "coverage-tag";
+        const covCls =
+          Math.abs(r.coverage - activeCount) < 1e-9 && activeCount > 0
+            ? "coverage-tag is-full"
+            : "coverage-tag";
         const modelTdCls = r.hasMultipleEfforts ? "col-model model-name is-expandable" : "col-model model-name";
 
         const mainRow = `
@@ -1888,11 +2190,19 @@ function renderTable() {
             </td>
             <td class="composite-cell">${fmt(r.composite)}</td>
             ${cells}
-            <td class="${covCls}">${r.coverage}/${activeCount}</td>
+            <td class="${covCls}">${formatCoverage(r.coverage)}/${activeCount}</td>
           </tr>
         `;
         const detailRows = isExpanded
-          ? renderEffortSubRows(r, enabledBenchmarks, activeCount, bestByBench)
+          ? renderEffortSubRows(
+              r,
+              enabledBenchmarks,
+              benchIndexMap,
+              activeCount,
+              bestByBench,
+              stats,
+              subTipRegistry
+            )
           : "";
         return mainRow + detailRows;
       })
@@ -1910,6 +2220,14 @@ function renderTable() {
         if (window.getSelection && window.getSelection().toString()) return;
         toggleKey(td.dataset.expandKey);
       });
+    });
+
+    tbody.querySelectorAll("td.has-subchannel").forEach((td) => {
+      const tipId = Number(td.dataset.subTip);
+      const payload = subTipRegistry[tipId];
+      if (!payload) return;
+      td.addEventListener("mouseenter", () => showSubchannelTooltip(td, payload));
+      td.addEventListener("mouseleave", hideBenchTooltip);
     });
   }
 
