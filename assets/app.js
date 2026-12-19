@@ -47,6 +47,62 @@ const BENCH_COLOR_FALLBACK = [
   "#14b8a6",
 ];
 
+const BENCH_UI_META = {
+  terminal_bench_41: { shortName: "TB 4.1", colWeight: 0.92, categoryLabel: "编程 Agent" },
+  frontiercode_2_0: { shortName: "FrontierCode", colWeight: 1.15, categoryLabel: "编程 Agent" },
+  swesweep: { shortName: "SWE-sweep", colWeight: 1.06, categoryLabel: "编程 Agent" },
+  modeldial_coding: { shortName: "ModelDial", colWeight: 1.02, categoryLabel: "编程 Agent" },
+  hle_diamond: { shortName: "HLE-D", colWeight: 0.88, categoryLabel: "硬核推理" },
+  terminal_bench_science_01: { shortName: "TB-Sci", colWeight: 0.88, categoryLabel: "科学 Agent" },
+  zhizhi: { shortName: "致知", colWeight: 0.84, categoryLabel: "硬核推理" },
+  octathlon: { shortName: "十项全能", colWeight: 0.98, categoryLabel: "综合实践" },
+  agent_arena: { shortName: "Agent Arena", colWeight: 1.25, categoryLabel: "人类盲评" },
+  arenaofbias_curated: { shortName: "亿模亿样", colWeight: 1.02, categoryLabel: "前端盲评" },
+};
+
+const CATEGORY_LABELS = {
+  "coding-agent": "编程 Agent",
+  "knowledge-reasoning": "硬核推理",
+  "science-agent": "科学 Agent",
+  "general-agent": "综合实践",
+  "human-arena": "人类盲评",
+  "frontend-arena": "前端盲评",
+};
+
+const VENDOR_COLORS = {
+  OpenAI: "#10a37f",
+  Anthropic: "#d97757",
+  Google: "#2563eb",
+  DeepSeek: "#4f46e5",
+  Alibaba: "#f97316",
+  "Z.ai": "#0891b2",
+  MiniMax: "#e11d48",
+  "Moonshot AI": "#1e293b",
+  xAI: "#0f172a",
+  Meta: "#0284c7",
+  Mistral: "#ea580c",
+  Tencent: "#1d4ed8",
+  Xiaomi: "#ff6700",
+  StepFun: "#7c3aed",
+  Amazon: "#d97706",
+  "Thinking Machines Lab": "#6366f1",
+  Reflection: "#059669",
+};
+
+const FEATURED_VENDORS = [
+  { id: "all", label: "全部" },
+  { id: "OpenAI", label: "OpenAI" },
+  { id: "Anthropic", label: "Anthropic" },
+  { id: "Google", label: "Google" },
+  { id: "DeepSeek", label: "DeepSeek" },
+  { id: "Z.ai", label: "Z.ai" },
+  { id: "MiniMax", label: "MiniMax" },
+  { id: "other", label: "其他" },
+];
+const FEATURED_VENDOR_IDS = new Set(
+  FEATURED_VENDORS.filter((v) => v.id !== "all" && v.id !== "other").map((v) => v.id)
+);
+
 const EFFORT_CANON = {
   none: "none",
   minimal: "minimal",
@@ -173,8 +229,23 @@ let state = {
   preset: "balanced",
 };
 
+const uiFilter = {
+  query: "",
+  vendor: "all",
+  heatmap: false,
+};
+
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
+}
+
+function escapeHTML(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 async function loadJSON(url) {
@@ -277,6 +348,14 @@ function initState() {
 
 function resetToDefaults() {
   applyDefaultState();
+  uiFilter.query = "";
+  uiFilter.vendor = "all";
+  uiFilter.heatmap = false;
+  const searchInput = document.getElementById("search-input");
+  if (searchInput) searchInput.value = "";
+  const searchClear = document.getElementById("search-clear");
+  if (searchClear) searchClear.classList.add("hidden");
+  syncHeatmapState();
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch (e) {
@@ -285,6 +364,7 @@ function resetToDefaults() {
   history.replaceState(null, "", location.pathname + location.search);
   applyWeightsPanelState();
   renderPresetBar();
+  renderVendorChips();
   renderPanel();
   renderTable();
 }
@@ -775,9 +855,13 @@ function sortRows(rows) {
   });
 }
 
-function fmt(n) {
+function fmt(n, bench = null) {
   if (n === null || n === undefined || Number.isNaN(n)) return "—";
-  return Math.round(n * 10) / 10;
+  const rounded = Math.round(n * 10) / 10;
+  if (bench && bench.unit === "elo" && Number.isInteger(rounded)) {
+    return String(rounded);
+  }
+  return rounded.toFixed(1);
 }
 
 function statusInfo(status) {
@@ -785,6 +869,79 @@ function statusInfo(status) {
   if (status === "pending") return { cls: "status-empty", label: "还没抓取过" };
   if (status === "empty") return { cls: "status-empty", label: "本次没抓到数据" };
   return { cls: "status-error", label: "抓取失败" };
+}
+
+function benchColor(bench, idx) {
+  return BENCH_COLORS[bench.id] || BENCH_COLOR_FALLBACK[idx % BENCH_COLOR_FALLBACK.length];
+}
+
+function benchMeta(bench) {
+  const custom = BENCH_UI_META[bench.id] || {};
+  return {
+    shortName: custom.shortName || bench.name,
+    colWeight: custom.colWeight || 1.0,
+    categoryLabel: custom.categoryLabel || CATEGORY_LABELS[bench.category] || bench.category || "",
+  };
+}
+
+function normalizeVendorGroup(vendor) {
+  const v = String(vendor || "").trim();
+  if (!v) return "";
+  if (v === "Mistral AI") return "Mistral";
+  return v;
+}
+
+function vendorColor(vendor) {
+  const group = normalizeVendorGroup(vendor);
+  return VENDOR_COLORS[group] || "#94a3b8";
+}
+
+function formatRank(rank) {
+  return rank < 10 ? `0${rank}` : String(rank);
+}
+
+function formatFetchedDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${mm}-${dd}`;
+}
+
+function formatFetchedFull(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+}
+
+function updateLatestTimestamp() {
+  let latestMs = 0;
+  let latestIso = "";
+  for (const b of BENCHMARKS) {
+    const iso = DATA[b.id] && DATA[b.id].fetched_at;
+    if (!iso) continue;
+    const ms = Date.parse(iso);
+    if (Number.isFinite(ms) && ms > latestMs) {
+      latestMs = ms;
+      latestIso = iso;
+    }
+  }
+  const el = document.getElementById("last-updated");
+  const wrap = document.getElementById("updated-wrap");
+  const foot = document.getElementById("footer-updated-text");
+  if (latestIso) {
+    if (el) el.textContent = formatFetchedDate(latestIso);
+    const full = formatFetchedFull(latestIso);
+    if (wrap) wrap.title = `最新数据抓取时间：${full}（每日自动刷新）`;
+    if (foot) foot.textContent = `最近自动刷新：${full} · 共收录 ${BENCHMARKS.length} 个公开榜单`;
+  }
 }
 
 function applyPreset(presetId) {
@@ -803,7 +960,7 @@ function renderPresetBar() {
   bar.innerHTML = Object.entries(PRESETS)
     .map(
       ([id, preset]) =>
-        `<button class="pill-btn preset-btn${state.preset === id ? " preset-active" : ""}" data-preset="${id}">${preset.label}</button>`
+        `<button type="button" class="preset-btn${state.preset === id ? " preset-active" : ""}" data-preset="${id}">${preset.label}</button>`
     )
     .join("");
   bar.querySelectorAll(".preset-btn").forEach((btn) => {
@@ -817,8 +974,32 @@ function renderPresetBar() {
   });
 }
 
-function benchColor(bench, idx) {
-  return BENCH_COLORS[bench.id] || BENCH_COLOR_FALLBACK[idx % BENCH_COLOR_FALLBACK.length];
+function renderVendorChips() {
+  const container = document.getElementById("vendor-chips");
+  if (!container) return;
+  container.innerHTML = FEATURED_VENDORS.map((v) => {
+    const active = uiFilter.vendor === v.id ? " is-active" : "";
+    const dot =
+      v.id !== "all" && v.id !== "other"
+        ? `<span class="chip-dot" style="background:${vendorColor(v.id)}"></span>`
+        : "";
+    return `<button type="button" class="chip-btn${active}" data-vendor="${escapeHTML(v.id)}">${dot}${escapeHTML(v.label)}</button>`;
+  }).join("");
+
+  container.querySelectorAll(".chip-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      uiFilter.vendor = btn.dataset.vendor;
+      renderVendorChips();
+      renderTable();
+    });
+  });
+}
+
+function syncHeatmapState() {
+  const btn = document.getElementById("heatmap-toggle");
+  const table = document.getElementById("leaderboard-table");
+  if (btn) btn.setAttribute("aria-pressed", String(uiFilter.heatmap));
+  if (table) table.classList.toggle("heatmap-on", uiFilter.heatmap);
 }
 
 function computeActiveWeightTotal() {
@@ -872,6 +1053,9 @@ function updateWeightSummary() {
     const shareEl = document.getElementById(`weight-share-${b.id}`);
     if (shareEl) shareEl.textContent = `实际 ${shareText}`;
 
+    const thShareEl = document.getElementById(`th-share-${b.id}`);
+    if (thShareEl) thShareEl.textContent = w > 0 ? shareText : "未计权";
+
     const rowEl = document.querySelector(`.bench-row[data-id="${b.id}"]`);
     if (rowEl) rowEl.classList.toggle("is-disabled", !enabled);
 
@@ -893,6 +1077,7 @@ function renderPanel() {
     const d = DATA[b.id];
     const status = d ? d.status : "unknown";
     const { cls: statusClass, label: statusLabel } = statusInfo(status);
+    const meta = benchMeta(b);
     const w = Number(state.weights[b.id]) || 0;
     const enabled = Boolean(state.enabled[b.id]);
     const row = document.createElement("div");
@@ -901,18 +1086,21 @@ function renderPanel() {
     row.style.setProperty("--bench-color", benchColor(b, idx));
     row.innerHTML = `
       <div class="bench-row-top">
-        <label title="${b.name}">
+        <label title="${escapeHTML(b.name)}">
           <input type="checkbox" class="enable-toggle" data-id="${b.id}" ${enabled ? "checked" : ""} />
           <span class="status-dot ${statusClass}" title="${statusLabel}"></span>
-          <span class="bench-row-name">${b.name}</span>
+          <span class="bench-row-name">${escapeHTML(b.name)}</span>
         </label>
-        <a href="${b.official_url}" target="_blank" rel="noopener">来源 ↗</a>
+        <a href="${escapeHTML(b.official_url)}" target="_blank" rel="noopener">来源 ↗</a>
       </div>
       <div class="bench-slider-row">
         <input type="range" class="weight-slider" data-id="${b.id}" min="0" max="${MAX_WEIGHT}" step="1" value="${w}" />
         <span class="weight-value" id="weight-val-${b.id}">${w}%</span>
       </div>
-      <div class="weight-share" id="weight-share-${b.id}">实际 0%</div>
+      <div class="bench-row-foot">
+        <span class="weight-share" id="weight-share-${b.id}">实际 0%</span>
+        <span class="bench-cat-tag">${escapeHTML(meta.categoryLabel)}</span>
+      </div>
     `;
     panel.appendChild(row);
   });
@@ -982,6 +1170,34 @@ function renderPanel() {
   }
 }
 
+function renderSourcesFooter() {
+  const grid = document.getElementById("sources-grid");
+  if (!grid) return;
+  grid.innerHTML = BENCHMARKS.map((b, idx) => {
+    const d = DATA[b.id];
+    const status = d ? d.status : "unknown";
+    const { cls: statusClass, label: statusLabel } = statusInfo(status);
+    const meta = benchMeta(b);
+    const count = d && Array.isArray(d.models) ? d.models.length : 0;
+    const dateStr = d && d.fetched_at ? formatFetchedDate(d.fetched_at) : "";
+    return `
+      <a class="source-item" href="${escapeHTML(b.official_url)}" target="_blank" rel="noopener" style="--bench-color:${benchColor(b, idx)}" title="${escapeHTML(b.name)} — ${escapeHTML(b.notes || "")}">
+        <div class="source-item-top">
+          <span class="source-name">${escapeHTML(b.name)}</span>
+          <span class="source-arrow" aria-hidden="true">↗</span>
+        </div>
+        <div class="source-meta">
+          <span class="status-dot ${statusClass}" title="${statusLabel}"></span>
+          <span>${escapeHTML(meta.categoryLabel)}</span>
+          <span>·</span>
+          <span>${count} 条</span>
+          ${dateStr ? `<span>·</span><span>${dateStr}</span>` : ""}
+        </div>
+      </a>
+    `;
+  }).join("");
+}
+
 function applyWeightsPanelState() {
   const toggleBtn = document.getElementById("weights-toggle");
   const panelEl = document.getElementById("weights-panel");
@@ -1000,28 +1216,225 @@ function setupWeightsToggle() {
   });
 }
 
-function renderEffortSubRows(row, enabledBenchmarks, activeCount) {
+function setupSearchAndControls() {
+  const searchInput = document.getElementById("search-input");
+  const searchClear = document.getElementById("search-clear");
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      uiFilter.query = searchInput.value.trim();
+      if (searchClear) searchClear.classList.toggle("hidden", !uiFilter.query);
+      renderTable();
+    });
+  }
+  if (searchClear && searchInput) {
+    searchClear.addEventListener("click", () => {
+      searchInput.value = "";
+      uiFilter.query = "";
+      searchClear.classList.add("hidden");
+      searchInput.focus();
+      renderTable();
+    });
+  }
+
+  const heatmapBtn = document.getElementById("heatmap-toggle");
+  if (heatmapBtn) {
+    heatmapBtn.addEventListener("click", () => {
+      uiFilter.heatmap = !uiFilter.heatmap;
+      syncHeatmapState();
+    });
+  }
+
+  const methodologyJump = document.getElementById("methodology-jump");
+  if (methodologyJump) {
+    methodologyJump.addEventListener("click", () => {
+      const drawer = document.getElementById("methodology-drawer");
+      const section = document.getElementById("methodology-section");
+      if (drawer) drawer.open = true;
+      if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+}
+
+/* ---------- Floating Benchmark Header Tooltip ---------- */
+function hideBenchTooltip() {
+  const tip = document.getElementById("bench-tooltip");
+  if (tip) tip.classList.add("hidden");
+}
+
+function showBenchTooltip(th, bench, idx) {
+  const tip = document.getElementById("bench-tooltip");
+  if (!tip || !bench) return;
+  const total = computeActiveWeightTotal();
+  const w = Number(state.weights[bench.id]) || 0;
+  const share = state.enabled[bench.id] && w > 0 && total > 0 ? (w / total) * 100 : 0;
+  const d = DATA[bench.id];
+  const count = d && Array.isArray(d.models) ? d.models.length : 0;
+  const meta = benchMeta(bench);
+  const { label: statusLabel } = statusInfo(d ? d.status : "unknown");
+
+  tip.innerHTML = `
+    <div class="tt-head">
+      <span class="tt-swatch" style="background:${benchColor(bench, idx)}"></span>
+      <span class="tt-title">${escapeHTML(bench.name)}</span>
+    </div>
+    <div class="tt-meta">
+      <span class="tt-pill">${escapeHTML(meta.categoryLabel)}</span>
+      <span class="tt-pill">权重 ${w}% · 实际 ${formatSharePercent(share)}</span>
+      <span class="tt-pill">${count} 条 · ${statusLabel}</span>
+    </div>
+    ${bench.notes ? `<p class="tt-notes">${escapeHTML(bench.notes)}</p>` : ""}
+    <div class="tt-foot">
+      <span>点击表头按该榜排序</span>
+      <span>来源见权重面板 / 页脚</span>
+    </div>
+  `;
+
+  tip.classList.remove("hidden");
+  const rect = th.getBoundingClientRect();
+  const tipRect = tip.getBoundingClientRect();
+  const pad = 10;
+  let left = rect.left + rect.width / 2 - tipRect.width / 2;
+  left = clamp(left, pad, window.innerWidth - tipRect.width - pad);
+  let top = rect.bottom + 8;
+  if (top + tipRect.height > window.innerHeight - pad) {
+    top = Math.max(pad, rect.top - tipRect.height - 8);
+  }
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
+}
+
+function buildColumnDistributions(rows, enabledBenchmarks) {
+  const bestByBench = {};
+  const quantilesByBench = {};
+  for (const b of enabledBenchmarks) {
+    const vals = [];
+    let best = -Infinity;
+    for (const r of rows) {
+      const v = r.scoresByBench[b.id];
+      if (v !== undefined && Number.isFinite(v)) {
+        vals.push(v);
+        if (v > best) best = v;
+      }
+    }
+    bestByBench[b.id] = vals.length ? best : null;
+    if (vals.length >= 4) {
+      vals.sort((a, bVal) => a - bVal);
+      quantilesByBench[b.id] = {
+        p80: vals[Math.floor(vals.length * 0.8)],
+        p55: vals[Math.floor(vals.length * 0.55)],
+        p20: vals[Math.floor(vals.length * 0.2)],
+      };
+    } else {
+      quantilesByBench[b.id] = null;
+    }
+  }
+  return { bestByBench, quantilesByBench };
+}
+
+function heatBucket(raw, quantiles) {
+  if (raw === undefined || !quantiles) return "";
+  if (raw >= quantiles.p80) return "high";
+  if (raw >= quantiles.p55) return "mid-high";
+  if (raw <= quantiles.p20) return "low";
+  return "";
+}
+
+function matchesFilter(row) {
+  if (uiFilter.vendor !== "all") {
+    const group = normalizeVendorGroup(row.vendor);
+    if (uiFilter.vendor === "other") {
+      if (FEATURED_VENDOR_IDS.has(group)) return false;
+    } else if (group !== uiFilter.vendor) {
+      return false;
+    }
+  }
+  if (uiFilter.query) {
+    const q = uiFilter.query.toLowerCase();
+    const hay = `${row.displayName} ${row.vendor} ${row.winningEffortLabel}`.toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+function renderColgroup(enabledBenchmarks) {
+  const colgroup = document.getElementById("table-colgroup");
+  if (!colgroup) return;
+  const rankPct = 3.0;
+  const modelPct = 16.0;
+  const compPct = 6.0;
+  const covPct = 4.6;
+  const benchBudgetPct = 100 - rankPct - modelPct - compPct - covPct; // 70.4%
+
+  const weights = enabledBenchmarks.map((b) => benchMeta(b).colWeight);
+  const weightSum = weights.reduce((a, c) => a + c, 0) || 1;
+
+  colgroup.innerHTML = `
+    <col class="col-rank" style="width:${rankPct.toFixed(2)}%">
+    <col class="col-model" style="width:${modelPct.toFixed(2)}%">
+    <col class="col-composite" style="width:${compPct.toFixed(2)}%">
+    ${enabledBenchmarks
+      .map((_, i) => {
+        const pct = (benchBudgetPct * weights[i]) / weightSum;
+        return `<col class="col-bench" style="width:${pct.toFixed(3)}%">`;
+      })
+      .join("")}
+    <col class="col-coverage" style="width:${covPct.toFixed(2)}%">
+  `;
+}
+
+function sortArrowMarkup(sortKey) {
+  if (state.sortKey === sortKey) {
+    return `<span class="sort-indicator" aria-hidden="true">${state.sortDir === "asc" ? "↑" : "↓"}</span>`;
+  }
+  return `<span class="sort-indicator is-idle" aria-hidden="true">${sortKey === "name" ? "↑" : "↓"}</span>`;
+}
+
+function renderEffortSubRows(row, enabledBenchmarks, activeCount, bestByBench) {
   if (!row.hasMultipleEfforts || !row.qualifyingTiers || row.qualifyingTiers.length < 2) return "";
+  const totalTiers = row.qualifyingTiers.length;
   return row.qualifyingTiers
     .map((tier, idx) => {
       const cells = enabledBenchmarks
         .map((b) => {
           const raw = tier.scoresByBench[b.id];
-          const cls = raw === undefined ? "cell-score missing" : "cell-score";
-          return `<td class="${cls}">${raw === undefined ? "—" : fmt(raw)}</td>`;
+          const isZeroWeight = (Number(state.weights[b.id]) || 0) <= 0;
+          const isBest = raw !== undefined && bestByBench[b.id] !== null && Math.abs(raw - bestByBench[b.id]) < 1e-9;
+          const cls = [
+            "cell-score",
+            raw === undefined ? "missing" : "",
+            isZeroWeight ? "is-zero-weight" : "",
+            isBest ? "is-best" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return `<td class="${cls}">${raw === undefined ? "—" : fmt(raw, b)}</td>`;
         })
         .join("");
       const compositeClass =
         tier.composite === null
           ? "composite-cell effort-composite missing"
           : "composite-cell effort-composite";
-      const rowClass = idx === 0 ? "effort-subrow is-winner" : "effort-subrow";
+      const rowClasses = [
+        "effort-subrow",
+        idx === 0 ? "is-winner" : "",
+        idx === totalTiers - 1 ? "is-last-subrow" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const winnerBadge = idx === 0 ? `<span class="subrow-winner-tag">主榜</span>` : "";
       return `
-        <tr class="${rowClass}" data-parent-key="${row.key}" data-effort="${tier.effort}">
-          <td class="model-name effort-label">↳ ${tier.displayLabel}</td>
+        <tr class="${rowClasses}" data-parent-key="${row.key}" data-effort="${escapeHTML(tier.effort)}">
+          <td class="col-rank"></td>
+          <td class="col-model model-name effort-label">
+            <span class="subrow-effort-line">
+              <span class="subrow-arrow" aria-hidden="true">↳</span>
+              <span class="subrow-effort-name">${escapeHTML(tier.displayLabel)}</span>
+              ${winnerBadge}
+            </span>
+          </td>
           <td class="${compositeClass}">${fmt(tier.composite)}</td>
           ${cells}
-          <td class="coverage-tag">${tier.coverage} / ${activeCount}</td>
+          <td class="coverage-tag">${tier.coverage}/${activeCount}</td>
         </tr>
       `;
     })
@@ -1029,13 +1442,16 @@ function renderEffortSubRows(row, enabledBenchmarks, activeCount) {
 }
 
 function renderTable() {
+  hideBenchTooltip();
   const registry = REGISTRY || buildUnifiedTable();
   const stats = STATS || computeStatsByBenchmark(registry);
-  const rows = sortRows(computeRows(registry, stats));
+  const allRows = sortRows(computeRows(registry, stats));
   const enabledBenchmarks = getEnabledBenchmarks();
   const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
   const activeCount = activeBenchmarks.length;
   const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
+  const totalWeight = computeActiveWeightTotal();
+
   const coverageValue = document.getElementById("coverage-val");
   if (coverageValue) {
     coverageValue.title =
@@ -1043,32 +1459,85 @@ function renderTable() {
         ? `当前仅 ${activeCount} 个有效权重榜单（权重 > 0%），实际按最低覆盖 ${effectiveMinCoverage} 计算`
         : "";
   }
-  const compositeLabel = state.method === "minmax" ? "综合分（Min-Max）" : "综合分（Z-Score）";
-  const colCount = 3 + enabledBenchmarks.length;
+
+  const colCount = 4 + enabledBenchmarks.length;
+  renderColgroup(enabledBenchmarks);
+
+  const methodSub = state.method === "minmax" ? "Min-Max" : "Z-Score";
+  const benchIndexMap = new Map(BENCHMARKS.map((b, i) => [b.id, i]));
 
   const thead = document.getElementById("thead-row");
   thead.innerHTML = `
-    <th data-sort="name">模型</th>
-    <th data-sort="composite">${compositeLabel}</th>
-    ${enabledBenchmarks.map((b) => `<th data-sort="${b.id}">${b.name}</th>`).join("")}
-    <th data-sort="coverage">覆盖榜单数</th>
+    <th class="col-rank" scope="col">#</th>
+    <th class="col-model is-sortable" data-sort="name" scope="col">
+      <div class="th-stack">
+        <span class="th-title-row"><span class="th-label">模型</span>${sortArrowMarkup("name")}</span>
+        <span class="th-sub">档位 · 厂商</span>
+      </div>
+    </th>
+    <th class="col-composite is-sortable" data-sort="composite" scope="col">
+      <div class="th-stack">
+        <span class="th-title-row"><span class="th-label">综合分</span>${sortArrowMarkup("composite")}</span>
+        <span class="th-sub">${methodSub}</span>
+      </div>
+    </th>
+    ${enabledBenchmarks
+      .map((b) => {
+        const idx = benchIndexMap.get(b.id) ?? 0;
+        const meta = benchMeta(b);
+        const w = Number(state.weights[b.id]) || 0;
+        const share = w > 0 && totalWeight > 0 ? (w / totalWeight) * 100 : 0;
+        const shareLabel = w > 0 ? formatSharePercent(share) : "未计权";
+        const zeroCls = w <= 0 ? " is-zero-weight" : "";
+        return `
+          <th class="col-bench is-sortable${zeroCls}" data-sort="${b.id}" data-bench-id="${b.id}" scope="col" style="--bench-color:${benchColor(b, idx)}" title="${escapeHTML(b.name)}">
+            <div class="th-stack">
+              <span class="th-title-row"><span class="th-label">${escapeHTML(meta.shortName)}</span>${sortArrowMarkup(b.id)}</span>
+              <span class="th-sub" id="th-share-${b.id}">${shareLabel}</span>
+            </div>
+          </th>
+        `;
+      })
+      .join("")}
+    <th class="col-coverage is-sortable" data-sort="coverage" scope="col" title="在当前权重 > 0% 的有效榜单中覆盖的数量">
+      <div class="th-stack">
+        <span class="th-title-row"><span class="th-label">覆盖</span>${sortArrowMarkup("coverage")}</span>
+        <span class="th-sub">/${activeCount}</span>
+      </div>
+    </th>
   `;
-  thead.querySelectorAll("th").forEach((th) => {
+
+  thead.querySelectorAll("th.is-sortable").forEach((th) => {
     th.classList.toggle("sort-active", th.dataset.sort === state.sortKey);
     th.addEventListener("click", () => {
       if (state.sortKey === th.dataset.sort) {
         state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
       } else {
         state.sortKey = th.dataset.sort;
-        state.sortDir = "desc";
+        state.sortDir = th.dataset.sort === "name" ? "asc" : "desc";
       }
       persistState();
       renderTable();
     });
   });
 
+  thead.querySelectorAll("th.col-bench").forEach((th) => {
+    const id = th.dataset.benchId;
+    const idx = benchIndexMap.get(id) ?? 0;
+    const bench = BENCHMARKS[idx];
+    th.addEventListener("mouseenter", () => showBenchTooltip(th, bench, idx));
+    th.addEventListener("mouseleave", hideBenchTooltip);
+  });
+
+  // Preserve global rank (1..N) under the active scoring/sort before applying search/vendor filter.
+  const rankedRows = allRows.map((r, i) => ({ ...r, rank: i + 1 }));
+  const visibleRows = rankedRows.filter(matchesFilter);
+
+  const { bestByBench, quantilesByBench } = buildColumnDistributions(allRows, enabledBenchmarks);
+  const isDefaultRankOrder = state.sortKey === "composite" && state.sortDir === "desc";
+
   const tbody = document.getElementById("tbody");
-  if (!rows.length) {
+  if (!allRows.length) {
     let emptyMsg;
     if (!enabledBenchmarks.length) {
       emptyMsg = "请至少勾选 1 个榜单以计算综合分。";
@@ -1077,49 +1546,148 @@ function renderTable() {
     } else {
       emptyMsg = `没有符合当前过滤条件的模型（当前最低覆盖 ${effectiveMinCoverage} 个有效榜单）。`;
     }
-    tbody.innerHTML = `<tr><td colspan="${colCount}">${emptyMsg}</td></tr>`;
+    tbody.innerHTML = `<tr><td class="empty-cell" colspan="${colCount}">${emptyMsg}</td></tr>`;
+  } else if (!visibleRows.length) {
+    const filterDesc = uiFilter.query
+      ? `匹配「${escapeHTML(uiFilter.query)}」`
+      : "符合所选厂商筛选";
+    tbody.innerHTML = `
+      <tr>
+        <td class="empty-cell" colspan="${colCount}">
+          未找到${filterDesc}的模型（当前共有 ${allRows.length} 个达标模型）。
+          <button type="button" class="empty-action-btn" id="clear-filter-inline">清空筛选</button>
+        </td>
+      </tr>
+    `;
+    const clearBtn = document.getElementById("clear-filter-inline");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        uiFilter.query = "";
+        uiFilter.vendor = "all";
+        const searchInput = document.getElementById("search-input");
+        if (searchInput) searchInput.value = "";
+        const searchClear = document.getElementById("search-clear");
+        if (searchClear) searchClear.classList.add("hidden");
+        renderVendorChips();
+        renderTable();
+      });
+    }
   } else {
-    tbody.innerHTML = rows
+    tbody.innerHTML = visibleRows
       .map((r) => {
+        const isExpanded = Boolean(state.expanded[r.key]);
         const cells = enabledBenchmarks
           .map((b) => {
             const raw = r.scoresByBench[b.id];
-            const cls = raw === undefined ? "missing" : "";
-            return `<td class="cell-score ${cls}">${raw === undefined ? "—" : fmt(raw)}</td>`;
+            const isZeroWeight = (Number(state.weights[b.id]) || 0) <= 0;
+            const isBest =
+              raw !== undefined &&
+              bestByBench[b.id] !== null &&
+              Math.abs(raw - bestByBench[b.id]) < 1e-9;
+            const heat = heatBucket(raw, quantilesByBench[b.id]);
+            const cls = [
+              "cell-score",
+              raw === undefined ? "missing" : "",
+              isZeroWeight ? "is-zero-weight" : "",
+              isBest ? "is-best" : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            const heatAttr = heat ? ` data-heat="${heat}"` : "";
+            const content =
+              raw === undefined
+                ? "—"
+                : isBest
+                  ? `<span class="score-wrap"><span class="best-dot" title="该榜最高分"></span><span>${fmt(raw, b)}</span></span>`
+                  : fmt(raw, b);
+            return `<td class="${cls}"${heatAttr}>${content}</td>`;
           })
           .join("");
-        const expandToggle = r.hasMultipleEfforts
-          ? `<span class="expand-toggle" data-key="${r.key}">${state.expanded[r.key] ? "▾" : "▸"}</span>`
-          : `<span class="expand-toggle placeholder"></span>`;
-        const badgeCls =
-          r.winningEffort === UNLABELED_EFFORT
-            ? "effort-badge effort-badge-unlabeled"
-            : "effort-badge";
-        const effortBadge = `<span class="${badgeCls}">${r.winningEffortLabel}</span>`;
+
+        let effortEl;
+        if (r.hasMultipleEfforts) {
+          effortEl = `
+            <button type="button" class="effort-badge effort-badge-expandable expand-toggle" data-key="${r.key}" aria-expanded="${isExpanded}" title="点击展开全部 ${r.qualifyingTiers.length} 个达标推理档位">
+              <span>${escapeHTML(r.winningEffortLabel)}</span>
+              <span class="tier-sep" aria-hidden="true">·</span>
+              <span class="tier-count">${r.qualifyingTiers.length}档</span>
+              <span class="tier-chev" aria-hidden="true">${isExpanded ? "▴" : "▾"}</span>
+            </button>
+          `;
+        } else {
+          const badgeCls =
+            r.winningEffort === UNLABELED_EFFORT
+              ? "effort-badge effort-badge-unlabeled"
+              : "effort-badge";
+          effortEl = `<span class="${badgeCls}">${escapeHTML(r.winningEffortLabel)}</span>`;
+        }
+
+        const rankCls =
+          isDefaultRankOrder && r.rank <= 3 ? `rank-num rank-${r.rank}` : "rank-num";
+        const rowCls =
+          isDefaultRankOrder && r.rank === 1 ? "model-main-row rank-1-row" : "model-main-row";
+        const covCls = r.coverage === activeCount && activeCount > 0 ? "coverage-tag is-full" : "coverage-tag";
+        const modelTdCls = r.hasMultipleEfforts ? "col-model model-name is-expandable" : "col-model model-name";
+
         const mainRow = `
-          <tr class="model-main-row" data-key="${r.key}" data-effort="${r.winningEffort}">
-            <td class="model-name">${expandToggle}${r.displayName}${effortBadge}<span class="vendor-tag">${r.vendor}</span></td>
+          <tr class="${rowCls}" data-key="${r.key}" data-effort="${escapeHTML(r.winningEffort)}">
+            <td class="col-rank"><span class="${rankCls}">${formatRank(r.rank)}</span></td>
+            <td class="${modelTdCls}" ${r.hasMultipleEfforts ? `data-expand-key="${r.key}"` : ""}>
+              <div class="model-cell-inner">
+                <div class="model-title-line">
+                  <span class="vendor-dot" style="background:${vendorColor(r.vendor)}" aria-hidden="true"></span>
+                  <span class="model-title" title="${escapeHTML(r.displayName)}">${escapeHTML(r.displayName)}</span>
+                </div>
+                <div class="model-meta-line">
+                  ${effortEl}
+                  ${r.vendor ? `<span class="vendor-tag" title="${escapeHTML(r.vendor)}">${escapeHTML(r.vendor)}</span>` : ""}
+                </div>
+              </div>
+            </td>
             <td class="composite-cell">${fmt(r.composite)}</td>
             ${cells}
-            <td class="coverage-tag">${r.coverage} / ${activeCount}</td>
+            <td class="${covCls}">${r.coverage}/${activeCount}</td>
           </tr>
         `;
-        const detailRows = state.expanded[r.key] ? renderEffortSubRows(r, enabledBenchmarks, activeCount) : "";
+        const detailRows = isExpanded
+          ? renderEffortSubRows(r, enabledBenchmarks, activeCount, bestByBench)
+          : "";
         return mainRow + detailRows;
       })
       .join("");
 
-    tbody.querySelectorAll(".expand-toggle:not(.placeholder)").forEach((el) => {
-      el.addEventListener("click", (e) => {
-        const key = e.target.dataset.key;
-        state.expanded[key] = !state.expanded[key];
-        persistState();
-        renderTable();
+    const toggleKey = (key) => {
+      if (!key) return;
+      state.expanded[key] = !state.expanded[key];
+      persistState();
+      renderTable();
+    };
+
+    tbody.querySelectorAll("td.col-model.is-expandable").forEach((td) => {
+      td.addEventListener("click", (e) => {
+        if (window.getSelection && window.getSelection().toString()) return;
+        toggleKey(td.dataset.expandKey);
       });
     });
   }
 
-  document.getElementById("model-count").textContent = rows.length;
+  const countEl = document.getElementById("model-count");
+  if (countEl) {
+    countEl.textContent =
+      visibleRows.length === allRows.length
+        ? String(allRows.length)
+        : `${visibleRows.length}/${allRows.length}`;
+  }
+
+  const statusText = document.getElementById("table-status-text");
+  if (statusText) {
+    const multiCount = visibleRows.filter((r) => r.hasMultipleEfforts).length;
+    if (visibleRows.length !== allRows.length) {
+      statusText.textContent = `已筛选显示 ${visibleRows.length} / ${allRows.length} 个达标模型（保留全榜排名）`;
+    } else {
+      statusText.textContent = `展示各模型得分最高的达标档位（共 ${allRows.length} 个模型，其中 ${multiCount} 个支持展开多档位对比）`;
+    }
+  }
 }
 
 async function loadAllData() {
@@ -1150,12 +1718,20 @@ async function main() {
   initState();
   document.getElementById("bench-count").textContent = BENCHMARKS.length;
   await Promise.all([loadAllData(), loadModelAliases()]);
+  updateLatestTimestamp();
   REGISTRY = buildUnifiedTable();
   STATS = computeStatsByBenchmark(REGISTRY);
   renderPresetBar();
+  renderVendorChips();
+  syncHeatmapState();
   renderPanel();
+  renderSourcesFooter();
   renderTable();
   setupWeightsToggle();
+  setupSearchAndControls();
+
+  window.addEventListener("scroll", hideBenchTooltip, { passive: true });
+  window.addEventListener("resize", hideBenchTooltip, { passive: true });
 
   document.getElementById("reset-btn").addEventListener("click", () => {
     resetToDefaults();
@@ -1163,12 +1739,16 @@ async function main() {
 
   document.getElementById("share-btn").addEventListener("click", async () => {
     persistState();
+    const btn = document.getElementById("share-btn");
     try {
       await navigator.clipboard.writeText(location.href);
-      const btn = document.getElementById("share-btn");
       const old = btn.textContent;
       btn.textContent = "已复制链接";
-      setTimeout(() => (btn.textContent = old), 1500);
+      btn.classList.add("is-copied");
+      setTimeout(() => {
+        btn.textContent = old;
+        btn.classList.remove("is-copied");
+      }, 1500);
     } catch (e) {
       alert("复制失败，请手动复制地址栏链接");
     }
@@ -1177,5 +1757,5 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  document.getElementById("tbody").innerHTML = `<tr><td>加载失败：${err.message}</td></tr>`;
+  document.getElementById("tbody").innerHTML = `<tr><td class="empty-cell">加载失败：${escapeHTML(err.message)}</td></tr>`;
 });
