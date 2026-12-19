@@ -71,5 +71,4 @@ python scripts/run_all.py
 
 ## 致谢
 
-- 本项目架构受 [781316853/llm-benchmark](https://github.com/781316853/llm-benchmark) 启发。
-- 数据来源（按榜单）：[Octathlon](https://octathlon.wendystars.com/decathlon/leaderboard/)、[HLE-Diamond · Scale AI](https://labs.scale.com/leaderboard/hle-diamond)、[致知｜llm2014](https://llm2014.github.io/llm_benchmark/)、[FrontierCode 2.0](https://www.cognition.ai/) 与 [Terminal-Bench-Science 0.1](https://snorkel.ai/leaderboard/terminal-bench-science/)（经由 [llm-stats.com](https://llm-stats.com/) 聚合页）、[Terminal-Bench 4.1](https://www.tbench.ai/)（经由 [benchlm.ai](https://benchlm.ai/) 聚合页）、[亿模亿样 ArenaOfBias](https://gallery.arenaofbias.icu/)、[ModelDial](https://modeldial.com/)、[SWE-sweep](https://swesweep.com/)。
+感谢 [781316853/llm-benchmark](https://github.com/781316853/llm-benchmark) 提供的架构思路和部分数据。
