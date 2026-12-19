@@ -12,7 +12,7 @@ https://<your-username>.github.io/llm-benchmix/
 
 ## 功能
 
-- **多榜单聚合**：当前收纳 10 个榜单（见 `config/benchmarks.json`），覆盖编码 Agent、硬核推理 / 科学、综合实践和人类盲评。
+- **多榜单聚合**：当前收纳 10 个榜单（见 `config/benchmarks.json`），覆盖编程开发、知识推理、科学研究、综合实践、人类盲评和前端盲评。
 - **自定义权重**：网页上每个榜单都有一个滑块，可以实时调整权重，综合分数立即重算。
 - **权重预设**：均衡全能 / 纯编程 Agent / 硬核推理 / 社区口碑 / 等权十项，一键切换。
 - **缺考惩罚开关**：可关闭贝叶斯收缩，只按已参赛榜单加权。
@@ -26,16 +26,16 @@ https://<your-username>.github.io/llm-benchmix/
 
 | 分组 | 榜单 | 说明 |
 | --- | --- | --- |
-| 工程 / Code Agent | Terminal-Bench 4.1 | Harbor 官方接口，百分制准确率 |
-| 工程 / Code Agent | FrontierCode 2.0 | Cognition 官方 JSON，保留全部推理档位 |
-| 工程 / Code Agent | SWE-sweep | 官方榜单页 |
-| 工程 / Code Agent | ModelDial Coding | 官方内嵌 JSON，保留全部推理档位 |
-| 硬核推理 / 科学 | HLE-Diamond | Artificial Analysis 复测 |
-| 硬核推理 / 科学 | Terminal-Bench-Science 0.1 | Artificial Analysis 复测 |
-| 硬核推理 / 科学 | 致知｜llm2014 | 推理 50% + Agentic 50% 合成 |
+| 编程开发 | Terminal-Bench 4.1 | Harbor 官方接口，百分制准确率 |
+| 编程开发 | FrontierCode 2.0 | Cognition 官方 JSON，保留全部推理档位 |
+| 编程开发 | SWE-sweep | 官方榜单页 |
+| 编程开发 | ModelDial 编程榜 | 官方内嵌 JSON，保留全部推理档位 |
+| 知识推理 | HLE-Diamond | Artificial Analysis 复测 |
+| 科学研究 | Terminal-Bench-Science 0.1 | Artificial Analysis 复测 |
+| 综合实践 | 致知｜llm2014 | 推理 50% + Agentic 50% 合成 |
 | 综合实践 | AI十项全能挑战赛 | 官方公开 JSON |
 | 人类盲评 | Agent Arena Index | Arena.ai 默认 Agent 总榜 |
-| 人类盲评 | 亿模亿样·精选总榜 | ArenaOfBias 官方 curated API（保留全部非灰度档位） |
+| 前端盲评 | 亿模亿样·精选总榜 | ArenaOfBias 官方 curated API（保留全部非灰度档位） |
 
 ## 算分方式
 
@@ -108,7 +108,7 @@ python scripts/run_all.py
 - [Terminal-Bench / Harbor](https://www.tbench.ai/)
 - [FrontierCode 2.0 / Cognition](https://cognition.com/data/frontier-code-2.0/data.json)
 - [SWE-sweep](https://swesweep.com/)
-- [ModelDial Coding](https://modeldial.com/leaderboard/coding?axis=overall)
+- [ModelDial 编程榜](https://modeldial.com/leaderboard/coding?axis=overall)
 - [HLE-Diamond / Artificial Analysis](https://artificialanalysis.ai/evaluations/hle-diamond)
 - [Terminal-Bench-Science / Artificial Analysis](https://artificialanalysis.ai/evaluations/terminal-bench-science)
 - [致知｜llm2014 智力长期追踪](https://llm2014.github.io/llm_benchmark/)

@@ -5,15 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重、跨榜锚点对齐与推理档位展开对比">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=12">
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css?v=13">
 </head>
 <body>
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
       <a class="brand-logo" href="./" aria-label="BenchMix 首页">
-        <span class="brand-mark" aria-hidden="true">B</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="brand-mark-bg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#4f46e5"/>
+                <stop offset="100%" stop-color="#7c3aed"/>
+              </linearGradient>
+              <mask id="brand-mark-cut">
+                <rect width="32" height="32" fill="#fff"/>
+                <path d="M6.2 20.4 C11.2 20.4, 13.6 15.2, 18.0 12.0 C20.7 10.1, 23.1 9.2, 25.8 8.9" stroke="#000" stroke-width="5.6" stroke-linecap="round"/>
+              </mask>
+            </defs>
+            <rect width="32" height="32" rx="8" fill="url(#brand-mark-bg)"/>
+            <g mask="url(#brand-mark-cut)">
+              <rect x="6.4" y="13.8" width="4.4" height="11.7" rx="2.2" fill="#fff" fill-opacity="0.6"/>
+              <rect x="13.8" y="6.5" width="4.4" height="19" rx="2.2" fill="#fff" fill-opacity="0.92"/>
+              <rect x="21.2" y="11.4" width="4.4" height="14.1" rx="2.2" fill="#fff" fill-opacity="0.74"/>
+            </g>
+            <path d="M6.2 20.4 C11.2 20.4, 13.6 15.2, 18.0 12.0 C20.7 10.1, 23.1 9.2, 25.8 8.9" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
+          </svg>
+        </span>
         <span class="brand-title-group">
           <span class="brand-name-row">
             <h1>BenchMix</h1>
@@ -188,6 +208,6 @@
 
 <div id="bench-tooltip" class="bench-tooltip hidden" role="tooltip"></div>
 
-<script src="assets/app.js?v=15"></script>
+<script src="assets/app.js?v=16"></script>
 </body>
 </html>

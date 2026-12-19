@@ -37,7 +37,7 @@
   },
   {
     "id": "modeldial_coding",
-    "name": "ModelDial Coding",
+    "name": "ModelDial 编程榜",
     "category": "coding-agent",
     "unit": "score",
     "scale_hint": [0, 100],
@@ -74,7 +74,7 @@
   {
     "id": "zhizhi",
     "name": "致知｜llm2014 智力长期追踪",
-    "category": "knowledge-reasoning",
+    "category": "general-agent",
     "unit": "percent",
     "scale_hint": [0, 100],
     "default_weight": 10,
