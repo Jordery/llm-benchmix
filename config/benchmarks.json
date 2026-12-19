@@ -13,15 +13,15 @@
   },
   {
     "id": "frontiercode_2_0",
-    "name": "FrontierCode 2.0",
+    "name": "FrontierCode-AA 2.0",
     "category": "coding-agent",
     "unit": "percent",
     "scale_hint": [0, 100],
     "default_weight": 12,
-    "official_url": "https://www.cognition.ai/",
-    "scrape_url": "https://cognition.com/data/frontier-code-2.0/data.json",
+    "official_url": "https://artificialanalysis.ai/evaluations/frontiercode-2-0",
+    "scrape_url": "https://artificialanalysis.ai/api/evaluations/frontiercode-2-0/models",
     "fetcher": "frontiercode_2_0",
-    "notes": "读取 Cognition 官方 JSON，保留每个模型全部推理档位"
+    "notes": "直连 Artificial Analysis 免鉴权 JSON API，采用统一 Stirrup harness 评测全部 132 道官方 FrontierCode 2.0 题目（每题 3 次运行），保留全部推理档位"
   },
   {
     "id": "swesweep",

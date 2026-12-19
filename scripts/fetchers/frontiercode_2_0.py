@@ -1,47 +1,19 @@
-"""FrontierCode 2.0 抓取脚本 —— 直接读取 Cognition 官方自己的 JSON 数据。
+"""FrontierCode 2.0 抓取脚本 —— 直连 Artificial Analysis 公开 JSON API。
+单一口径：只用 AA 统一 Stirrup harness 复测结果（全部 132 道官方题目，每题 3 次运行），
+不混 Cognition 官方多 harness 成绩。
 
-官方接口 https://cognition.com/data/frontier-code-2.0/data.json 的结构是
-{models, efforts, data: {model: {effort: {"main": {...}}}}}。
-这里保留每个模型测过的全部推理档位，写入 extra.effort，供前端按档位展开。
-主榜展示仍由前端取该模型各档位中的最高分。
+AA 评测页首屏 RSC 数据流只内嵌约 31 条默认勾选模型；客户端随后请求免鉴权接口
+https://artificialanalysis.ai/api/evaluations/frontiercode-2-0/models 拉取全部
+已评测模型及全部推理档位。这里直接调用该接口，分数按整表尺度从 0~1 转百分制，
+推理档位写入 extra.effort，模型名去掉括号后缀。
 """
-from scripts.common import fetch_json, normalize_effort
+from scripts.common import fetch_aa_evaluation_models, parse_aa_evaluation_rows
 
-DATA_URL = "https://cognition.com/data/frontier-code-2.0/data.json"
+EVAL_SLUG = "frontiercode-2-0"
+EVAL_URL = f"https://artificialanalysis.ai/evaluations/{EVAL_SLUG}"
+BENCH_KEY = "frontiercode_2_0"
 
 
 def fetch() -> list[dict]:
-    payload = fetch_json(DATA_URL)
-    models = payload.get("models", [])
-    efforts_map = payload.get("efforts", {})
-    data = payload.get("data", {})
-    harness_map = payload.get("harness", {})
-
-    out = []
-    for model in models:
-        efforts = efforts_map.get(model, [])
-        for effort in efforts:
-            main = data.get(model, {}).get(effort, {}).get("main")
-            if not main:
-                continue
-            score = main.get("new_score")
-            if score is None:
-                continue
-            score_pct = float(score) * 100
-            extra = {"harness": harness_map.get(model)}
-            norm_effort = normalize_effort(effort)
-            if norm_effort:
-                extra["effort"] = norm_effort
-            out.append({
-                "model": model,
-                "vendor": "",
-                "score": round(score_pct, 2),
-                "rank": None,
-                "extra": extra,
-            })
-    if not out:
-        raise RuntimeError("解析到 0 条记录，官方数据结构可能变了")
-    out.sort(key=lambda r: r["score"], reverse=True)
-    for i, r in enumerate(out, 1):
-        r["rank"] = i
-    return out
+    models_raw = fetch_aa_evaluation_models(EVAL_SLUG)
+    return parse_aa_evaluation_rows(models_raw, BENCH_KEY)

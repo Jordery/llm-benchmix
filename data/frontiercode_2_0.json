@@ -1,1536 +1,1953 @@
 {
   "id": "frontiercode_2_0",
-  "name": "FrontierCode 2.0",
-  "source_url": "https://www.cognition.ai/",
-  "fetched_at": "2026-12-19T17:24:13Z",
+  "name": "FrontierCode-AA 2.0",
+  "source_url": "https://artificialanalysis.ai/evaluations/frontiercode-2-0",
+  "fetched_at": "2026-12-19T20:40:26Z",
   "status": "ok",
   "models": [
     {
       "model": "Claude Fable 5.2",
-      "vendor": "",
-      "score": 50.18,
+      "vendor": "Anthropic",
+      "score": 49.13,
       "rank": 1,
       "extra": {
-        "harness": "Claude Code",
-        "effort": "xhigh"
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
       }
     },
     {
-      "model": "Claude Fable 5.2",
-      "vendor": "",
-      "score": 48.23,
+      "model": "GPT-6.2 Astra",
+      "vendor": "OpenAI",
+      "score": 48.95,
       "rank": 2,
       "extra": {
-        "harness": "Claude Code",
-        "effort": "max"
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "Claude Opus 5.5",
-      "vendor": "",
-      "score": 47.34,
+      "model": "Claude Fable 5.2",
+      "vendor": "Anthropic",
+      "score": 48.76,
       "rank": 3,
       "extra": {
-        "harness": "Claude Code",
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
       }
     },
     {
-      "model": "Claude Fable 5.2",
-      "vendor": "",
-      "score": 46.24,
+      "model": "GPT-6.3 Astra",
+      "vendor": "OpenAI",
+      "score": 48.36,
       "rank": 4,
       "extra": {
-        "harness": "Claude Code",
-        "effort": "high"
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
       }
     },
     {
-      "model": "Gemini 4 Neon",
-      "vendor": "",
-      "score": 46.24,
+      "model": "GPT-6.3 Astra",
+      "vendor": "OpenAI",
+      "score": 48.05,
       "rank": 5,
       "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "high"
+        "benchmark": "frontiercode_2_0",
+        "effort": "persistent"
       }
     },
     {
-      "model": "Gemini 4 Neon",
-      "vendor": "",
-      "score": 44.83,
+      "model": "Claude Fable 5.2",
+      "vendor": "Anthropic",
+      "score": 47.58,
       "rank": 6,
       "extra": {
-        "harness": "Antigravity CLI",
+        "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
       }
     },
     {
-      "model": "Claude Opus 5.5",
-      "vendor": "",
-      "score": 44.72,
+      "model": "GPT-6.2 Astra",
+      "vendor": "OpenAI",
+      "score": 47.13,
       "rank": 7,
       "extra": {
-        "harness": "Claude Code",
-        "effort": "xhigh"
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
       }
     },
     {
-      "model": "GPT-6.2 Astra",
-      "vendor": "",
-      "score": 44.19,
+      "model": "Claude Opus 5.5",
+      "vendor": "Anthropic",
+      "score": 46.9,
       "rank": 8,
       "extra": {
-        "harness": "Codex",
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
       }
     },
     {
       "model": "GPT-6.2 Astra",
-      "vendor": "",
-      "score": 44.12,
+      "vendor": "OpenAI",
+      "score": 46.56,
       "rank": 9,
       "extra": {
-        "harness": "Codex",
-        "effort": "xhigh"
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
       }
     },
     {
-      "model": "GPT-6.3 Astra",
-      "vendor": "",
-      "score": 44.12,
+      "model": "GPT-6.2 Astra",
+      "vendor": "OpenAI",
+      "score": 45.38,
       "rank": 10,
       "extra": {
-        "harness": "Codex",
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
       }
     },
     {
-      "model": "GPT-6 Astra",
-      "vendor": "",
-      "score": 44.02,
+      "model": "GPT-6.3 Astra",
+      "vendor": "OpenAI",
+      "score": 44.95,
       "rank": 11,
       "extra": {
-        "harness": "Codex",
-        "effort": "max"
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
       }
     },
     {
       "model": "GPT-6.3 Astra",
-      "vendor": "",
-      "score": 43.9,
+      "vendor": "OpenAI",
+      "score": 44.78,
       "rank": 12,
       "extra": {
-        "harness": "Codex",
-        "effort": "xhigh"
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
       }
     },
     {
-      "model": "GPT-6.2 Sol",
-      "vendor": "",
-      "score": 43.76,
+      "model": "GPT-6.3 Astra",
+      "vendor": "OpenAI",
+      "score": 44.65,
       "rank": 13,
       "extra": {
-        "harness": "Codex",
-        "effort": "max"
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "GPT-6.2 Astra",
-      "vendor": "",
-      "score": 43.56,
+      "model": "Gemini 4 Neon",
+      "vendor": "Google",
+      "score": 44.41,
       "rank": 14,
       "extra": {
-        "harness": "Codex",
-        "effort": "high"
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "Gemini 4 Carbon",
-      "vendor": "",
-      "score": 42.62,
+      "model": "GPT-6.2 Sol",
+      "vendor": "OpenAI",
+      "score": 44.38,
       "rank": 15,
       "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "high"
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
       }
     },
     {
-      "model": "Claude Sonnet 5.5",
-      "vendor": "",
-      "score": 42.24,
+      "model": "Claude Opus 5.5",
+      "vendor": "Anthropic",
+      "score": 44.23,
       "rank": 16,
       "extra": {
-        "harness": "Claude Code",
-        "effort": "max"
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "GPT-6.2 Astra",
-      "vendor": "",
-      "score": 42.2,
+      "model": "Gemini 4 Neon",
+      "vendor": "Google",
+      "score": 43.28,
       "rank": 17,
       "extra": {
-        "harness": "Codex",
-        "effort": "medium"
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
       }
     },
     {
-      "model": "GPT-6 Astra",
-      "vendor": "",
-      "score": 41.69,
+      "model": "GPT-6.2 Sol",
+      "vendor": "OpenAI",
+      "score": 42.75,
       "rank": 18,
       "extra": {
-        "harness": "Codex",
+        "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
       }
     },
     {
-      "model": "SWE-2.1",
-      "vendor": "",
-      "score": 41.3,
+      "model": "GPT-6 Astra",
+      "vendor": "OpenAI",
+      "score": 42.37,
       "rank": 19,
       "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
       }
     },
     {
-      "model": "Gemini 4 Carbon",
-      "vendor": "",
-      "score": 40.9,
+      "model": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "score": 42.08,
       "rank": 20,
       "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "GPT-6.2 Sol",
-      "vendor": "",
-      "score": 39.78,
-      "rank": 21,
-      "extra": {
-        "harness": "Codex",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GPT-6.2 Sol",
-      "vendor": "",
-      "score": 39.72,
-      "rank": 22,
-      "extra": {
-        "harness": "Codex",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "GPT-6.1 Sol",
-      "vendor": "",
-      "score": 39.65,
-      "rank": 23,
-      "extra": {
-        "harness": "Codex",
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
-      }
-    },
-    {
-      "model": "GPT-6.3 Astra",
-      "vendor": "",
-      "score": 39.34,
-      "rank": 24,
-      "extra": {
-        "harness": "Codex",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Gemini 4 Hydrogen",
-      "vendor": "",
-      "score": 38.87,
-      "rank": 25,
-      "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GPT-6 Astra",
-      "vendor": "",
-      "score": 38.83,
-      "rank": 26,
-      "extra": {
-        "harness": "Codex",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Claude Fable 5.2",
-      "vendor": "",
-      "score": 38.78,
-      "rank": 27,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "GPT-6.2 Sol",
-      "vendor": "",
-      "score": 38.29,
-      "rank": 28,
-      "extra": {
-        "harness": "Codex",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Gemini 4 Hydrogen",
-      "vendor": "",
-      "score": 38.23,
-      "rank": 29,
-      "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Gemini 4 Neon",
-      "vendor": "",
-      "score": 38.16,
-      "rank": 30,
-      "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "GPT-6.2 Astra",
-      "vendor": "",
-      "score": 38.07,
-      "rank": 31,
-      "extra": {
-        "harness": "Codex",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "SWE-2.1",
-      "vendor": "",
-      "score": 37.4,
-      "rank": 32,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GPT-6 Astra",
-      "vendor": "",
-      "score": 37.29,
-      "rank": 33,
-      "extra": {
-        "harness": "Codex",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Gemini 4 Helium",
-      "vendor": "",
-      "score": 36.96,
-      "rank": 34,
-      "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "xhigh"
       }
     },
     {
       "model": "Claude Sonnet 5.5",
-      "vendor": "",
-      "score": 36.5,
-      "rank": 35,
+      "vendor": "Anthropic",
+      "score": 41.94,
+      "rank": 21,
       "extra": {
-        "harness": "Claude Code",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "Claude Opus 5.5",
-      "vendor": "",
-      "score": 36.27,
-      "rank": 36,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "GPT-6.3 Astra",
-      "vendor": "",
-      "score": 35.3,
-      "rank": 37,
-      "extra": {
-        "harness": "Codex",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Claude Fable 5.2",
-      "vendor": "",
-      "score": 35.26,
-      "rank": 38,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "GPT-6.1 Sol",
-      "vendor": "",
-      "score": 35.09,
-      "rank": 39,
-      "extra": {
-        "harness": "Codex",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "GPT-6 Sol",
-      "vendor": "",
-      "score": 34.91,
-      "rank": 40,
-      "extra": {
-        "harness": "Codex",
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
       }
     },
     {
-      "model": "Claude Fable 5.1",
-      "vendor": "",
-      "score": 34.03,
-      "rank": 41,
+      "model": "GPT-6 Astra",
+      "vendor": "OpenAI",
+      "score": 41.4,
+      "rank": 22,
       "extra": {
-        "harness": "Claude Code",
+        "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
       }
     },
     {
       "model": "GPT-6.2 Sol",
-      "vendor": "",
-      "score": 33.14,
-      "rank": 42,
+      "vendor": "OpenAI",
+      "score": 41.4,
+      "rank": 23,
       "extra": {
-        "harness": "Codex",
-        "effort": "low"
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "Claude Fable 5.2",
+      "vendor": "Anthropic",
+      "score": 41.3,
+      "rank": 24,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
       }
     },
     {
       "model": "GPT-6.1 Sol",
-      "vendor": "",
-      "score": 33.03,
-      "rank": 43,
+      "vendor": "OpenAI",
+      "score": 40.63,
+      "rank": 25,
       "extra": {
-        "harness": "Codex",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "Claude Fable 5.1",
-      "vendor": "",
-      "score": 32.98,
-      "rank": 44,
-      "extra": {
-        "harness": "Claude Code",
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
       }
     },
     {
-      "model": "Gemini 4 Helium",
-      "vendor": "",
-      "score": 32.89,
-      "rank": 45,
+      "model": "Gemini 4 Carbon",
+      "vendor": "Google",
+      "score": 40.56,
+      "rank": 26,
       "extra": {
-        "harness": "Antigravity CLI",
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6.2 Sol",
+      "vendor": "OpenAI",
+      "score": 40.22,
+      "rank": 27,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Gemini 4 Helium",
+      "vendor": "Google",
+      "score": 40.16,
+      "rank": 28,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "OpenAI",
+      "score": 40.14,
+      "rank": 29,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
         "effort": "high"
       }
     },
     {
       "model": "Gemini 4 Carbon",
-      "vendor": "",
-      "score": 31.53,
-      "rank": 46,
+      "vendor": "Google",
+      "score": 39.45,
+      "rank": 30,
       "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Claude Opus 5.5",
-      "vendor": "",
-      "score": 31.43,
-      "rank": 47,
-      "extra": {
-        "harness": "Claude Code",
+        "benchmark": "frontiercode_2_0",
         "effort": "medium"
       }
     },
     {
-      "model": "GPT-6 Astra",
-      "vendor": "",
-      "score": 31.11,
-      "rank": 48,
+      "model": "Gemini 4 Hydrogen",
+      "vendor": "Google",
+      "score": 38.96,
+      "rank": 31,
       "extra": {
-        "harness": "Codex",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "SWE-2.1",
-      "vendor": "",
-      "score": 30.5,
-      "rank": 49,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "GPT-6 Sol",
-      "vendor": "",
-      "score": 30.45,
-      "rank": 50,
-      "extra": {
-        "harness": "Codex",
+        "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
       }
     },
     {
       "model": "GPT-6.1 Sol",
-      "vendor": "",
-      "score": 30.27,
-      "rank": 51,
+      "vendor": "OpenAI",
+      "score": 38.52,
+      "rank": 32,
       "extra": {
-        "harness": "Codex",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Claude Haiku 5.5",
-      "vendor": "",
-      "score": 28.93,
-      "rank": 52,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Grok 4.7",
-      "vendor": "",
-      "score": 28.9,
-      "rank": 53,
-      "extra": {
-        "harness": "Grok Build",
+        "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
       }
     },
     {
-      "model": "GPT-5.6 Sol",
-      "vendor": "",
-      "score": 28.89,
-      "rank": 54,
+      "model": "Claude Fable 5.2",
+      "vendor": "Anthropic",
+      "score": 38.44,
+      "rank": 33,
       "extra": {
-        "harness": "Codex",
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Muse Wonder Full",
+      "vendor": "Meta",
+      "score": 37.76,
+      "rank": 34,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
       }
     },
     {
-      "model": "Gemini 4 Hydrogen",
-      "vendor": "",
-      "score": 28.21,
-      "rank": 55,
+      "model": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "score": 37.46,
+      "rank": 35,
       "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Claude Opus 5",
-      "vendor": "",
-      "score": 28.13,
-      "rank": 56,
-      "extra": {
-        "harness": "Claude Code",
+        "benchmark": "frontiercode_2_0",
         "effort": "high"
       }
     },
     {
-      "model": "Gemini 4 Argon",
-      "vendor": "",
-      "score": 27.63,
-      "rank": 57,
+      "model": "Gemini 4 Helium",
+      "vendor": "Google",
+      "score": 37.06,
+      "rank": 36,
       "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
         "effort": "high"
       }
     },
     {
       "model": "Gemini 4 Neon",
-      "vendor": "",
-      "score": 27.41,
-      "rank": 58,
+      "vendor": "Google",
+      "score": 36.93,
+      "rank": 37,
       "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "low"
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
       }
     },
     {
-      "model": "Claude Opus 5",
-      "vendor": "",
-      "score": 27.38,
-      "rank": 59,
+      "model": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "score": 36.86,
+      "rank": 38,
       "extra": {
-        "harness": "Claude Code",
+        "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
       }
     },
     {
-      "model": "Claude Opus 5",
-      "vendor": "",
-      "score": 27.2,
-      "rank": 60,
+      "model": "GPT-6.1 Sol",
+      "vendor": "OpenAI",
+      "score": 36.74,
+      "rank": 39,
       "extra": {
-        "harness": "Claude Code",
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "OpenAI",
+      "score": 36.58,
+      "rank": 40,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "Gemini 4 Hydrogen",
+      "vendor": "Google",
+      "score": 36.33,
+      "rank": 41,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "vendor": "Anthropic",
+      "score": 35.93,
+      "rank": 42,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "vendor": "Anthropic",
+      "score": 35.65,
+      "rank": 43,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6 Sol",
+      "vendor": "OpenAI",
+      "score": 35.58,
+      "rank": 44,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
       }
     },
     {
       "model": "Claude Fable 5.1",
-      "vendor": "",
-      "score": 26.58,
-      "rank": 61,
+      "vendor": "Anthropic",
+      "score": 35.52,
+      "rank": 45,
       "extra": {
-        "harness": "Claude Code",
-        "effort": "high"
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "Grok 4.7",
-      "vendor": "",
-      "score": 26.54,
-      "rank": 62,
+      "model": "Claude Haiku 5.5",
+      "vendor": "Anthropic",
+      "score": 34.93,
+      "rank": 46,
       "extra": {
-        "harness": "Grok Build",
-        "effort": "high"
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
       }
     },
     {
-      "model": "SWE-2.1",
-      "vendor": "",
-      "score": 26.1,
-      "rank": 63,
+      "model": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "score": 34.54,
+      "rank": 47,
       "extra": {
-        "harness": "Devin CLI",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Grok 4.7",
-      "vendor": "",
-      "score": 26.07,
-      "rank": 64,
-      "extra": {
-        "harness": "Grok Build",
+        "benchmark": "frontiercode_2_0",
         "effort": "medium"
       }
     },
     {
       "model": "GPT-6.1 Sol",
-      "vendor": "",
-      "score": 25.74,
-      "rank": 65,
+      "vendor": "OpenAI",
+      "score": 33.39,
+      "rank": 48,
       "extra": {
-        "harness": "Codex",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Muse Wonder 1.0",
-      "vendor": "",
-      "score": 25.32,
-      "rank": 66,
-      "extra": {
-        "harness": "Muse Code",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GPT-5.6 Sol",
-      "vendor": "",
-      "score": 25.02,
-      "rank": 67,
-      "extra": {
-        "harness": "Codex",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "Muse Wonder 1.0",
-      "vendor": "",
-      "score": 24.92,
-      "rank": 68,
-      "extra": {
-        "harness": "Muse Code",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "GPT-5.6 Sol",
-      "vendor": "",
-      "score": 24.85,
-      "rank": 69,
-      "extra": {
-        "harness": "Codex",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Claude Opus 5",
-      "vendor": "",
-      "score": 24.56,
-      "rank": 70,
-      "extra": {
-        "harness": "Claude Code",
+        "benchmark": "frontiercode_2_0",
         "effort": "medium"
       }
     },
     {
-      "model": "Gemini 4 Argon",
-      "vendor": "",
-      "score": 24.43,
-      "rank": 71,
+      "model": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "score": 33.35,
+      "rank": 49,
       "extra": {
-        "harness": "Devin CLI",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "SWE-2",
-      "vendor": "",
-      "score": 24.07,
-      "rank": 72,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "SWE-2 Flash",
-      "vendor": "",
-      "score": 24.0,
-      "rank": 73,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "SWE-2",
-      "vendor": "",
-      "score": 23.99,
-      "rank": 74,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Muse Wonder 1.0",
-      "vendor": "",
-      "score": 23.92,
-      "rank": 75,
-      "extra": {
-        "harness": "Muse Code",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "GPT-5.5",
-      "vendor": "",
-      "score": 23.62,
-      "rank": 76,
-      "extra": {
-        "harness": "Codex",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GPT-6 Sol",
-      "vendor": "",
-      "score": 23.34,
-      "rank": 77,
-      "extra": {
-        "harness": "Codex",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "SWE-2 Flash",
-      "vendor": "",
-      "score": 23.17,
-      "rank": 78,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Claude Sonnet 5.5",
-      "vendor": "",
-      "score": 22.95,
-      "rank": 79,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Claude Haiku 5.5",
-      "vendor": "",
-      "score": 22.92,
-      "rank": 80,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GPT-6 Luna",
-      "vendor": "",
-      "score": 22.74,
-      "rank": 81,
-      "extra": {
-        "harness": "Codex",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Inkling 2 Small",
-      "vendor": "",
-      "score": 22.57,
-      "rank": 82,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Gemini 4 Argon",
-      "vendor": "",
-      "score": 22.41,
-      "rank": 83,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Gemini 4 Helium",
-      "vendor": "",
-      "score": 22.27,
-      "rank": 84,
-      "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Inkling 2 Small",
-      "vendor": "",
-      "score": 22.27,
-      "rank": 85,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Claude Fable 5.1",
-      "vendor": "",
-      "score": 22.25,
-      "rank": 86,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "GPT-6 Sol",
-      "vendor": "",
-      "score": 22.05,
-      "rank": 87,
-      "extra": {
-        "harness": "Codex",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Muse Wonder 1.0",
-      "vendor": "",
-      "score": 21.6,
-      "rank": 88,
-      "extra": {
-        "harness": "Muse Code",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Claude Fable 5.1",
-      "vendor": "",
-      "score": 21.21,
-      "rank": 89,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Grok 4.7",
-      "vendor": "",
-      "score": 21.06,
-      "rank": 90,
-      "extra": {
-        "harness": "Grok Build",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Inkling 2 Small",
-      "vendor": "",
-      "score": 20.68,
-      "rank": 91,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "DeepSeek V4.1 Flash 1017",
-      "vendor": "",
-      "score": 20.19,
-      "rank": 92,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "GLM 5.3",
-      "vendor": "",
-      "score": 20.15,
-      "rank": 93,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "GPT-5.6 Sol",
-      "vendor": "",
-      "score": 20.02,
-      "rank": 94,
-      "extra": {
-        "harness": "Codex",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Kimi K3.1 Pro",
-      "vendor": "",
-      "score": 19.89,
-      "rank": 95,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "DeepSeek V4.1 Flash 1017",
-      "vendor": "",
-      "score": 19.78,
-      "rank": 96,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "GPT-5.5",
-      "vendor": "",
-      "score": 19.67,
-      "rank": 97,
-      "extra": {
-        "harness": "Codex",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Mistral Large 4",
-      "vendor": "",
-      "score": 19.65,
-      "rank": 98,
-      "extra": {
-        "harness": "Mistral Vibe",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Claude Opus 5",
-      "vendor": "",
-      "score": 19.32,
-      "rank": 99,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Claude Haiku 5.5",
-      "vendor": "",
-      "score": 19.27,
-      "rank": 100,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Inkling 2 Small",
-      "vendor": "",
-      "score": 19.13,
-      "rank": 101,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Kimi K3",
-      "vendor": "",
-      "score": 18.85,
-      "rank": 102,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "GPT-6 Luna",
-      "vendor": "",
-      "score": 18.44,
-      "rank": 103,
-      "extra": {
-        "harness": "Codex",
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "Kimi K3",
-      "vendor": "",
-      "score": 18.43,
-      "rank": 104,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "GPT-6.3 Astra",
-      "vendor": "",
-      "score": 18.29,
-      "rank": 105,
-      "extra": {
-        "harness": "Codex",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "GLM 5.3",
-      "vendor": "",
-      "score": 18.02,
-      "rank": 106,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Kimi K3.1 Pro",
-      "vendor": "",
-      "score": 17.51,
-      "rank": 107,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Inkling 2 Small",
-      "vendor": "",
-      "score": 17.43,
-      "rank": 108,
-      "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
         "effort": "none"
       }
     },
     {
-      "model": "DeepSeek V4.1 Flash 1017",
-      "vendor": "",
-      "score": 17.32,
-      "rank": 109,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "SWE-2.1",
-      "vendor": "",
-      "score": 16.7,
-      "rank": 110,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "GPT-6 Luna",
-      "vendor": "",
-      "score": 16.5,
-      "rank": 111,
-      "extra": {
-        "harness": "Codex",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "SWE-2",
-      "vendor": "",
-      "score": 16.2,
-      "rank": 112,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "GPT-6 Luna",
-      "vendor": "",
-      "score": 16.12,
-      "rank": 113,
-      "extra": {
-        "harness": "Codex",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Inkling 2 Small",
-      "vendor": "",
-      "score": 15.57,
-      "rank": 114,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "SWE-1.7",
-      "vendor": "",
-      "score": 15.51,
-      "rank": 115,
-      "extra": {
-        "harness": "Devin CLI"
-      }
-    },
-    {
-      "model": "Claude Opus 4.8",
-      "vendor": "",
-      "score": 15.32,
-      "rank": 116,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Claude Sonnet 5.5",
-      "vendor": "",
-      "score": 14.96,
-      "rank": 117,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "GLM 5.3 Flash",
-      "vendor": "",
-      "score": 14.95,
-      "rank": 118,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Claude Opus 4.8",
-      "vendor": "",
-      "score": 14.87,
-      "rank": 119,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "xhigh"
-      }
-    },
-    {
       "model": "Claude Opus 5.5",
-      "vendor": "",
-      "score": 14.85,
-      "rank": 120,
+      "vendor": "Anthropic",
+      "score": 33.08,
+      "rank": 50,
       "extra": {
-        "harness": "Claude Code",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "GPT-5.5",
-      "vendor": "",
-      "score": 14.65,
-      "rank": 121,
-      "extra": {
-        "harness": "Codex",
+        "benchmark": "frontiercode_2_0",
         "effort": "medium"
       }
     },
     {
-      "model": "GLM 5.3",
-      "vendor": "",
-      "score": 14.36,
-      "rank": 122,
+      "model": "MiniMax M4",
+      "vendor": "MiniMax",
+      "score": 32.92,
+      "rank": 51,
       "extra": {
-        "harness": "Devin CLI",
-        "effort": "low"
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
       }
     },
     {
-      "model": "Claude Haiku 5.5",
-      "vendor": "",
-      "score": 14.05,
-      "rank": 123,
+      "model": "GPT-6.2 Astra",
+      "vendor": "OpenAI",
+      "score": 32.66,
+      "rank": 52,
       "extra": {
-        "harness": "Claude Code",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "GPT-5.6 Sol",
-      "vendor": "",
-      "score": 12.91,
-      "rank": 124,
-      "extra": {
-        "harness": "Codex",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "GLM 5.3 Flash",
-      "vendor": "",
-      "score": 12.86,
-      "rank": 125,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Kimi K3.1 Pro",
-      "vendor": "",
-      "score": 12.86,
-      "rank": 126,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Kimi K3",
-      "vendor": "",
-      "score": 11.32,
-      "rank": 127,
-      "extra": {
-        "harness": "Devin CLI",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Claude Opus 4.8",
-      "vendor": "",
-      "score": 11.26,
-      "rank": 128,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "medium"
-      }
-    },
-    {
-      "model": "Claude Opus 4.8",
-      "vendor": "",
-      "score": 11.1,
-      "rank": 129,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Claude Haiku 5.5",
-      "vendor": "",
-      "score": 10.59,
-      "rank": 130,
-      "extra": {
-        "harness": "Claude Code",
+        "benchmark": "frontiercode_2_0",
         "effort": "low"
       }
     },
     {
       "model": "Gemini 4 Hydrogen",
-      "vendor": "",
-      "score": 10.52,
-      "rank": 131,
+      "vendor": "Google",
+      "score": 31.52,
+      "rank": 53,
       "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "GPT-6 Sol",
-      "vendor": "",
-      "score": 10.49,
-      "rank": 132,
-      "extra": {
-        "harness": "Codex",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Claude Opus 4.8",
-      "vendor": "",
-      "score": 9.79,
-      "rank": 133,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Claude Sonnet 5.5",
-      "vendor": "",
-      "score": 9.66,
-      "rank": 134,
-      "extra": {
-        "harness": "Claude Code",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Mistral Large 4",
-      "vendor": "",
-      "score": 9.5,
-      "rank": 135,
-      "extra": {
-        "harness": "Mistral Vibe",
-        "effort": "low"
-      }
-    },
-    {
-      "model": "Mistral Large 4",
-      "vendor": "",
-      "score": 8.78,
-      "rank": 136,
-      "extra": {
-        "harness": "Mistral Vibe",
+        "benchmark": "frontiercode_2_0",
         "effort": "medium"
       }
     },
     {
-      "model": "GLM 5.3 Flash",
-      "vendor": "",
-      "score": 8.01,
-      "rank": 137,
+      "model": "Claude Fable 5.1",
+      "vendor": "Anthropic",
+      "score": 31.4,
+      "rank": 54,
       "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.2 Sol",
+      "vendor": "OpenAI",
+      "score": 31.37,
+      "rank": 55,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
         "effort": "low"
       }
     },
     {
-      "model": "Gemini 4 Helium",
-      "vendor": "",
-      "score": 7.91,
-      "rank": 138,
+      "model": "Hy4",
+      "vendor": "Tencent",
+      "score": 31.22,
+      "rank": 56,
       "extra": {
-        "harness": "Antigravity CLI",
-        "effort": "low"
+        "benchmark": "frontiercode_2_0"
       }
     },
     {
-      "model": "GPT-5.5",
-      "vendor": "",
-      "score": 7.32,
-      "rank": 139,
+      "model": "Claude Opus 5",
+      "vendor": "Anthropic",
+      "score": 31.15,
+      "rank": 57,
       "extra": {
-        "harness": "Codex",
-        "effort": "low"
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
       }
     },
     {
-      "model": "Muse Spark Open",
-      "vendor": "",
-      "score": 6.46,
-      "rank": 140,
+      "model": "Claude Fable 5.1",
+      "vendor": "Anthropic",
+      "score": 30.3,
+      "rank": 58,
       "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "MiniMax M4",
+      "vendor": "MiniMax",
+      "score": 30.08,
+      "rank": 59,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
       }
     },
     {
-      "model": "Muse Spark Open",
-      "vendor": "",
-      "score": 4.15,
-      "rank": 141,
+      "model": "Claude Haiku 5.5",
+      "vendor": "Anthropic",
+      "score": 29.93,
+      "rank": 60,
       "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Muse Ember 1.1",
+      "vendor": "Meta",
+      "score": 29.73,
+      "rank": 61,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Gemini 4 Carbon",
+      "vendor": "Google",
+      "score": 29.62,
+      "rank": 62,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Grok 4.7",
+      "vendor": "SpaceXAI",
+      "score": 28.88,
+      "rank": 63,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Claude Fable 5.1",
+      "vendor": "Anthropic",
+      "score": 28.77,
+      "rank": 64,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "Amazon Ergo 1.0",
+      "vendor": "Amazon",
+      "score": 28.75,
+      "rank": 65,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1214",
+      "vendor": "DeepSeek",
+      "score": 28.4,
+      "rank": 66,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1017",
+      "vendor": "DeepSeek",
+      "score": 28.24,
+      "rank": 67,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GLM 5.4",
+      "vendor": "Z.ai",
+      "score": 28.24,
+      "rank": 68,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Mistral 5 Nano",
+      "vendor": "Mistral",
+      "score": 28.16,
+      "rank": 69,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "MiniMax M4",
+      "vendor": "MiniMax",
+      "score": 28.12,
+      "rank": 70,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "MiniMax M4",
+      "vendor": "MiniMax",
+      "score": 28.08,
+      "rank": 71,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Muse Wonder 1.0",
+      "vendor": "Meta",
+      "score": 27.88,
+      "rank": 72,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Grok 4.7",
+      "vendor": "SpaceXAI",
+      "score": 27.54,
+      "rank": 73,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Qwen3.8 Flash Next",
+      "vendor": "Alibaba",
+      "score": 27.14,
+      "rank": 74,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Muse Ember",
+      "vendor": "Meta",
+      "score": 26.97,
+      "rank": 75,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Gemini 4 Neon",
+      "vendor": "Google",
+      "score": 26.95,
+      "rank": 76,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1214",
+      "vendor": "DeepSeek",
+      "score": 26.89,
+      "rank": 77,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Muse Wonder 1.0",
+      "vendor": "Meta",
+      "score": 26.63,
+      "rank": 78,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Qwen4 Max",
+      "vendor": "Alibaba",
+      "score": 26.45,
+      "rank": 79,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "OpenAI",
+      "score": 26.22,
+      "rank": 80,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Muse Glimmer 1.5",
+      "vendor": "Meta",
+      "score": 26.22,
+      "rank": 81,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Gemini 4 Argon",
+      "vendor": "Google",
+      "score": 25.71,
+      "rank": 82,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "vendor": "Anthropic",
+      "score": 25.53,
+      "rank": 83,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Kimi K3.1 Pro",
+      "vendor": "Kimi",
+      "score": 25.45,
+      "rank": 84,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Inkling 2 Small",
+      "vendor": "Thinking Machines",
+      "score": 25.35,
+      "rank": 85,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "score": 25.17,
+      "rank": 86,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Step 5",
+      "vendor": "StepFun",
+      "score": 25.05,
+      "rank": 87,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Gemini 4 Argon",
+      "vendor": "Google",
+      "score": 25.02,
+      "rank": 88,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "Mistral 5 Flash",
+      "vendor": "Mistral",
+      "score": 24.88,
+      "rank": 89,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "score": 24.49,
+      "rank": 90,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "GLM 5.4",
+      "vendor": "Z.ai",
+      "score": 24.32,
+      "rank": 91,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "MiMo V2.6 Pro",
+      "vendor": "Xiaomi",
+      "score": 23.97,
+      "rank": 92,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "GPT-5.6 Terra",
+      "vendor": "OpenAI",
+      "score": 23.89,
+      "rank": 93,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Gemini 4 Helium",
+      "vendor": "Google",
+      "score": 23.77,
+      "rank": 94,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "Qwen3.8 Max 0902",
+      "vendor": "Alibaba",
+      "score": 23.63,
+      "rank": 95,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6.3 Astra",
+      "vendor": "OpenAI",
+      "score": 23.25,
+      "rank": 96,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Claude Haiku 5.5",
+      "vendor": "Anthropic",
+      "score": 23.2,
+      "rank": 97,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Muse Spark 1.3",
+      "vendor": "Meta",
+      "score": 23.11,
+      "rank": 98,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "MiniMax M3",
+      "vendor": "MiniMax",
+      "score": 23.03,
+      "rank": 99,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Claude Fable 5.1",
+      "vendor": "Anthropic",
+      "score": 22.84,
+      "rank": 100,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "ERNIE 5.5 Flash Preview",
+      "vendor": "Baidu",
+      "score": 22.61,
+      "rank": 101,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Nex N3 Flash Preview",
+      "vendor": "Shanghai Innovation Institute",
+      "score": 22.5,
+      "rank": 102,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "MiniMax M4",
+      "vendor": "MiniMax",
+      "score": 22.37,
+      "rank": 103,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Muse Ember",
+      "vendor": "Meta",
+      "score": 21.97,
+      "rank": 104,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Grok 4.7",
+      "vendor": "SpaceXAI",
+      "score": 21.82,
+      "rank": 105,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "MiMo V2.6 Flash",
+      "vendor": "Xiaomi",
+      "score": 21.62,
+      "rank": 106,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "GLM 5.3",
+      "vendor": "Z.ai",
+      "score": 21.59,
+      "rank": 107,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "MiniMax M3.1 Flash",
+      "vendor": "MiniMax",
+      "score": 20.82,
+      "rank": 108,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.1 Sol",
+      "vendor": "OpenAI",
+      "score": 20.16,
+      "rank": 109,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Tencent Hy4 Flash",
+      "vendor": "Tencent",
+      "score": 19.96,
+      "rank": 110,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Grok 4.6",
+      "vendor": "SpaceXAI",
+      "score": 19.75,
+      "rank": 111,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Beam 2.0 Pre RL Checkpoint",
+      "vendor": "Reflection",
+      "score": 19.19,
+      "rank": 112,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Gemini 3.8 Flash",
+      "vendor": "Google",
+      "score": 18.74,
+      "rank": 113,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
         "effort": "high"
       }
     },
     {
       "model": "GPT-6 Luna",
-      "vendor": "",
-      "score": 4.05,
-      "rank": 142,
+      "vendor": "OpenAI",
+      "score": 18.6,
+      "rank": 114,
       "extra": {
-        "harness": "Codex",
-        "effort": "low"
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
       }
     },
     {
-      "model": "Inkling Small",
-      "vendor": "",
-      "score": 3.96,
-      "rank": 143,
+      "model": "JoyAI VL Preview",
+      "vendor": "Joy Future Academy",
+      "score": 18.55,
+      "rank": 115,
       "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
         "effort": "max"
       }
     },
     {
-      "model": "Beam 1.0",
-      "vendor": "",
-      "score": 3.41,
-      "rank": 144,
+      "model": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "score": 18.42,
+      "rank": 116,
       "extra": {
-        "harness": "Devin CLI",
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Beam 1.0",
-      "vendor": "",
-      "score": 2.69,
-      "rank": 145,
-      "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
       }
     },
     {
-      "model": "Beam 1.0",
-      "vendor": "",
-      "score": 1.99,
-      "rank": 146,
+      "model": "Claude Sonnet 5",
+      "vendor": "Anthropic",
+      "score": 17.62,
+      "rank": 117,
       "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
       }
     },
     {
-      "model": "Inkling Small",
-      "vendor": "",
-      "score": 1.78,
-      "rank": 147,
+      "model": "GPT-5.6 Luna",
+      "vendor": "OpenAI",
+      "score": 17.57,
+      "rank": 118,
       "extra": {
-        "harness": "Devin CLI",
-        "effort": "high"
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
       }
     },
     {
-      "model": "Muse Spark Open",
-      "vendor": "",
-      "score": 1.63,
-      "rank": 148,
+      "model": "Ling 3.2 Flash",
+      "vendor": "InclusionAI",
+      "score": 17.39,
+      "rank": 119,
       "extra": {
-        "harness": "Devin CLI",
-        "effort": "medium"
+        "benchmark": "frontiercode_2_0"
       }
     },
     {
-      "model": "SWE-1.6",
-      "vendor": "",
-      "score": 1.34,
-      "rank": 149,
+      "model": "Ling 3.1 Flash 1019",
+      "vendor": "InclusionAI",
+      "score": 17.24,
+      "rank": 120,
       "extra": {
-        "harness": "Devin CLI"
+        "benchmark": "frontiercode_2_0"
       }
     },
     {
-      "model": "Beam 1.0",
-      "vendor": "",
-      "score": 0.83,
-      "rank": 150,
+      "model": "GLM 5.3 Flash",
+      "vendor": "Z.ai",
+      "score": 17.2,
+      "rank": 121,
       "extra": {
-        "harness": "Devin CLI",
-        "effort": "medium"
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
       }
     },
     {
-      "model": "Muse Spark Open",
-      "vendor": "",
-      "score": 0.42,
-      "rank": 151,
+      "model": "DeepSeek V4 Pro 0813",
+      "vendor": "DeepSeek",
+      "score": 17.07,
+      "rank": 122,
       "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Qwen4 35B A3B",
+      "vendor": "Alibaba",
+      "score": 16.94,
+      "rank": 123,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
         "effort": "low"
       }
     },
     {
-      "model": "Beam 1.0",
-      "vendor": "",
-      "score": 0.0,
+      "model": "DeepSeek V4.1 Flash 1017",
+      "vendor": "DeepSeek",
+      "score": 16.84,
+      "rank": 124,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Solar Mini 4.5",
+      "vendor": "Upstage",
+      "score": 16.78,
+      "rank": 125,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "DeepSeek V4 Pro 0813",
+      "vendor": "DeepSeek",
+      "score": 16.67,
+      "rank": 126,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Agnes 2.5 Pro Theta",
+      "vendor": "Sapiens AI",
+      "score": 16.55,
+      "rank": 127,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Gemini 3.8 Flash",
+      "vendor": "Google",
+      "score": 16.47,
+      "rank": 128,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "GLM 5.4",
+      "vendor": "Z.ai",
+      "score": 16.16,
+      "rank": 129,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Claude Haiku 5.5",
+      "vendor": "Anthropic",
+      "score": 16.09,
+      "rank": 130,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "Qwen4 35B A3B",
+      "vendor": "Alibaba",
+      "score": 16.06,
+      "rank": 131,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Qwen4 35B A3B",
+      "vendor": "Alibaba",
+      "score": 15.91,
+      "rank": 132,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "vendor": "Anthropic",
+      "score": 15.84,
+      "rank": 133,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Inkling 2 Mini",
+      "vendor": "Thinking Machines",
+      "score": 15.1,
+      "rank": 134,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Mistral Large 4",
+      "vendor": "Mistral",
+      "score": 14.96,
+      "rank": 135,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Qwen3.8 27B",
+      "vendor": "Alibaba",
+      "score": 14.91,
+      "rank": 136,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Quasar 1.2 358B",
+      "vendor": "Multiverse Computing",
+      "score": 13.99,
+      "rank": 137,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Mistral Large 4 Preview",
+      "vendor": "Mistral",
+      "score": 13.58,
+      "rank": 138,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Mistral Large 4",
+      "vendor": "Mistral",
+      "score": 13.32,
+      "rank": 139,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "score": 12.77,
+      "rank": 140,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "GLM 5.3",
+      "vendor": "Z.ai",
+      "score": 12.74,
+      "rank": 141,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Qwen3.8 27B",
+      "vendor": "Alibaba",
+      "score": 12.37,
+      "rank": 142,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "K2 Horizon 375B A23B",
+      "vendor": "Institute of Foundation Models",
+      "score": 11.64,
+      "rank": 143,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Step 5 Preview",
+      "vendor": "StepFun",
+      "score": 11.58,
+      "rank": 144,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Qwen3.8 27B",
+      "vendor": "Alibaba",
+      "score": 11.29,
+      "rank": 145,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "vendor": "Anthropic",
+      "score": 10.97,
+      "rank": 146,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "Kimi K3",
+      "vendor": "Kimi",
+      "score": 10.9,
+      "rank": 147,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Nanbeige4.3 33B",
+      "vendor": "Nanbeige",
+      "score": 10.72,
+      "rank": 148,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "DeepSeek V4 Pro 0813",
+      "vendor": "DeepSeek",
+      "score": 10.31,
+      "rank": 149,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "none"
+      }
+    },
+    {
+      "model": "Gemini 4 Helium",
+      "vendor": "Google",
+      "score": 9.56,
+      "rank": 150,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Gemini 4 Hydrogen",
+      "vendor": "Google",
+      "score": 9.29,
+      "rank": 151,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Ling 3.2 air",
+      "vendor": "InclusionAI",
+      "score": 8.07,
       "rank": 152,
       "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Gemini 3.8 Flash",
+      "vendor": "Google",
+      "score": 8.06,
+      "rank": 153,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Claude Haiku 5.5",
+      "vendor": "Anthropic",
+      "score": 8.04,
+      "rank": 154,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "Muse Spark Open",
+      "vendor": "Meta",
+      "score": 7.6,
+      "rank": 155,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Qwen4 35B A3B",
+      "vendor": "Alibaba",
+      "score": 7.4,
+      "rank": 156,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "none"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "vendor": "Anthropic",
+      "score": 7.13,
+      "rank": 157,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "low"
+      }
+    },
+    {
+      "model": "JT 4.1 Flash 236B A21B",
+      "vendor": "China Mobile",
+      "score": 6.96,
+      "rank": 158,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Apodex 1.1",
+      "vendor": "Apodex",
+      "score": 6.93,
+      "rank": 159,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Nemotron 3.5 Super VL",
+      "vendor": "NVIDIA",
+      "score": 6.11,
+      "rank": 160,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1017",
+      "vendor": "DeepSeek",
+      "score": 6.1,
+      "rank": 161,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "none"
+      }
+    },
+    {
+      "model": "Gemini 4 Helium",
+      "vendor": "Google",
+      "score": 6.06,
+      "rank": 162,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
         "effort": "minimal"
       }
     },
     {
-      "model": "Beam 1.0",
-      "vendor": "",
-      "score": 0.0,
-      "rank": 153,
+      "model": "Gemini 3.5 Flash Lite",
+      "vendor": "Google",
+      "score": 6.03,
+      "rank": 163,
       "extra": {
-        "harness": "Devin CLI",
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Beam 1.0",
+      "vendor": "Reflection",
+      "score": 5.08,
+      "rank": 164,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Inkling Small",
+      "vendor": "Thinking Machines",
+      "score": 4.77,
+      "rank": 165,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "K2 Horizon MoVA 36B A4B",
+      "vendor": "Institute of Foundation Models",
+      "score": 4.5,
+      "rank": 166,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Solar Pro 4",
+      "vendor": "Upstage",
+      "score": 4.08,
+      "rank": 167,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Inkling",
+      "vendor": "Thinking Machines",
+      "score": 3.92,
+      "rank": 168,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Nanbeige4.3 3B",
+      "vendor": "Nanbeige",
+      "score": 3.91,
+      "rank": 169,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Qwen3.8 27B",
+      "vendor": "Alibaba",
+      "score": 3.72,
+      "rank": 170,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "none"
+      }
+    },
+    {
+      "model": "Inkling",
+      "vendor": "Thinking Machines",
+      "score": 2.83,
+      "rank": 171,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "MiniCPM5 15B A2.5B",
+      "vendor": "OpenBMB",
+      "score": 2.76,
+      "rank": 172,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "K2 Horizon 32B",
+      "vendor": "Institute of Foundation Models",
+      "score": 2.26,
+      "rank": 173,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "score": 2.2,
+      "rank": 174,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
         "effort": "low"
+      }
+    },
+    {
+      "model": "Mi:dm K 3.0 Pro",
+      "vendor": "Korea Telecom",
+      "score": 2.18,
+      "rank": 175,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Mistral Medium 3.5",
+      "vendor": "Mistral",
+      "score": 1.77,
+      "rank": 176,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "score": 1.58,
+      "rank": 177,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "none"
+      }
+    },
+    {
+      "model": "Inkling Small",
+      "vendor": "Thinking Machines",
+      "score": 1.5,
+      "rank": 178,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Muse Glimmer",
+      "vendor": "Meta",
+      "score": 1.27,
+      "rank": 179,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "K2 Horizon 7B",
+      "vendor": "Institute of Foundation Models",
+      "score": 1.16,
+      "rank": 180,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Nemotron 3 Ultra 550B A55B",
+      "vendor": "NVIDIA",
+      "score": 1.09,
+      "rank": 181,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "K2 Horizon 3.7B",
+      "vendor": "Institute of Foundation Models",
+      "score": 0.91,
+      "rank": 182,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "K EXAONE 2.0",
+      "vendor": "LG AI Research",
+      "score": 0.83,
+      "rank": 183,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Gemini 3.1 Flash Lite",
+      "vendor": "Google",
+      "score": 0.63,
+      "rank": 184,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Claude 4.5 Haiku",
+      "vendor": "Anthropic",
+      "score": 0.44,
+      "rank": 185,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "North Mini Code",
+      "vendor": "Cohere",
+      "score": 0.19,
+      "rank": 186,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "A.X K2",
+      "vendor": "SK Telecom",
+      "score": 0.0,
+      "rank": 187,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Command A+",
+      "vendor": "Cohere",
+      "score": 0.0,
+      "rank": 188,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Gemma 4 12B",
+      "vendor": "Google",
+      "score": 0.0,
+      "rank": 189,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Gemma 4 26B A4B",
+      "vendor": "Google",
+      "score": 0.0,
+      "rank": 190,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Gemma 4 31B",
+      "vendor": "Google",
+      "score": 0.0,
+      "rank": 191,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Gemma 4 E4B",
+      "vendor": "Google",
+      "score": 0.0,
+      "rank": 192,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "gpt oss 120b",
+      "vendor": "OpenAI",
+      "score": 0.0,
+      "rank": 193,
+      "extra": {
+        "benchmark": "frontiercode_2_0",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "K2 Horizon 0.9B",
+      "vendor": "Institute of Foundation Models",
+      "score": 0.0,
+      "rank": 194,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "LFM3 1.7B",
+      "vendor": "Liquid AI",
+      "score": 0.0,
+      "rank": 195,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "LFM3 VL 2B",
+      "vendor": "Liquid AI",
+      "score": 0.0,
+      "rank": 196,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Mistral Small 4",
+      "vendor": "Mistral",
+      "score": 0.0,
+      "rank": 197,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "Nemotron 3.5 Lightning",
+      "vendor": "NVIDIA",
+      "score": 0.0,
+      "rank": 198,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
+      "model": "NVIDIA Nemotron 3 Nano 4B",
+      "vendor": "NVIDIA",
+      "score": 0.0,
+      "rank": 199,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
       }
     }
   ]
