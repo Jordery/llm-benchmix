@@ -6,17 +6,27 @@
 //   缺考惩罚：Z_final = (Σ w_k·z_k) / (Σ w_k + λ)，λ = 当前总权重的 12.5%；
 //   展示：DisplayScore = clamp(50 + 15*Z_final, 0, 100)，50 分 = 全池中位。
 // - "minmax"：传统线性拉伸 (x-min)/(max-min)*100，直观但怕离群值/小样本池，仅供对照。
+//
+// 模型名跨榜对齐：先查 config/model_aliases.json 里的别名表（处理不同榜单命名词序/缩写
+// 不一致的情况，比如 "Astra 6.2 (max)" 和 "GPT-6.2 Astra (Codex)" 其实是同一个模型），
+// 查不到再退回内置的自动归一化规则（小写化 + 去括号 + 去标点）。
+// 同一个模型在某个榜单下如果测过多个档位/Agent（比如 low/high/max，或 Codex/Claude Code），
+// 主表格显示该榜单下测到的最高分，点模型名左边的展开箭头可以看到
+// 全部测过的档位明细（参考 ModelDial 的「档位对比」交互）。
 
 const STORAGE_KEY = "benchmix_state_v1";
 
 let BENCHMARKS = [];
 let DATA = {}; // id -> {status, models: [{model, vendor, score, rank}]}
+let MODEL_ALIASES = {}; // 归一化后的 key -> 人类可读的标准显示名
+
 let state = {
   weights: {},
   enabled: {},
   sortKey: "composite",
   sortDir: "desc",
   method: "zscore",
+  expanded: {}, // canonicalKey -> true/false，是否展开档位明细
 };
 
 function clamp(v, lo, hi) {
@@ -65,13 +75,14 @@ function initState() {
   state.weights = { ...base.weights };
   state.enabled = { ...base.enabled };
   state.method = base.method || "zscore";
+  state.expanded = { ...(base.expanded || {}) };
   for (const b of BENCHMARKS) {
     if (!(b.id in state.weights)) state.weights[b.id] = b.default_weight ?? 10;
     if (!(b.id in state.enabled)) state.enabled[b.id] = true;
   }
 }
 
-// --- 模型名归一化，用于跨榜单对齐同一模型 ---
+// --- 模型名归一化 + 别名表，用于跨榜单对齐同一模型 ---
 function normalizeKey(name) {
   return String(name || "")
     .toLowerCase()
@@ -80,24 +91,42 @@ function normalizeKey(name) {
     .trim();
 }
 
+function resolveCanonicalName(rawName) {
+  const generic = normalizeKey(rawName);
+  if (MODEL_ALIASES && MODEL_ALIASES[generic]) return MODEL_ALIASES[generic];
+  return rawName;
+}
+
 function buildUnifiedTable() {
   const registry = new Map();
-
   for (const b of BENCHMARKS) {
     const d = DATA[b.id];
     if (!d || !Array.isArray(d.models)) continue;
     for (const row of d.models) {
       if (row.score === null || row.score === undefined) continue;
-      const key = normalizeKey(row.model);
+      const canonicalDisplay = resolveCanonicalName(row.model);
+      const key = normalizeKey(canonicalDisplay);
       if (!key) continue;
       if (!registry.has(key)) {
-        registry.set(key, { displayName: row.model, vendor: row.vendor || "", perBenchmark: {} });
+        registry.set(key, {
+          displayName: canonicalDisplay,
+          vendor: row.vendor || "",
+          perBenchmark: {}, // b.id -> 最高分
+          perBenchmarkDetail: {}, // b.id -> [{raw, score}]，全部测过的档位
+        });
       }
       const entry = registry.get(key);
       if (!entry.vendor && row.vendor) entry.vendor = row.vendor;
       if (!(b.id in entry.perBenchmark) || row.score > entry.perBenchmark[b.id]) {
         entry.perBenchmark[b.id] = row.score;
       }
+      if (!entry.perBenchmarkDetail[b.id]) entry.perBenchmarkDetail[b.id] = [];
+      entry.perBenchmarkDetail[b.id].push({ raw: row.model, score: row.score });
+    }
+  }
+  for (const entry of registry.values()) {
+    for (const bid of Object.keys(entry.perBenchmarkDetail)) {
+      entry.perBenchmarkDetail[bid].sort((a, c) => c.score - a.score);
     }
   }
   return registry;
@@ -169,7 +198,6 @@ function computeRows(registry, stats) {
       weightTotal += w;
       coverage += 1;
     }
-
     let composite = null;
     if (weightTotal > 0) {
       if (method === "minmax") {
@@ -179,15 +207,17 @@ function computeRows(registry, stats) {
         composite = clamp(50 + 15 * shrunk, 0, 100);
       }
     }
-
+    const hasMultipleEfforts = Object.values(entry.perBenchmarkDetail).some((arr) => arr.length > 1);
     rows.push({
       key,
       displayName: entry.displayName,
       vendor: entry.vendor,
       perBenchmark: entry.perBenchmark,
+      perBenchmarkDetail: entry.perBenchmarkDetail,
       normalized,
       coverage,
       composite,
+      hasMultipleEfforts,
     });
   }
   return rows;
@@ -201,7 +231,8 @@ function sortRows(rows) {
       av = a.composite ?? -Infinity;
       bv = b.composite ?? -Infinity;
     } else if (state.sortKey === "coverage") {
-      av = a.coverage; bv = b.coverage;
+      av = a.coverage;
+      bv = b.coverage;
     } else if (state.sortKey === "name") {
       return dir * a.displayName.localeCompare(b.displayName);
     } else {
@@ -231,22 +262,19 @@ function renderPanel() {
     const d = DATA[b.id];
     const status = d ? d.status : "unknown";
     const { cls: statusClass, label: statusLabel } = statusInfo(status);
-
     const row = document.createElement("div");
     row.className = "bench-row";
     row.innerHTML = `
       <div class="bench-row-top">
         <label>
-          <input type="checkbox" data-id="${b.id}" class="enable-toggle" ${state.enabled[b.id] ? "checked" : ""}>
+          <input type="checkbox" class="enable-toggle" data-id="${b.id}" ${state.enabled[b.id] ? "checked" : ""} />
           ${b.name}
-          <span class="status-dot ${statusClass}" title="状态: ${statusLabel}"></span>
+          <span class="status-dot ${statusClass}" title="${statusLabel}"></span>
         </label>
-        <a href="${b.official_url}" target="_blank" rel="noopener">来源↗</a>
+        <a href="${b.official_url}" target="_blank" rel="noopener">来源 ↗</a>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <input type="range" min="0" max="100" step="1" value="${state.weights[b.id]}" data-id="${b.id}" class="weight-slider">
-        <span class="weight-value" id="weight-val-${b.id}">${state.weights[b.id]}</span>
-      </div>
+      <input type="range" class="weight-slider" data-id="${b.id}" min="0" max="20" step="1" value="${state.weights[b.id]}" />
+      <span class="weight-value" id="weight-val-${b.id}">${state.weights[b.id]}</span>
     `;
     panel.appendChild(row);
   }
@@ -280,19 +308,30 @@ function renderPanel() {
   }
 }
 
+function renderDetailRow(row, enabledBenchmarks, colCount) {
+  const lines = [];
+  for (const b of enabledBenchmarks) {
+    const detail = row.perBenchmarkDetail[b.id];
+    if (!detail || !detail.length) continue;
+    const parts = detail.map((d) => `${d.raw}：<b>${fmt(d.score)}</b>`).join("　·　");
+    lines.push(`<div class="detail-line"><span class="detail-bench-name">${b.name}</span>${parts}</div>`);
+  }
+  return `<tr class="detail-row"><td colspan="${colCount}">${lines.join("") || "（只测过一个档位）"}</td></tr>`;
+}
+
 function renderTable() {
   const registry = buildUnifiedTable();
   const stats = computeStatsByBenchmark(registry);
   const rows = sortRows(computeRows(registry, stats));
-
   const enabledBenchmarks = BENCHMARKS.filter((b) => state.enabled[b.id]);
   const compositeLabel = state.method === "minmax" ? "综合分（Min-Max 加权）" : "综合分（稳健 Z-Score 加权）";
+  const colCount = 3 + enabledBenchmarks.length;
 
   const thead = document.getElementById("thead-row");
   thead.innerHTML = `
     <th data-sort="name">模型</th>
     <th data-sort="coverage">覆盖榜单数</th>
-    ${enabledBenchmarks.map((b) => `<th data-sort="${b.id}" title="${b.name}">${b.name}</th>`).join("")}
+    ${enabledBenchmarks.map((b) => `<th data-sort="${b.id}">${b.name}</th>`).join("")}
     <th data-sort="composite">${compositeLabel}</th>
   `;
   thead.querySelectorAll("th").forEach((th) => {
@@ -311,7 +350,7 @@ function renderTable() {
 
   const tbody = document.getElementById("tbody");
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="10">还没有数据——可能是 GitHub Actions 的 Refresh benchmark data 还没跑过，去 Actions 里手动 Run workflow 一次。</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${colCount}">还没有数据——可能是 GitHub Actions 的 Refresh benchmark data 还没跑过，去 Actions 里手动 Run workflow 一次。</td></tr>`;
   } else {
     tbody.innerHTML = rows
       .map((r) => {
@@ -322,16 +361,30 @@ function renderTable() {
             return `<td class="cell-score ${cls}">${raw === undefined ? "—" : fmt(raw)}</td>`;
           })
           .join("");
-        return `
+        const expandToggle = r.hasMultipleEfforts
+          ? `<span class="expand-toggle" data-key="${r.key}">${state.expanded[r.key] ? "▾" : "▸"}</span>`
+          : `<span class="expand-toggle placeholder"></span>`;
+        const mainRow = `
           <tr>
-            <td><span class="model-name">${r.displayName}</span><span class="vendor-tag">${r.vendor || ""}</span></td>
+            <td class="model-name">${expandToggle}${r.displayName}<span class="vendor-tag">${r.vendor}</span></td>
             <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
             ${cells}
             <td class="composite-cell">${fmt(r.composite)}</td>
           </tr>
         `;
+        const detailRow = state.expanded[r.key] ? renderDetailRow(r, enabledBenchmarks, colCount) : "";
+        return mainRow + detailRow;
       })
       .join("");
+
+    tbody.querySelectorAll(".expand-toggle:not(.placeholder)").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        const key = e.target.dataset.key;
+        state.expanded[key] = !state.expanded[key];
+        persistState();
+        renderTable();
+      });
+    });
   }
 
   document.getElementById("model-count").textContent = rows.length;
@@ -351,10 +404,19 @@ async function loadAllData() {
   });
 }
 
+async function loadModelAliases() {
+  try {
+    const cfg = await loadJSON("config/model_aliases.json");
+    MODEL_ALIASES = cfg.aliases || {};
+  } catch (e) {
+    MODEL_ALIASES = {};
+  }
+}
+
 async function main() {
   BENCHMARKS = await loadJSON("config/benchmarks.json");
   initState();
-  await loadAllData();
+  await Promise.all([loadAllData(), loadModelAliases()]);
   renderPanel();
   renderTable();
 
@@ -363,6 +425,7 @@ async function main() {
     location.hash = "";
     location.reload();
   });
+
   document.getElementById("share-btn").addEventListener("click", async () => {
     persistState();
     try {
@@ -379,6 +442,5 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  document.getElementById("tbody").innerHTML =
-    `<tr><td colspan="10">加载失败：${err.message}</td></tr>`;
+  document.getElementById("tbody").innerHTML = `<tr><td>加载失败：${err.message}</td></tr>`;
 });
