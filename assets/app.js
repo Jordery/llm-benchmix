@@ -4,7 +4,7 @@
 // - zscore：C¹ 平移 Box-Cox 偏态矫正（主流池 p05–p95，λ_j ∈ [0, 1]）+ Huber-IRLS 联合潜因子
 //   跨榜校准 + 实证留一法噪声 τ_j^LOO + 单侧缺测惩罚（缺失质量 EB 收缩 γ=0.20 + LOO 不确定性下界 LCB κ=0.75）。
 // - minmax：传统线性拉伸（每档截断到 [0, 100]）+ 同构单侧缺测惩罚（先验为各有效榜主流池经验中位加权均值），仅供对照。
-// - 双子通道：致知在 UI 保持单列单滑块，内部自动按 60% Agentic + 40% 推理拆分为两个独立校准子通道并按比例计入覆盖（0.6 / 0.4）。
+// - 双路独立校准：致知在 UI 保持单列单滑块，内部自动按 60% Agentic + 40% 推理拆分为双路独立校准并按比例计入覆盖（0.6 / 0.4）。
 //
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
 // 再查 config/model_aliases.json。严格按 (model, effort) 独立计分，绝不跨显式档位混分；
@@ -34,7 +34,7 @@ const MINMAX_TAU_MAX = 30.0;
 const MISSING_EB_GAMMA = 0.2;
 const MISSING_LCB_KAPPA = 0.75;
 
-// 双子通道配置：UI 保持单列与单滑块，内部将权重与覆盖按固定比例拆分为独立校准子通道。
+// 双路独立校准配置：UI 保持单列与单滑块，内部将权重与覆盖按固定比例拆分为双路独立校准。
 const BENCH_SUBCHANNELS = {
   zhizhi: [
     { id: "zhizhi_agentic", key: "agentic", label: "Agentic", tag: "A", ratio: 0.6 },
@@ -2045,7 +2045,7 @@ function renderTable() {
         `;
       })
       .join("")}
-    <th class="col-coverage is-sortable" data-sort="coverage" scope="col" title="在当前权重 > 0% 的有效榜单中覆盖的数量（致知双子通道按 0.6 Agentic + 0.4 推理计入覆盖）">
+    <th class="col-coverage is-sortable" data-sort="coverage" scope="col" title="在当前权重 > 0% 的有效榜单中覆盖的数量（致知双路独立校准按 0.6 Agentic + 0.4 推理计入覆盖）">
       <div class="th-stack">
         <span class="th-title-row"><span class="th-label">覆盖</span>${sortArrowMarkup("coverage")}</span>
         <span class="th-sub">/${activeCount}</span>
