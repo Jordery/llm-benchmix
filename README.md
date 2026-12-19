@@ -27,7 +27,7 @@ https://<your-username>.github.io/llm-benchmix/
 | 分组 | 榜单 | 说明 |
 | --- | --- | --- |
 | 工程 / Code Agent | Terminal-Bench 4.1 | Harbor 官方接口，百分制准确率 |
-| 工程 / Code Agent | FrontierCode 2.0 | Cognition 官方 JSON，保留全部推理档位 |
+| 工程 / Code Agent | FrontierCode 2.0 | Artificial Analysis 统一 Stirrup harness 复测（132 题，每题 3 次），保留全部推理档位 |
 | 工程 / Code Agent | SWE-sweep | 官方榜单页 |
 | 工程 / Code Agent | ModelDial Coding | 官方内嵌 JSON，保留全部推理档位 |
 | 硬核推理 / 科学 | HLE-Diamond | Artificial Analysis 复测 |
@@ -106,7 +106,7 @@ python scripts/run_all.py
 感谢以下公开数据源：
 
 - [Terminal-Bench / Harbor](https://www.tbench.ai/)
-- [FrontierCode 2.0 / Cognition](https://cognition.com/data/frontier-code-2.0/data.json)
+- [FrontierCode 2.0 / Artificial Analysis](https://artificialanalysis.ai/evaluations/frontiercode-2-0)
 - [SWE-sweep](https://swesweep.com/)
 - [ModelDial Coding](https://modeldial.com/leaderboard/coding?axis=overall)
 - [HLE-Diamond / Artificial Analysis](https://artificialanalysis.ai/evaluations/hle-diamond)
