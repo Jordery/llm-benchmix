@@ -4,80 +4,190 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BenchMix · AI聚合榜</title>
-<meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重与自定义榜单组合">
+<meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重、跨榜锚点对齐与推理档位展开对比">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=11">
+<link rel="stylesheet" href="assets/style.css?v=12">
 </head>
 <body>
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <h1>BenchMix</h1>
-      <p>聚合各大 LLM Benchmark 榜单 · 自定义权重 · 自定义收纳榜单 · 每日自动刷新数据</p>
+      <a class="brand-logo" href="./" aria-label="BenchMix 首页">
+        <span class="brand-mark" aria-hidden="true">B</span>
+        <span class="brand-title-group">
+          <span class="brand-name-row">
+            <h1>BenchMix</h1>
+            <span class="brand-tag">AI 聚合榜</span>
+          </span>
+          <span class="brand-sub">跨榜锚点对齐 · 严格按档位计分 · 自定义权重组合</span>
+        </span>
+      </a>
     </div>
-    <div class="stats">
-      <div class="stat-pill"><span class="stat-num" id="model-count">—</span><span class="stat-label">参赛模型</span></div>
-      <div class="stat-pill"><span class="stat-num" id="bench-count">—</span><span class="stat-label">收录榜单</span></div>
-      <div class="stat-pill"><span class="stat-num">每日</span><span class="stat-label">自动刷新</span></div>
+
+    <div class="topbar-right">
+      <div class="meta-strip" aria-label="榜单概览">
+        <div class="meta-item">
+          <span class="meta-val" id="model-count">—</span>
+          <span class="meta-key">达标模型</span>
+        </div>
+        <span class="meta-sep" aria-hidden="true"></span>
+        <div class="meta-item">
+          <span class="meta-val" id="bench-count">—</span>
+          <span class="meta-key">收录榜单</span>
+        </div>
+        <span class="meta-sep" aria-hidden="true"></span>
+        <div class="meta-item" id="updated-wrap" title="每日自动抓取最新榜单数据">
+          <span class="meta-val" id="last-updated">每日</span>
+          <span class="meta-key">自动刷新</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="methodology-jump" class="ghost-btn" title="查看计分方法与 10 大数据源">口径说明</button>
+        <button type="button" id="share-btn" class="ghost-btn">复制分享链接</button>
+        <button type="button" id="reset-btn" class="ghost-btn">恢复默认</button>
+        <a class="icon-link" href="https://github.com/Jordery/llm-benchmix" target="_blank" rel="noopener" aria-label="GitHub 仓库" title="GitHub 仓库">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+          </svg>
+        </a>
+      </div>
     </div>
   </div>
 </header>
 
-<div class="toolbar">
-  <div class="toolbar-inner">
-    <button id="weights-toggle" class="pill-btn pill-btn-accent" aria-expanded="false">调整权重 <span class="chev">▾</span></button>
-    <div class="toolbar-group">
-      <label class="toolbar-label">计分方法</label>
-      <select id="method-select" class="pill-select">
-        <option value="zscore">稳健 Z-Score（推荐）</option>
-        <option value="minmax">Min-Max（仅供对照）</option>
-      </select>
-    </div>
-    <div class="toolbar-group">
-      <label class="toolbar-label" for="penalty-toggle">
-        <input type="checkbox" id="penalty-toggle" checked />
-        缺考惩罚
-      </label>
-    </div>
-    <div class="toolbar-group coverage-filter">
-      <label class="toolbar-label" for="coverage-slider">最低覆盖</label>
-      <input type="range" id="coverage-slider" min="0" max="10" step="1" value="5" />
-      <span class="weight-value" id="coverage-val">5</span>
-    </div>
-    <div class="toolbar-spacer"></div>
-    <div class="toolbar-actions">
-      <button id="share-btn" class="pill-btn">复制分享链接</button>
-      <button id="reset-btn" class="pill-btn">恢复默认</button>
-    </div>
-  </div>
-  <div class="toolbar-sub">
-    <div id="preset-bar" class="preset-bar"></div>
-    <div id="weight-summary" class="weight-summary">
-      <div class="weight-summary-meta">
-        <span id="weight-total" class="weight-total">合计 —</span>
-        <span class="weight-hint">按比例归一到 100%</span>
+<section class="control-dock" aria-label="权重与筛选控制">
+  <div class="control-dock-inner">
+    <div class="dock-row dock-row-primary">
+      <div class="dock-left">
+        <button type="button" id="weights-toggle" class="primary-btn" aria-expanded="false" aria-controls="weights-panel">
+          <span>调整权重</span>
+          <span class="chev" aria-hidden="true">▾</span>
+        </button>
+        <div id="preset-bar" class="preset-bar" role="group" aria-label="权重预设"></div>
       </div>
-      <div id="weight-bar" class="weight-bar" role="img" aria-label="各榜单归一化权重占比"></div>
+
+      <div id="weight-summary" class="weight-summary">
+        <div class="weight-summary-meta">
+          <span id="weight-total" class="weight-total">合计 —</span>
+          <span class="weight-hint">按比例归一到 100%</span>
+        </div>
+        <div id="weight-bar" class="weight-bar" role="img" aria-label="各榜单归一化权重占比"></div>
+      </div>
+    </div>
+
+    <div id="weights-panel" class="weights-panel hidden">
+      <div class="weights-panel-header">
+        <span class="weights-panel-title">自定义收纳榜单与相对权重（0–30）</span>
+        <span class="weights-panel-note">取消勾选可剔除榜单；权重为 0% 时仅作展示参考，不计入综合分与覆盖数</span>
+      </div>
+      <div id="bench-list" class="bench-grid"></div>
+    </div>
+
+    <div class="dock-row dock-row-secondary">
+      <div class="scoring-controls">
+        <div class="control-item">
+          <label class="control-label" for="method-select">计分</label>
+          <select id="method-select" class="compact-select">
+            <option value="zscore">稳健 Z-Score (推荐)</option>
+            <option value="minmax">Min-Max 百分制</option>
+          </select>
+        </div>
+
+        <label class="control-check" for="penalty-toggle" title="开启后对缺测榜单施加贝叶斯收缩（Z-Score 向主流均值 50 收缩，Min-Max 向经验中位先验收缩），防止偏科刷榜">
+          <input type="checkbox" id="penalty-toggle" checked />
+          <span>缺考惩罚</span>
+        </label>
+
+        <div class="control-item coverage-filter" title="模型（及其单个推理档位）至少需覆盖的有效榜单数量">
+          <label class="control-label" for="coverage-slider">最低覆盖</label>
+          <input type="range" id="coverage-slider" min="0" max="10" step="1" value="5" />
+          <span class="coverage-val" id="coverage-val">5</span>
+        </div>
+      </div>
+
+      <div class="dock-divider" aria-hidden="true"></div>
+
+      <div class="filter-controls">
+        <div class="search-box">
+          <svg class="search-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.8"/>
+            <path d="M10.8 10.8L14 14" stroke-linecap="round"/>
+          </svg>
+          <input type="search" id="search-input" class="search-input" placeholder="搜索模型或厂商…" autocomplete="off" spellcheck="false" aria-label="搜索模型或厂商" />
+          <button type="button" id="search-clear" class="search-clear hidden" aria-label="清空搜索">×</button>
+        </div>
+
+        <div id="vendor-chips" class="vendor-chips" role="group" aria-label="按厂商筛选"></div>
+
+        <button type="button" id="heatmap-toggle" class="chip-btn heatmap-btn" aria-pressed="false" title="按单榜排名分位为分数单元格添加柔和热力底色">
+          <span class="heatmap-dot" aria-hidden="true"></span>
+          <span>热力</span>
+        </button>
+      </div>
     </div>
   </div>
-  <div id="weights-panel" class="weights-panel hidden">
-    <div id="bench-list" class="bench-grid"></div>
-  </div>
-</div>
+</section>
 
-<main>
-  <section id="table-wrap">
-    <table>
+<main class="main-shell">
+  <div class="table-meta-bar">
+    <div class="table-meta-left">
+      <span id="table-status-text">展示各模型得分最高的达标档位 · 点击含「档」徽标的行可展开全档位明细</span>
+    </div>
+    <div class="table-meta-right">
+      <span class="legend-item"><span class="best-dot-sample" aria-hidden="true"></span>单榜最高分</span>
+      <span class="legend-sep" aria-hidden="true">·</span>
+      <span class="legend-item">点击表头排序 · 悬停表头看榜单详情</span>
+    </div>
+  </div>
+
+  <section id="table-wrap" aria-label="模型综合排行榜">
+    <table id="leaderboard-table">
+      <colgroup id="table-colgroup"></colgroup>
       <thead><tr id="thead-row"></tr></thead>
-      <tbody id="tbody"><tr><td>加载中…</td></tr></tbody>
+      <tbody id="tbody"><tr><td class="loading-cell">加载榜单数据中…</td></tr></tbody>
     </table>
   </section>
 </main>
 
-<footer>
-  数据来源见各榜单右上角「来源」链接；综合分默认用稳健 Z-Score 归一化并经主流模型池跨榜锚点对齐（50 分 = 主流模型池均值，分数越高越优秀），加权并带贝叶斯收缩（防偏科刷榜，Min-Max 模式向各榜主流池经验中位加权先验收缩），仅供相对参考。
-  源码：<a href="https://github.com/Jordery/llm-benchmix" target="_blank" rel="noopener">GitHub</a>
+<footer class="site-footer" id="methodology-section">
+  <div class="footer-inner">
+    <div class="footer-card">
+      <div class="footer-card-head">
+        <div class="footer-heading">
+          <h2>数据源一览</h2>
+          <span class="footer-sub" id="footer-updated-text">每日自动抓取公开榜单与官方 API</span>
+        </div>
+        <a class="footer-repo-link" href="https://github.com/Jordery/llm-benchmix" target="_blank" rel="noopener">GitHub 源码 ↗</a>
+      </div>
+      <div id="sources-grid" class="sources-grid"></div>
+
+      <details id="methodology-drawer" class="methodology-drawer">
+        <summary class="methodology-summary">
+          <span>计分口径与跨榜对齐说明</span>
+          <span class="summary-hint" aria-hidden="true"></span>
+        </summary>
+        <div class="methodology-body">
+          <div class="method-item">
+            <strong>1. 主流模型池稳健 Z-Score + 跨榜锚点对齐（推荐）</strong>
+            <p>以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单榜取最高分一次，避免多档位拉偏分布），计算各榜中位数与稳健标准差 <code>σ = 1.4826 × MAD</code>；随后在重叠主流模型上执行阻尼迭代仿射校准并按主流池重中心化，使各榜对齐到统一尺度（<code>50 分 = 主流模型池均值</code>，截断于 ±3σ，越高越强）。</p>
+          </div>
+          <div class="method-item">
+            <strong>2. 贝叶斯缺考收缩与 Min-Max 对照</strong>
+            <p>仅统计已勾选且权重 <code>&gt; 0%</code> 的有效榜单并按比例自动归一化。开启「缺考惩罚」时，分母加上总有效权重的 <code>12.5%</code>：Z-Score 模式向主流池均值 50 温和收缩；Min-Max 模式将各榜线性拉伸并截断至 <code>[0, 100]</code>，向各有效榜单主流池经验中位加权先验收缩。</p>
+          </div>
+          <div class="method-item">
+            <strong>3. 严格按 (模型, 推理档位) 独立计分</strong>
+            <p>不同显式推理档位（<code>low / medium / high / xhigh / max / ultracode</code> 等）严格独立计分，绝不跨档位混分。若某榜单对某模型仅存在单一未标注配置且无显式档位行，则归并到该模型覆盖最广的旗舰高推理档位。主行展示最高分达标档位，展开后按综合分降序展示全部达标档位，首行与主行完全一致。</p>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
 </footer>
-<script src="assets/app.js?v=14"></script>
+
+<div id="bench-tooltip" class="bench-tooltip hidden" role="tooltip"></div>
+
+<script src="assets/app.js?v=15"></script>
 </body>
 </html>
