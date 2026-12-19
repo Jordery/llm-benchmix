@@ -9,7 +9,7 @@
     "official_url": "https://www.tbench.ai/",
     "scrape_url": "https://benchlm.ai/benchmarks/terminalbench21",
     "fetcher": "terminal_bench_41",
-    "notes": "通过 benchlm.ai 镜像的 Terminal-Bench 4.1 官方榜单抓取（73 个模型/配置）"
+    "notes": "通过 benchlm.ai 镜像的 Terminal-Bench 4.1 官方榜单抓取（73 个模型/配置）。官方站 tbench.ai 首页表格是空壳（需浏览器执行计算或不对爬虫开放），故保留镜像源"
   },
   {
     "id": "octathlon",
@@ -31,9 +31,9 @@
     "scale_hint": [0, 100],
     "default_weight": 10,
     "official_url": "https://lastexam.ai/blog/hle-diamond",
-    "scrape_url": "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/hle_diamond.js",
+    "scrape_url": "https://artificialanalysis.ai/evaluations/hle-diamond",
     "fetcher": "hle_diamond",
-    "notes": "直接复用 781316853/llm-benchmark 每日刷新的聚合数据（主源 benchlm.ai HLE-Diamond 专属页 + datalearner 转录 + AA 复测补缺，约120+模型，待确认是否改为单一口径）"
+    "notes": "直连 Artificial Analysis 官网解析页面内嵌的 Next.js RSC 数据流（单一口径，不混 benchlm/datalearner）"
   },
   {
     "id": "llm2014_code_v3",
@@ -67,9 +67,9 @@
     "scale_hint": [0, 100],
     "default_weight": 10,
     "official_url": "https://snorkel.ai/leaderboard/terminal-bench-science/",
-    "scrape_url": "https://llm-stats.com/benchmarks/terminal-bench-science-0.1",
+    "scrape_url": "https://artificialanalysis.ai/evaluations/terminal-bench-science",
     "fetcher": "terminal_bench_science_01",
-    "notes": "经由 llm-stats.com 聚合页抓取；是否真的来自 Artificial Analysis 待进一步确认（数值与 AA 官方标注不完全匹配）"
+    "notes": "直连 Artificial Analysis 官网解析页面内嵌的 Next.js RSC 数据流（单一口径）"
   },
   {
     "id": "shishan_bilibili",
