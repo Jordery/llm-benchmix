@@ -1,25 +1,28 @@
-"""hle_diamond 抓取脚本 —— 直连 Artificial Analysis 官网，解析内嵌的 Next.js RSC 数据流。
+"""HLE-Diamond 抓取脚本 —— 直连 Artificial Analysis 官网，解析内嵌的 Next.js RSC 数据流。
 不用浏览器、不用 API Key：AA 的评测页是 Next.js App Router 页面，全量模型数据以
-`self.__next_f.push([1,"..."])` 的形式明文嵌在原始 HTML 里，普通 requests.get() 就能
-拿到；常见的"网页转可读正文"工具会把 <script> 标签剥掉才导致看起来拿不到完整数据。
-单一口径：只用 AA 自己这一套复测结果，不混 benchlm/datalearner，避免跨源评分口径
-（harness、判分模型不同）导致的系统性偏差。
+`self.__next_f.push([1,"..."])` 的形式明文嵌在原始 HTML 里，普通 requests.get() 就能拿到。
+单一口径：只用 AA 自己这一套复测结果，不混 benchlm/datalearner。
 
-⚠️ 上一轮线上跑出来是「解析到 0 条记录」，但报错信息太粗看不出卡在哪一步，这版加了诊断
-信息：会在报错里带上原始对象总数、成功提取到 name 的个数、成功提取到 score 的
-个数，以及第一个对象的顶层字段名样例。下次报错把这段贴回来，就能照着真实字段名精确改
-find_nested 的 BENCH_KEY 或者下面的候选字段名列表。
+✅ 已通过线上真实跑出来的诊断信息确认字段结构：这个评测页面的模型对象是"页面专属"的，
+不需要再按榜单 id 去嵌套查找分数——每个模型对象顶层直接就有一个 score 字段
+（就是这个评测页面对应的那个基准分数），旁边的 intelligenceIndex 是该模型的 AA 综合
+智力指数（仅供参考，不是这个基准的分数，别用错）。真实字段样例：
+['id', 'slug', 'name', 'shortName', 'suffix', 'release', 'releaseDate', 'deprecated',
+ 'chartDefaultSelected', 'isReasoning', 'effort', 'isOpenWeights', 'sizeClass', 'parameters',
+ 'inputModalityImage', 'inputModalitySpeech', 'inputModalityVideo', 'creator',
+ 'intelligenceIndex', 'score']
+
+⚠️ 已知局限：这版线上只抓到 31 个模型（命中的是 chartDefaultSelected 那个候选数组），
+比 AA 页面正文摘要里说的「约 97/100 个模型」少不少，大概率是页面里还有一个更完整的模型
+列表没被 markers 关键字命中（比如模型名在那个数组里是嵌套在别的字段里，没有直接出现在
+JSON 文本的顶层）。先用这 31 个把状态从「抓不到」改成「抓得到但不全」，覆盖面的事以后
+再跟进。
 """
-from scripts.common import aa_extract_score, fetch_aa_rsc_array, find_nested
+from scripts.common import fetch_aa_rsc_array
 
 EVAL_URL = "https://artificialanalysis.ai/evaluations/hle-diamond"
 MARKERS = ['Fable 5.2', 'Astra', 'Gemini 4']
 BENCH_KEY = "hle_diamond"
-
-
-def _name_of(m: dict):
-    return m.get("name") or m.get("model") or m.get("modelName") or m.get("label") \
-        or m.get("slug") or m.get("displayName")
 
 
 def fetch() -> list[dict]:
@@ -27,27 +30,23 @@ def fetch() -> list[dict]:
 
     out = []
     n_total = len(models_raw)
-    n_with_name = 0
     n_with_score = 0
     sample_keys = list(models_raw[0].keys())[:20] if n_total and isinstance(models_raw[0], dict) else []
 
     for m in models_raw:
         if not isinstance(m, dict):
             continue
-        name = _name_of(m)
-        if not name:
-            continue
-        n_with_name += 1
-        bench_obj = find_nested(m, BENCH_KEY)
-        score = aa_extract_score(bench_obj)
-        if score is None:
+        name = m.get("name") or m.get("shortName") or m.get("slug")
+        score = m.get("score")
+        if not name or score is None or not isinstance(score, (int, float)):
             continue
         n_with_score += 1
         if score <= 1.0:  # AA 内部有时存成 0-1 小数
-            score *= 100
+            score = score * 100
+        suffix = m.get("suffix") or m.get("effort") or ""
         out.append({
-            "model": name,
-            "vendor": m.get("creator") or m.get("org") or m.get("vendor") or "",
+            "model": f"{name} ({suffix})" if suffix else name,
+            "vendor": m.get("creator") or "",
             "score": round(score, 2),
             "rank": None,
             "extra": {"benchmark": BENCH_KEY},
@@ -55,8 +54,8 @@ def fetch() -> list[dict]:
 
     if not out:
         raise RuntimeError(
-            f"解析到 0 条记录：共 {n_total} 个原始对象，{n_with_name} 个找到了 name，"
-            f"{n_with_score} 个找到了 {BENCH_KEY} 分数。样例字段名：{sample_keys}"
+            f"解析到 0 条记录：共 {n_total} 个原始对象，{n_with_score} 个有有效 score。"
+            f"样例字段名：{sample_keys}"
         )
     out.sort(key=lambda r: r["score"], reverse=True)
     for i, r in enumerate(out, 1):
