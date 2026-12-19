@@ -10,10 +10,13 @@
 // 模型名跨榜对齐：先查 config/model_aliases.json 里的别名表（处理不同榜单命名词序/缩写
 // 不一致的情况，比如 "Astra 6.2 (max)" 和 "GPT-6.2 Astra (Codex)" 其实是同一个模型），
 // 查不到再退回内置的自动归一化规则（小写化 + 去括号 + 去标点）。
-// 主表格里模型名一律显示「干净」的名字（不带档位/Agent 后缀），同一个模型在某个
-// 榜单下测过多个档位/Agent（比如 low/high/max，或 Codex/Claude Code）时，主表格那一格
-// 显示测到的最高分，点模型名左边的展开箭头才能看到全部测过的档位原始名称和分数
+// 主表格里模型名一律显示「干净」的名字（不带档位/Agent 后缀），同一个模型在某个榜单下
+// 测过多个档位/Agent（比如 low/high/max，或 Codex/Claude Code）时，主表格那一格显示
+// 测到的最高分，点模型名左边的展开箭头才能看到全部测过的档位原始名称和分数
 // （参考 ModelDial 的「档位对比」交互：主行永远干净，细节藏在展开里）。
+//
+// 列顺序参考 781316853/llm-benchmark 的布局：综合分紧跟在模型名后面（一眼就看到谁强），
+// 各榜单明细排中间，覆盖榜单数放最后——越靠前的信息越重要，覆盖率不是最重要的。
 
 const STORAGE_KEY = "benchmix_state_v1";
 
@@ -352,15 +355,17 @@ function renderTable() {
   const stats = computeStatsByBenchmark(registry);
   const rows = sortRows(computeRows(registry, stats));
   const enabledBenchmarks = BENCHMARKS.filter((b) => state.enabled[b.id]);
-  const compositeLabel = state.method === "minmax" ? "综合分（Min-Max 加权）" : "综合分（稳健 Z-Score 加权）";
+  const compositeLabel = state.method === "minmax" ? "综合分（Min-Max）" : "综合分（Z-Score）";
   const colCount = 3 + enabledBenchmarks.length;
 
+  // 列顺序参考 781316853/llm-benchmark 的布局：综合分紧跟在模型名后面（一眼就看到谁强），
+  // 各榜单明细排中间，覆盖榜单数（命中率）放最后——不是越靠前越重要的信息。
   const thead = document.getElementById("thead-row");
   thead.innerHTML = `
     <th data-sort="name">模型</th>
-    <th data-sort="coverage">覆盖榜单数</th>
-    ${enabledBenchmarks.map((b) => `<th data-sort="${b.id}">${b.name}</th>`).join("")}
     <th data-sort="composite">${compositeLabel}</th>
+    ${enabledBenchmarks.map((b) => `<th data-sort="${b.id}">${b.name}</th>`).join("")}
+    <th data-sort="coverage">覆盖榜单数</th>
   `;
   thead.querySelectorAll("th").forEach((th) => {
     th.classList.toggle("sort-active", th.dataset.sort === state.sortKey);
@@ -396,12 +401,12 @@ function renderTable() {
         const mainRow = `
           <tr>
             <td class="model-name">${expandToggle}${r.displayName}<span class="vendor-tag">${r.vendor}</span></td>
-            <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
-            ${cells}
             <td class="composite-cell">
               <span class="score-bar"><span class="score-bar-fill" style="width:${compositePct}%"></span></span>
               ${fmt(r.composite)}
             </td>
+            ${cells}
+            <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
           </tr>
         `;
         const detailRow = state.expanded[r.key] ? renderDetailRow(r, enabledBenchmarks, colCount) : "";
