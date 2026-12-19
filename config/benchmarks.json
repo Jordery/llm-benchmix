@@ -7,9 +7,9 @@
     "scale_hint": [0, 100],
     "default_weight": 10,
     "official_url": "https://www.tbench.ai/",
-    "scrape_url": "https://benchlm.ai/benchmarks/terminalbench21",
+    "scrape_url": "https://api.harborframework.com/functions/v1/leaderboard-read",
     "fetcher": "terminal_bench_41",
-    "notes": "通过 benchlm.ai 镜像的 Terminal-Bench 4.1 官方榜单抓取（73 个模型/配置）。官方站 tbench.ai 首页表格是空壳（需浏览器执行计算或不对爬虫开放），故保留镜像源"
+    "notes": "直连 Harbor 官方免鉴权榜单接口（POST，package=terminal-bench/terminal-bench, name=4-1-0），待线上验证字段名"
   },
   {
     "id": "octathlon",
@@ -78,11 +78,10 @@
     "unit": "score",
     "scale_hint": null,
     "default_weight": 10,
-    "official_url": "https://www.bilibili.com/toy/shishan/index.html",
-    "scrape_url": null,
+    "official_url": "https://shishan.hellomeng.com/",
+    "scrape_url": "https://shishan.hellomeng.com/",
     "fetcher": "shishan_bilibili",
-    "manual": true,
-    "notes": "该站为强 JS 渲染的小程序/活动页，暂未找到可直接抓取的公开数据接口；当前为占位数据源，需要手动维护 data/shishan_bilibili.manual.json，详见 README"
+    "notes": "原 bilibili 页面只是壳子，真实数据在赛事官方主站 shishan.hellomeng.com，直接解析 HTML 表格（小组赛+淘汰赛两套榜合并取高分）"
   },
   {
     "id": "arenaofbias_curated",
