@@ -45,7 +45,7 @@
     "official_url": "https://modeldial.com/leaderboard/coding?axis=overall",
     "scrape_url": "https://modeldial.com/leaderboard/coding?axis=overall",
     "fetcher": "modeldial_coding",
-    "notes": "服务端渲染页面，直接解析榜单表格"
+    "notes": "解析页面内嵌的 modeldial-publication JSON，保留每个模型的全部推理档位"
   },
   {
     "id": "hle_diamond",
@@ -115,8 +115,8 @@
     "scale_hint": null,
     "default_weight": 11,
     "official_url": "https://gallery.arenaofbias.icu/#/leaderboard/curated",
-    "scrape_url": "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/arenaofbias.js",
+    "scrape_url": "https://api.arenaofbias.icu/api/leaderboard?by=config&audience=curated",
     "fetcher": "arenaofbias_curated",
-    "notes": "复用 781316853/llm-benchmark 已做好同模型取最高分档位的总榜，并过滤灰度/A-B 测试版本"
+    "notes": "直连官方精选总榜 API（by=config&audience=curated），保留全部非灰度推理档位"
   }
 ]

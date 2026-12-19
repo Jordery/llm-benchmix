@@ -2,477 +2,1078 @@
   "id": "modeldial_coding",
   "name": "ModelDial Coding",
   "source_url": "https://modeldial.com/leaderboard/coding?axis=overall",
-  "fetched_at": "2026-12-19T16:49:20Z",
+  "fetched_at": "2026-12-19T17:24:14Z",
   "status": "ok",
   "models": [
     {
       "model": "GPT-6.3 Astra",
       "vendor": "",
-      "score": 75.5,
+      "score": 75.46,
       "rank": 1,
-      "extra": {}
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.3 Astra",
+      "vendor": "",
+      "score": 75.24,
+      "rank": 2,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6.3 Astra",
+      "vendor": "",
+      "score": 74.7,
+      "rank": 3,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6.3 Astra",
+      "vendor": "",
+      "score": 74.2,
+      "rank": 4,
+      "extra": {
+        "effort": "medium"
+      }
     },
     {
       "model": "Claude Fable 5.2",
       "vendor": "",
-      "score": 72.6,
-      "rank": 2,
-      "extra": {}
+      "score": 72.63,
+      "rank": 5,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "GPT-6.2 Astra",
       "vendor": "",
       "score": 72.0,
-      "rank": 3,
-      "extra": {}
+      "rank": 6,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.2 Astra",
+      "vendor": "",
+      "score": 71.95,
+      "rank": 7,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6.3 Astra",
+      "vendor": "",
+      "score": 70.6,
+      "rank": 8,
+      "extra": {
+        "effort": "low"
+      }
     },
     {
       "model": "Claude Opus 5.5",
       "vendor": "",
-      "score": 70.0,
-      "rank": 4,
-      "extra": {}
+      "score": 70.01,
+      "rank": 9,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.2 Astra",
+      "vendor": "",
+      "score": 69.87,
+      "rank": 10,
+      "extra": {
+        "effort": "high"
+      }
     },
     {
       "model": "GPT-6.2 Sol",
       "vendor": "",
-      "score": 69.5,
-      "rank": 5,
-      "extra": {}
+      "score": 69.47,
+      "rank": 11,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.2 Sol",
+      "vendor": "",
+      "score": 67.78,
+      "rank": 12,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6.2 Astra",
+      "vendor": "",
+      "score": 65.95,
+      "rank": 13,
+      "extra": {
+        "effort": "medium"
+      }
     },
     {
       "model": "GPT-6.1 Sol",
       "vendor": "",
-      "score": 65.7,
-      "rank": 6,
-      "extra": {}
+      "score": 65.71,
+      "rank": 14,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "GPT-6 Astra",
       "vendor": "",
-      "score": 65.3,
-      "rank": 7,
-      "extra": {}
+      "score": 65.31,
+      "rank": 15,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "Gemini 4 Neon",
       "vendor": "",
-      "score": 65.2,
-      "rank": 8,
-      "extra": {}
+      "score": 65.22,
+      "rank": 16,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "",
+      "score": 64.88,
+      "rank": 17,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.2 Astra",
+      "vendor": "",
+      "score": 64.73,
+      "rank": 18,
+      "extra": {
+        "effort": "low"
+      }
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "",
+      "score": 64.63,
+      "rank": 19,
+      "extra": {
+        "effort": "low"
+      }
+    },
+    {
+      "model": "GPT-6.2 Sol",
+      "vendor": "",
+      "score": 64.62,
+      "rank": 20,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Gemini 4 Neon",
+      "vendor": "",
+      "score": 64.12,
+      "rank": 21,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6.2 Sol",
+      "vendor": "",
+      "score": 63.61,
+      "rank": 22,
+      "extra": {
+        "effort": "medium"
+      }
     },
     {
       "model": "Gemini 4 Helium",
       "vendor": "",
-      "score": 63.5,
-      "rank": 9,
-      "extra": {}
+      "score": 63.47,
+      "rank": 23,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "",
+      "score": 63.14,
+      "rank": 24,
+      "extra": {
+        "effort": "medium"
+      }
     },
     {
       "model": "Gemini 4 Carbon",
       "vendor": "",
-      "score": 62.5,
-      "rank": 10,
-      "extra": {}
+      "score": 62.49,
+      "rank": 25,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "",
+      "score": 62.13,
+      "rank": 26,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "vendor": "",
+      "score": 61.34,
+      "rank": 27,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "GPT-6 Sol",
       "vendor": "",
-      "score": 61.3,
-      "rank": 11,
-      "extra": {}
+      "score": 61.27,
+      "rank": 28,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Claude Fable 5.1",
       "vendor": "",
       "score": 60.4,
-      "rank": 12,
-      "extra": {}
+      "rank": 29,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.1 Sol",
+      "vendor": "",
+      "score": 60.23,
+      "rank": 30,
+      "extra": {
+        "effort": "high"
+      }
     },
     {
       "model": "Claude Sonnet 5.5",
       "vendor": "",
-      "score": 60.2,
-      "rank": 13,
-      "extra": {}
+      "score": 60.23,
+      "rank": 31,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6.1 Sol",
+      "vendor": "",
+      "score": 59.62,
+      "rank": 32,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6.2 Sol",
+      "vendor": "",
+      "score": 58.79,
+      "rank": 33,
+      "extra": {
+        "effort": "low"
+      }
     },
     {
       "model": "Kimi K3.1 Pro",
       "vendor": "",
-      "score": 58.5,
-      "rank": 14,
-      "extra": {}
+      "score": 58.48,
+      "rank": 34,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6 Sol",
+      "vendor": "",
+      "score": 58.32,
+      "rank": 35,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "Mistral 5 Flash",
       "vendor": "",
-      "score": 58.0,
-      "rank": 15,
-      "extra": {}
+      "score": 58.02,
+      "rank": 36,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Gemini 4 Hydrogen",
       "vendor": "",
-      "score": 57.9,
-      "rank": 16,
-      "extra": {}
+      "score": 57.87,
+      "rank": 37,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "GPT-6.1 Terra",
       "vendor": "",
-      "score": 56.9,
-      "rank": 17,
-      "extra": {}
+      "score": 56.86,
+      "rank": 38,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Tinsel Alpha",
       "vendor": "",
-      "score": 56.3,
-      "rank": 18,
-      "extra": {}
+      "score": 56.31,
+      "rank": 39,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "MiniMax M4",
       "vendor": "",
-      "score": 56.2,
-      "rank": 19,
-      "extra": {}
+      "score": 56.16,
+      "rank": 40,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Gemini 4 Argon",
       "vendor": "",
-      "score": 56.1,
-      "rank": 20,
-      "extra": {}
+      "score": 56.11,
+      "rank": 41,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Kimi K3.1 Pro",
+      "vendor": "",
+      "score": 55.99,
+      "rank": 42,
+      "extra": {
+        "effort": "high"
+      }
     },
     {
       "model": "Kuka T",
       "vendor": "",
-      "score": 55.9,
-      "rank": 21,
-      "extra": {}
+      "score": 55.85,
+      "rank": 43,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Muse Ember 1.1",
       "vendor": "",
       "score": 55.8,
-      "rank": 22,
-      "extra": {}
+      "rank": 44,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Grok 4.7",
       "vendor": "",
-      "score": 55.5,
-      "rank": 23,
-      "extra": {}
+      "score": 55.45,
+      "rank": 45,
+      "extra": {
+        "effort": "high"
+      }
     },
     {
       "model": "Step 5",
       "vendor": "",
-      "score": 55.1,
-      "rank": 24,
-      "extra": {}
+      "score": 55.08,
+      "rank": 46,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.1 Terra",
+      "vendor": "",
+      "score": 54.48,
+      "rank": 47,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "DeepSeek V4.1 Flash 1214",
       "vendor": "",
-      "score": 54.5,
-      "rank": 25,
-      "extra": {}
+      "score": 54.45,
+      "rank": 48,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Amazon Ergo 1.0",
       "vendor": "",
-      "score": 53.9,
-      "rank": 26,
-      "extra": {}
+      "score": 53.89,
+      "rank": 49,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "GPT-5.6 Sol",
       "vendor": "",
-      "score": 53.7,
-      "rank": 27,
-      "extra": {}
+      "score": 53.72,
+      "rank": 50,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Claude Opus 5",
       "vendor": "",
-      "score": 53.1,
-      "rank": 28,
-      "extra": {}
+      "score": 53.06,
+      "rank": 51,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6 Sol",
+      "vendor": "",
+      "score": 53.05,
+      "rank": 52,
+      "extra": {
+        "effort": "medium"
+      }
     },
     {
       "model": "Hy4",
       "vendor": "",
       "score": 53.0,
-      "rank": 29,
+      "rank": 53,
       "extra": {}
+    },
+    {
+      "model": "GPT-5.6 Sol",
+      "vendor": "",
+      "score": 52.83,
+      "rank": 54,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6.1 Sol",
+      "vendor": "",
+      "score": 52.68,
+      "rank": 55,
+      "extra": {
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "GPT-6 Sol",
+      "vendor": "",
+      "score": 52.53,
+      "rank": 56,
+      "extra": {
+        "effort": "high"
+      }
     },
     {
       "model": "Mistral 5 Nano",
       "vendor": "",
-      "score": 52.3,
-      "rank": 30,
-      "extra": {}
+      "score": 52.32,
+      "rank": 57,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "SWE-2.1",
       "vendor": "",
-      "score": 52.0,
-      "rank": 31,
-      "extra": {}
+      "score": 52.02,
+      "rank": 58,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.1 Terra",
+      "vendor": "",
+      "score": 51.85,
+      "rank": 59,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6.1 Terra",
+      "vendor": "",
+      "score": 50.84,
+      "rank": 60,
+      "extra": {
+        "effort": "low"
+      }
     },
     {
       "model": "GPT-5.6 Terra",
       "vendor": "",
-      "score": 50.6,
-      "rank": 32,
-      "extra": {}
+      "score": 50.65,
+      "rank": 61,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Qwen4 Max",
       "vendor": "",
-      "score": 50.4,
-      "rank": 33,
-      "extra": {}
+      "score": 50.42,
+      "rank": 62,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Grok 4.7",
+      "vendor": "",
+      "score": 50.41,
+      "rank": 63,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GPT-6.1 Sol",
+      "vendor": "",
+      "score": 49.4,
+      "rank": 64,
+      "extra": {
+        "effort": "low"
+      }
+    },
+    {
+      "model": "GPT-6.1 Terra",
+      "vendor": "",
+      "score": 48.91,
+      "rank": 65,
+      "extra": {
+        "effort": "medium"
+      }
     },
     {
       "model": "MiniMax M3.1 Flash",
       "vendor": "",
-      "score": 48.1,
-      "rank": 34,
-      "extra": {}
+      "score": 48.06,
+      "rank": 66,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "GLM 5.4",
       "vendor": "",
-      "score": 48.0,
-      "rank": 35,
-      "extra": {}
+      "score": 47.95,
+      "rank": 67,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Claude Haiku 5.5",
       "vendor": "",
-      "score": 47.4,
-      "rank": 36,
-      "extra": {}
+      "score": 47.38,
+      "rank": 68,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "MiniMax M3.1 Flash",
+      "vendor": "",
+      "score": 47.37,
+      "rank": 69,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "GLM 5.3",
       "vendor": "",
-      "score": 47.2,
-      "rank": 37,
-      "extra": {}
+      "score": 47.21,
+      "rank": 70,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-5.6 Sol",
+      "vendor": "",
+      "score": 47.15,
+      "rank": 71,
+      "extra": {
+        "effort": "low"
+      }
+    },
+    {
+      "model": "GPT-5.6 Sol",
+      "vendor": "",
+      "score": 47.06,
+      "rank": 72,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "Grok 4.6",
       "vendor": "",
-      "score": 45.9,
-      "rank": 38,
-      "extra": {}
+      "score": 45.88,
+      "rank": 73,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "MiMo V2.6 Pro",
       "vendor": "",
       "score": 45.6,
-      "rank": 39,
+      "rank": 74,
       "extra": {}
+    },
+    {
+      "model": "GPT-6 Sol",
+      "vendor": "",
+      "score": 45.6,
+      "rank": 75,
+      "extra": {
+        "effort": "low"
+      }
     },
     {
       "model": "DeepSeek V4.1 Flash 1017",
       "vendor": "",
-      "score": 45.4,
-      "rank": 40,
-      "extra": {}
+      "score": 45.35,
+      "rank": 76,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Grok 4.6",
+      "vendor": "",
+      "score": 45.27,
+      "rank": 77,
+      "extra": {
+        "effort": "high"
+      }
     },
     {
       "model": "Claude Opus 4.8",
       "vendor": "",
-      "score": 45.2,
-      "rank": 41,
-      "extra": {}
+      "score": 45.16,
+      "rank": 78,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Muse Wonder 1.0",
       "vendor": "",
-      "score": 44.6,
-      "rank": 42,
-      "extra": {}
+      "score": 44.65,
+      "rank": 79,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Qwen4 35B A3B",
       "vendor": "",
-      "score": 44.2,
-      "rank": 43,
-      "extra": {}
+      "score": 44.23,
+      "rank": 80,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1017",
+      "vendor": "",
+      "score": 44.15,
+      "rank": 81,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1017",
+      "vendor": "",
+      "score": 44.02,
+      "rank": 82,
+      "extra": {
+        "effort": "high"
+      }
     },
     {
       "model": "GPT-5.6 Luna",
       "vendor": "",
-      "score": 44.0,
-      "rank": 44,
-      "extra": {}
+      "score": 44.01,
+      "rank": 83,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "GPT-6 Luna",
       "vendor": "",
-      "score": 44.0,
-      "rank": 45,
-      "extra": {}
+      "score": 43.96,
+      "rank": 84,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "DeepSeek V4.1 Flash 0910",
       "vendor": "",
-      "score": 43.9,
-      "rank": 46,
-      "extra": {}
+      "score": 43.87,
+      "rank": 85,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "HungerG",
       "vendor": "",
-      "score": 43.9,
-      "rank": 46,
-      "extra": {}
+      "score": 43.87,
+      "rank": 86,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-5.6 Sol",
+      "vendor": "",
+      "score": 43.65,
+      "rank": 87,
+      "extra": {
+        "effort": "medium"
+      }
     },
     {
       "model": "Gemini 3.8 Flash",
       "vendor": "",
-      "score": 43.4,
-      "rank": 48,
+      "score": 43.42,
+      "rank": 88,
       "extra": {}
     },
     {
       "model": "DeepSeek V4 Pro",
       "vendor": "",
-      "score": 43.1,
-      "rank": 49,
-      "extra": {}
+      "score": 43.11,
+      "rank": 89,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Muse Spark 1.3",
       "vendor": "",
-      "score": 42.8,
-      "rank": 50,
+      "score": 42.81,
+      "rank": 90,
       "extra": {}
     },
     {
       "model": "Kimi K3",
       "vendor": "",
-      "score": 42.6,
-      "rank": 51,
-      "extra": {}
+      "score": 42.56,
+      "rank": 91,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "",
+      "score": 41.94,
+      "rank": 92,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Qwen3.8 Max",
       "vendor": "",
-      "score": 41.9,
-      "rank": 52,
+      "score": 41.93,
+      "rank": 93,
       "extra": {}
     },
     {
       "model": "HY4 flash",
       "vendor": "",
-      "score": 41.8,
-      "rank": 53,
+      "score": 41.81,
+      "rank": 94,
       "extra": {}
     },
     {
       "model": "Step 5 Preview",
       "vendor": "",
-      "score": 41.1,
-      "rank": 54,
+      "score": 41.09,
+      "rank": 95,
       "extra": {}
     },
     {
       "model": "Seed 2.1 Pro 0915",
       "vendor": "",
-      "score": 40.9,
-      "rank": 55,
+      "score": 40.94,
+      "rank": 96,
       "extra": {}
+    },
+    {
+      "model": "MiniMax M3.1 Flash",
+      "vendor": "",
+      "score": 40.4,
+      "rank": 97,
+      "extra": {
+        "effort": "high"
+      }
     },
     {
       "model": "Gemini 3.7 Flash",
       "vendor": "",
-      "score": 40.3,
-      "rank": 56,
-      "extra": {}
-    },
-    {
-      "model": "GLM 5.3 Flash",
-      "vendor": "",
-      "score": 39.7,
-      "rank": 57,
+      "score": 40.34,
+      "rank": 98,
       "extra": {}
     },
     {
       "model": "Qwen3.8 Flash",
       "vendor": "",
-      "score": 39.7,
-      "rank": 57,
+      "score": 39.72,
+      "rank": 99,
       "extra": {}
+    },
+    {
+      "model": "GLM 5.3 Flash",
+      "vendor": "",
+      "score": 39.72,
+      "rank": 100,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-5.6 Terra",
+      "vendor": "",
+      "score": 39.62,
+      "rank": 101,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-5.6 Terra",
+      "vendor": "",
+      "score": 39.17,
+      "rank": 102,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "MiMo V2.6 Flash",
       "vendor": "",
-      "score": 39.0,
-      "rank": 59,
+      "score": 38.95,
+      "rank": 103,
       "extra": {}
     },
     {
       "model": "Kimi K2.8 Coding",
       "vendor": "",
-      "score": 38.3,
-      "rank": 60,
-      "extra": {}
+      "score": 38.32,
+      "rank": 104,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "SubQ Savant 1.4",
       "vendor": "",
       "score": 37.6,
-      "rank": 61,
-      "extra": {}
+      "rank": 105,
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "LongCat 2.5",
       "vendor": "",
-      "score": 36.7,
-      "rank": 62,
+      "score": 36.74,
+      "rank": 106,
       "extra": {}
+    },
+    {
+      "model": "DeepSeek V4 Pro",
+      "vendor": "",
+      "score": 36.47,
+      "rank": 107,
+      "extra": {
+        "effort": "high"
+      }
     },
     {
       "model": "Ling 3.2 Flash",
       "vendor": "",
-      "score": 36.4,
-      "rank": 63,
+      "score": 36.37,
+      "rank": 108,
       "extra": {}
+    },
+    {
+      "model": "GPT-5.6 Luna",
+      "vendor": "",
+      "score": 36.11,
+      "rank": 109,
+      "extra": {
+        "effort": "xhigh"
+      }
     },
     {
       "model": "ERNIE 5.5 Flash Preview",
       "vendor": "",
       "score": 35.3,
-      "rank": 64,
-      "extra": {}
+      "rank": 110,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GLM 5.3 Flash",
+      "vendor": "",
+      "score": 34.44,
+      "rank": 111,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-5.6 Terra",
+      "vendor": "",
+      "score": 33.0,
+      "rank": 112,
+      "extra": {
+        "effort": "medium"
+      }
     },
     {
       "model": "DeepSeek V4 Flash",
       "vendor": "",
-      "score": 32.9,
-      "rank": 65,
-      "extra": {}
+      "score": 32.89,
+      "rank": 113,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-5.6 Luna",
+      "vendor": "",
+      "score": 32.18,
+      "rank": 114,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-5.6 Terra",
+      "vendor": "",
+      "score": 30.68,
+      "rank": 115,
+      "extra": {
+        "effort": "low"
+      }
     },
     {
       "model": "MiniMax M3",
       "vendor": "",
-      "score": 30.5,
-      "rank": 66,
-      "extra": {}
+      "score": 30.54,
+      "rank": 116,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "",
+      "score": 29.7,
+      "rank": 117,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GPT-5.6 Luna",
+      "vendor": "",
+      "score": 26.03,
+      "rank": 118,
+      "extra": {
+        "effort": "medium"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "",
+      "score": 21.59,
+      "rank": 119,
+      "extra": {
+        "effort": "medium"
+      }
     },
     {
       "model": "Nemotron 3 Ultra",
       "vendor": "",
-      "score": 21.0,
-      "rank": 67,
+      "score": 20.99,
+      "rank": 120,
       "extra": {}
+    },
+    {
+      "model": "GPT-5.6 Luna",
+      "vendor": "",
+      "score": 20.16,
+      "rank": 121,
+      "extra": {
+        "effort": "low"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "",
+      "score": 19.73,
+      "rank": 122,
+      "extra": {
+        "effort": "low"
+      }
     }
   ]
 }

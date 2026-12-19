@@ -1,58 +1,66 @@
-"""亿模亿样 ArenaOfBias「精选总榜」抓取脚本 —— 复用 781316853/llm-benchmark 的去重结果。
+"""亿模亿样 ArenaOfBias「精选总榜」抓取脚本 —— 直连官方 curated 排行榜 API。
 
-官方 API（https://api.arenaofbias.icu/api/leaderboard?by=config）直接请求拿到的是
-按任务分类的名次表（没有可比的原始 Elo 分），没法自己还原出「同一模型取最高分档位」
-这个去重聚合视图；而 781316853/llm-benchmark 已经用这同一个官方接口算好了这份
-干净的总榜（排除了非官方/社区自跑的条目），所以这里直接复用它每日刷新的结果。
+接口：https://api.arenaofbias.icu/api/leaderboard?by=config&audience=curated
+对应页面：https://gallery.arenaofbias.icu/#/leaderboard/curated（按配置/档位展示 Elo）。
+保留每个模型的全部非灰度推理档位（extra.effort），不预先按模型去重。
 
-⚠️ 过滤掉「灰度」条目：亿模亿样是这 10 个榜单里唱一个会单独收录厂商灰度/A-B 测试版本的，
-如 "Claude Sonnet 5.6（灰度）"、"GPT-6.3 Astra（灰度）" 这种（内部 id 带 "-gray" 后缀，
-或展示名带 "（灰度）" 字样）。其他 9 个榜单都没有灰度版本的概念，混进来会在跨榜单模型名对齐时
-制造噪音，所以这里直接剔除，不进入 BenchMix 的统一榜单。
+过滤掉「灰度」条目（如 "claude-sonnet-5.6-gray"、"GPT-6.3 Astra（灰度）"）。
 """
-from scripts.common import fetch_js_object, normalize_effort
+from scripts.common import fetch_json, normalize_effort
 
-RAW_URL = "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/arenaofbias.js"
-VAR_NAME = "ARENAOFBIAS"
+API_URL = "https://api.arenaofbias.icu/api/leaderboard?by=config&audience=curated"
 
 
-def _is_gray_release(raw_name: str, display_name: str) -> bool:
-    if raw_name and "-gray" in raw_name.lower():
-        return True
+def _is_gray_release(raw_key: str, raw_model: str, display_name: str) -> bool:
+    for token in (raw_key, raw_model):
+        if token and "-gray" in token.lower():
+            return True
     if display_name and "灰度" in display_name:
         return True
     return False
 
 
 def fetch() -> list[dict]:
-    payload = fetch_js_object(RAW_URL, VAR_NAME)
+    payload = fetch_json(API_URL)
+    if payload.get("audience") != "curated":
+        raise RuntimeError(f"意外的榜单 audience={payload.get('audience')!r}，预期 'curated'")
+
+    rows = payload.get("rows")
+    if not isinstance(rows, list):
+        raise RuntimeError("接口响应缺少 rows 列表，官方接口格式可能变了")
 
     out = []
-    for m in payload.get("models", []):
-        score = m.get("score")
-        raw_name = m.get("name")
-        display_name = m.get("modelName") or raw_name
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        score = row.get("score")
+        raw_key = str(row.get("key") or "")
+        raw_model = str(row.get("model") or "")
+        display_name = str(row.get("modelName") or raw_model).strip()
         if score is None or not display_name:
             continue
-        if _is_gray_release(raw_name, display_name):
+        if _is_gray_release(raw_key, raw_model, display_name):
             continue
         extra = {
-            "games": m.get("games"),
-            "winRate": m.get("winRate"),
-            "provisional": m.get("provisional"),
+            "games": row.get("games"),
+            "winRate": row.get("winRate"),
+            "interval": row.get("interval"),
+            "tasks": row.get("tasks"),
+            "provisional": row.get("provisional"),
+            "audience": payload.get("audience"),
         }
-        effort = normalize_effort(m.get("effort"))
+        effort = normalize_effort(row.get("effort"))
         if effort:
             extra["effort"] = effort
         out.append({
             "model": display_name,
-            "vendor": m.get("vendor", ""),
+            "vendor": row.get("vendor") or "",
             "score": float(score),
-            "rank": m.get("rank"),
+            "rank": row.get("rank"),
             "extra": extra,
         })
     if not out:
-        raise RuntimeError("解析到 0 条记录，上游文件格式可能变了")
+        raise RuntimeError("解析到 0 条记录，官方接口格式可能变了")
     out.sort(key=lambda r: r["score"], reverse=True)
     for i, r in enumerate(out, 1):
         r["rank"] = i
