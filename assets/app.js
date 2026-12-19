@@ -81,7 +81,6 @@ function normalizeKey(name) {
 }
 
 function buildUnifiedTable() {
-  // key -> { displayName, vendor, perBenchmark: {id: score} }
   const registry = new Map();
 
   for (const b of BENCHMARKS) {
@@ -96,7 +95,6 @@ function buildUnifiedTable() {
       }
       const entry = registry.get(key);
       if (!entry.vendor && row.vendor) entry.vendor = row.vendor;
-      // 同一模型在同一榜单可能出现多个 effort 配置，取分数最高的一条
       if (!(b.id in entry.perBenchmark) || row.score > entry.perBenchmark[b.id]) {
         entry.perBenchmark[b.id] = row.score;
       }
@@ -113,7 +111,6 @@ function median(values) {
 }
 
 function computeStatsByBenchmark(registry) {
-  // 每个榜单算一份 { min, max, med, sigma }，min/max 给 minmax 方法用，med/sigma 给 zscore 用
   const stats = {};
   for (const b of BENCHMARKS) {
     const values = [];
@@ -147,14 +144,14 @@ function computeRows(registry, stats) {
   for (const b of BENCHMARKS) {
     if (state.enabled[b.id]) totalActiveWeight += Number(state.weights[b.id]) || 0;
   }
-  const lambda = totalActiveWeight * 0.125; // 贝叶斯收缩先验权重：总权重的 12.5%
+  const lambda = totalActiveWeight * 0.125;
 
   const rows = [];
   for (const [key, entry] of registry.entries()) {
     let weightedSum = 0;
     let weightTotal = 0;
     let coverage = 0;
-    const normalized = {}; // 仅用于展示每格的归一化分，不是最终复合分
+    const normalized = {};
     for (const b of BENCHMARKS) {
       if (!state.enabled[b.id]) continue;
       const raw = entry.perBenchmark[b.id];
@@ -178,7 +175,7 @@ function computeRows(registry, stats) {
       if (method === "minmax") {
         composite = weightedSum / weightTotal;
       } else {
-        const shrunk = weightedSum / (weightTotal + lambda); // 先验中位 z=0，等价于分母直接加 λ
+        const shrunk = weightedSum / (weightTotal + lambda);
         composite = clamp(50 + 15 * shrunk, 0, 100);
       }
     }
@@ -220,13 +217,20 @@ function fmt(n) {
   return Math.round(n * 10) / 10;
 }
 
+function statusInfo(status) {
+  if (status === "ok") return { cls: "status-ok", label: "正常" };
+  if (status === "pending") return { cls: "status-empty", label: "还没抓取过" };
+  if (status === "empty") return { cls: "status-empty", label: "本次没抓到数据" };
+  return { cls: "status-error", label: "抓取失败" };
+}
+
 function renderPanel() {
   const panel = document.getElementById("bench-list");
   panel.innerHTML = "";
   for (const b of BENCHMARKS) {
     const d = DATA[b.id];
     const status = d ? d.status : "unknown";
-    const statusClass = status === "ok" ? "status-ok" : status === "empty" ? "status-empty" : "status-error";
+    const { cls: statusClass, label: statusLabel } = statusInfo(status);
 
     const row = document.createElement("div");
     row.className = "bench-row";
@@ -235,7 +239,7 @@ function renderPanel() {
         <label>
           <input type="checkbox" data-id="${b.id}" class="enable-toggle" ${state.enabled[b.id] ? "checked" : ""}>
           ${b.name}
-          <span class="status-dot ${statusClass}" title="状态: ${status}"></span>
+          <span class="status-dot ${statusClass}" title="状态: ${statusLabel}"></span>
         </label>
         <a href="${b.official_url}" target="_blank" rel="noopener">来源↗</a>
       </div>
@@ -306,25 +310,29 @@ function renderTable() {
   });
 
   const tbody = document.getElementById("tbody");
-  tbody.innerHTML = rows
-    .map((r) => {
-      const cells = enabledBenchmarks
-        .map((b) => {
-          const raw = r.perBenchmark[b.id];
-          const cls = raw === undefined ? "missing" : "";
-          return `<td class="cell-score ${cls}">${raw === undefined ? "—" : fmt(raw)}</td>`;
-        })
-        .join("");
-      return `
-        <tr>
-          <td><span class="model-name">${r.displayName}</span><span class="vendor-tag">${r.vendor || ""}</span></td>
-          <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
-          ${cells}
-          <td class="composite-cell">${fmt(r.composite)}</td>
-        </tr>
-      `;
-    })
-    .join("");
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="10">还没有数据——可能是 GitHub Actions 的 Refresh benchmark data 还没跑过，去 Actions 里手动 Run workflow 一次。</td></tr>`;
+  } else {
+    tbody.innerHTML = rows
+      .map((r) => {
+        const cells = enabledBenchmarks
+          .map((b) => {
+            const raw = r.perBenchmark[b.id];
+            const cls = raw === undefined ? "missing" : "";
+            return `<td class="cell-score ${cls}">${raw === undefined ? "—" : fmt(raw)}</td>`;
+          })
+          .join("");
+        return `
+          <tr>
+            <td><span class="model-name">${r.displayName}</span><span class="vendor-tag">${r.vendor || ""}</span></td>
+            <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
+            ${cells}
+            <td class="composite-cell">${fmt(r.composite)}</td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
 
   document.getElementById("model-count").textContent = rows.length;
 }
