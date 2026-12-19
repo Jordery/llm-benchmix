@@ -2,9 +2,9 @@
   "id": "terminal_bench_science_01",
   "name": "Terminal-Bench-Science 0.1",
   "source_url": "https://snorkel.ai/leaderboard/terminal-bench-science/",
-  "fetched_at": "2026-12-19T14:15:13Z",
+  "fetched_at": "2026-12-19T14:24:59Z",
   "status": "error",
   "models": [],
   "error": "解析到 0 条记录：共 31 个原始对象，31 个找到了 name，0 个找到了 terminal_bench_science 分数。样例字段名：['id', 'slug', 'name', 'shortName', 'suffix', 'release', 'releaseDate', 'deprecated', 'chartDefaultSelected', 'isReasoning', 'effort', 'isOpenWeights', 'sizeClass', 'parameters', 'inputModalityImage', 'inputModalitySpeech', 'inputModalityVideo', 'creator', 'intelligenceIndex', 'score']",
-  "stale_since": "2026-12-19T13:51:19Z"
+  "stale_since": "2026-12-19T14:15:13Z"
 }
