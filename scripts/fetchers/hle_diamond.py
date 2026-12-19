@@ -1,41 +1,51 @@
-"""HLE-Diamond 抓取脚本 —— 直接复用 781316853/llm-benchmark 仓库每日刷新的聚合数据。
+"""HLE-Diamond 抓取脚本 —— 直连 Artificial Analysis 官网，解析内嵌的 Next.js RSC 数据流。
 
-该仓库自己已经做了一轮很完整的多源聚合与优先级合并（主源 benchlm.ai 的 HLE-Diamond
-专属页 + datalearner 转录 + Artificial Analysis 独立复测补缺，约 120+ 个模型/配置）。
+不用浏览器、不用 API Key：AA 的评测页是 Next.js App Router 页面，全量模型数据以
+`self.__next_f.push([1,"..."])` 的形式明文嵌在原始 HTML 里，普通 requests.get() 就能
+拿到；常见的"网页转可读正文"工具会把 <script> 标签剥掉才导致看起来拿不到完整数据。
 
-⚠️ 已知局限（讨论见 README「致谢」附近的 issue /  PR）：benchlm(CAIS 官方口径) 与
-AA/DataLearner 补缺条目之间存在约 5~6 分的系统性口径差（harness、判分模型不同），
-混合聚合后可能出现「未上官方榜但补缺口径宽松的模型」反超「官方榜模型」的情况。
-如果后续切换为单一口径源（如直接只用 benchlm.ai 的官方镜像表），改这个文件即可。
+单一口径：只用 AA 自己这一套复测结果，不混 benchlm/datalearner，避免跨源评分口径
+（harness、判分模型不同）导致的系统性偏差（benchlm 官方口径与 AA 复测口径实测相差
+约 5~6 分）。
+
+⚠️ 以下解析逻辑在没有网络的开发环境里无法针对真实页面结构验证，用了防御性的
+find_nested + aa_extract_score 做深度查找；线上跑出来如果抓不到分数，把 run_all.py
+的报错贴回来，照着真实字段名调整 BENCH_KEY 即可。
 """
-from scripts.common import fetch_js_object
+from scripts.common import aa_extract_score, fetch_aa_rsc_array, find_nested
 
-RAW_URL = "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/hle_diamond.js"
-VAR_NAME = "HLE_DIAMOND"
+EVAL_URL = "https://artificialanalysis.ai/evaluations/hle-diamond"
+MARKERS = ["Fable 5.2", "Gemini 4 Carbon", "Astra"]
+BENCH_KEY = "hle_diamond"
 
 
 def fetch() -> list[dict]:
-    payload = fetch_js_object(RAW_URL, VAR_NAME)
+    models_raw = fetch_aa_rsc_array(EVAL_URL, MARKERS)
 
     out = []
-    for m in payload.get("models", []):
-        score = m.get("score")
-        model = m.get("model")
-        if score is None or not model:
+    for m in models_raw:
+        if not isinstance(m, dict):
             continue
+        name = m.get("name") or m.get("model") or m.get("modelName") or m.get("label")
+        if not name:
+            continue
+        bench_obj = find_nested(m, BENCH_KEY)
+        score = aa_extract_score(bench_obj)
+        if score is None:
+            continue
+        if score <= 1.0:  # AA 内部有时存成 0-1 小数
+            score *= 100
         out.append({
-            "model": model,
-            "vendor": m.get("org", ""),
-            "score": float(score),
-            "rank": m.get("rank"),
-            "extra": {
-                "effort": m.get("effort"),
-                "src": m.get("src"),
-                "overallScore": m.get("overallScore"),
-                "date": m.get("date"),
-            },
+            "model": name,
+            "vendor": m.get("creator") or m.get("org") or m.get("vendor") or "",
+            "score": round(score, 2),
+            "rank": None,
+            "extra": {"benchmark": BENCH_KEY},
         })
     if not out:
-        raise RuntimeError("解析到 0 条记录，上游文件格式可能变了")
+        raise RuntimeError("解析到 0 条记录：可能是 AA 页面的对象字段名变了，"
+                            "需要对照真实样本调整 BENCH_KEY / 解析逻辑")
     out.sort(key=lambda r: r["score"], reverse=True)
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
     return out

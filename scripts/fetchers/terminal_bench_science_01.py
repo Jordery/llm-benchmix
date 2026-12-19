@@ -1,41 +1,42 @@
-"""Terminal-Bench-Science 0.1 抓取脚本（按用户要求采用 Artificial Analysis
-独立复测结果，经由 llm-stats.com 聚合页抓取）。"""
-from bs4 import BeautifulSoup
+"""Terminal-Bench-Science 0.1 抓取脚本 —— 直连 Artificial Analysis 官网，
+解析内嵌的 Next.js RSC 数据流（原理同 hle_diamond.py，见那边的注释）。
 
-from scripts.common import fetch_text, find_table_near_text, parse_html_table, to_float
+按用户要求采用 Artificial Analysis 独立复测结果作为单一口径。
+"""
+from scripts.common import aa_extract_score, fetch_aa_rsc_array, find_nested
 
-PAGE_URL = "https://llm-stats.com/benchmarks/terminal-bench-science-0.1"
+EVAL_URL = "https://artificialanalysis.ai/evaluations/terminal-bench-science"
+MARKERS = ["Astra", "Claude Mythos", "Gemini 4 Neon"]
+BENCH_KEY = "terminal_bench_science"
 
 
 def fetch() -> list[dict]:
-    html = fetch_text(PAGE_URL)
-    soup = BeautifulSoup(html, "lxml")
+    models_raw = fetch_aa_rsc_array(EVAL_URL, MARKERS)
 
-    table = find_table_near_text(soup, "Leaderboard") or soup.find("table")
-    if table is None:
-        raise RuntimeError("页面结构变化，没找到榜单表格")
-
-    rows = parse_html_table(table)
     out = []
-    for row in rows[1:]:
-        if len(row) < 2:
+    for m in models_raw:
+        if not isinstance(m, dict):
             continue
-        rank = to_float(row[0])
-        if rank is None:
+        name = m.get("name") or m.get("model") or m.get("modelName") or m.get("label")
+        if not name:
             continue
-        model_cell = row[1]
-        score = None
-        for cell in row[2:]:
-            score = to_float(cell)
-            if score is not None:
-                break
+        bench_obj = find_nested(m, BENCH_KEY)
+        score = aa_extract_score(bench_obj)
+        if score is None:
+            continue
+        if score <= 1.0:
+            score *= 100
         out.append({
-            "model": model_cell,
-            "vendor": "",
-            "score": score,
-            "rank": int(rank),
-            "extra": {},
+            "model": name,
+            "vendor": m.get("creator") or m.get("org") or m.get("vendor") or "",
+            "score": round(score, 2),
+            "rank": None,
+            "extra": {"benchmark": BENCH_KEY},
         })
     if not out:
-        raise RuntimeError("解析到 0 条记录，可能是页面结构变化")
+        raise RuntimeError("解析到 0 条记录：可能是 AA 页面的对象字段名变了，"
+                            "需要对照真实样本调整 BENCH_KEY / 解析逻辑")
+    out.sort(key=lambda r: r["score"], reverse=True)
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
     return out

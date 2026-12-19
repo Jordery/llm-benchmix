@@ -94,9 +94,7 @@ def to_float(value) -> float | None:
 
 
 def find_table_near_text(soup, *needles: str):
-    """在页面里找包含某些关键字的标题/段落，返回其后紧跟的第一个 <table>。
-    用于从 bs4 解析的 HTML 里定位目标榜单表格（当页面里有多张表格时）。
-    """
+    """在页面里找包含某些关键字的标题/段落，返回其后紧跟的第一个 <table>。"""
     for needle in needles:
         pattern = re.compile(re.escape(needle), re.IGNORECASE)
         node = soup.find(string=pattern)
@@ -117,6 +115,8 @@ def parse_html_table(table) -> list[list[str]]:
     return [r for r in rows if any(r)]
 
 
+# --- 复用 781316853/llm-benchmark 预清洗数据文件（单引号 JS 对象字面量）---
+
 _SQ_STRING_RE = re.compile(r"'(?:\\.|[^'\\])*'")
 
 
@@ -130,11 +130,7 @@ def _js_single_quoted_to_json(body: str) -> str:
 
 
 def fetch_js_object(url: str, var_name: str):
-    """抓取形如 `window.VAR_NAME = {...};` 的 JS 数据文件，解析成 Python 对象。
-
-    主要用于直接复用 781316853/llm-benchmark 仓库里那些预先清洗/去重好的数据文件
-    （单引号 JS 对象字面量，字段名也是单引号字符串，整行 // 注释）。
-    """
+    """抓取形如 `window.VAR_NAME = {...};` 的 JS 数据文件，解析成 Python 对象。"""
     text = fetch_text(url)
     text = "\n".join(line for line in text.splitlines() if not line.strip().startswith("//"))
     pattern = re.compile(r"window\." + re.escape(var_name) + r"\s*=\s*(\{.*\})\s*;?\s*$", re.DOTALL)
@@ -142,3 +138,138 @@ def fetch_js_object(url: str, var_name: str):
     if not match:
         raise RuntimeError(f"没能在文件里定位到 window.{var_name} = {{...}} 赋值语句")
     return json.loads(_js_single_quoted_to_json(match.group(1)))
+
+
+# --- 直连 artificialanalysis.ai，解析页面内嵌的 Next.js RSC 数据流 ---
+
+_RSC_PUSH_RE = re.compile(r'self\.__next_f\.push\(\[\s*\d+\s*,\s*"((?:\\.|[^"\\])*)"\s*\]\)')
+
+
+def _decode_rsc_chunks(html: str) -> str:
+    chunks = []
+    for m in _RSC_PUSH_RE.finditer(html):
+        try:
+            chunks.append(json.loads('"' + m.group(1) + '"'))
+        except (json.JSONDecodeError, ValueError):
+            continue
+    return "\n".join(chunks)
+
+
+def _extract_balanced_array(text: str, start_idx: int) -> str | None:
+    depth = 0
+    in_str = False
+    esc = False
+    for i in range(start_idx, len(text)):
+        ch = text[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        else:
+            if ch == '"':
+                in_str = True
+            elif ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+                if depth == 0:
+                    return text[start_idx:i + 1]
+    return None
+
+
+def fetch_aa_rsc_array(eval_url: str, markers: list[str], min_len: int = 5) -> list:
+    """抓取 artificialanalysis.ai 某个 /evaluations/<slug> 页面，从内嵌的 Next.js RSC
+    数据流（self.__next_f.push）里找出包含指定关键字、长度最大的那个 JSON 数组
+    （通常就是全量模型列表）。普通 HTTP GET 即可，不需要浏览器。
+    """
+    html = fetch_text(eval_url)
+    rsc = _decode_rsc_chunks(html)
+    if not rsc:
+        raise RuntimeError("页面里没找到 Next.js RSC 数据流（self.__next_f.push），页面结构可能变了")
+
+    candidates = []
+    pos = 0
+    while True:
+        pos = rsc.find("[{", pos)
+        if pos == -1:
+            break
+        raw = _extract_balanced_array(rsc, pos)
+        if raw and any(marker in raw for marker in markers):
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, list) and len(parsed) >= min_len:
+                    candidates.append(parsed)
+            except (json.JSONDecodeError, ValueError):
+                pass
+        pos += 2
+
+    if not candidates:
+        raise RuntimeError("RSC 数据流里没找到匹配关键字的模型数组，页面结构可能变了")
+    candidates.sort(key=len, reverse=True)
+    return candidates[0]
+
+
+def find_nested(obj, key_substr: str, _depth: int = 0):
+    """在嵌套 dict/list 里递归找第一个 key 包含 key_substr 的值（忽略大小写/下划线/连字符）。"""
+    if _depth > 6:
+        return None
+    norm = lambda s: s.lower().replace("_", "").replace("-", "")
+    target = norm(key_substr)
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(k, str) and target in norm(k):
+                return v
+        for v in obj.values():
+            found = find_nested(v, key_substr, _depth + 1)
+            if found is not None:
+                return found
+    elif isinstance(obj, list):
+        for item in obj:
+            found = find_nested(item, key_substr, _depth + 1)
+            if found is not None:
+                return found
+    return None
+
+
+def aa_as_number(v):
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str):
+        try:
+            return float(v.rstrip("%"))
+        except ValueError:
+            return None
+    return None
+
+
+def aa_extract_score(obj):
+    """从 AA 模型对象里某个基准的评测结果（数字/字典/列表）里挖出一个代表性分数
+    （多个推理档位/字段时取最高）。"""
+    if obj is None:
+        return None
+    num = aa_as_number(obj)
+    if num is not None:
+        return num
+    if isinstance(obj, dict):
+        for key in ("score", "value", "accuracy", "percentage", "result"):
+            if key in obj:
+                num = aa_as_number(obj[key])
+                if num is not None:
+                    return num
+        best = None
+        for v in obj.values():
+            got = aa_extract_score(v)
+            if got is not None and (best is None or got > best):
+                best = got
+        return best
+    if isinstance(obj, list):
+        best = None
+        for item in obj:
+            got = aa_extract_score(item)
+            if got is not None and (best is None or got > best):
+                best = got
+        return best
+    return None
