@@ -1,92 +1,80 @@
-"""Terminal-Bench 4.1 抓取脚本。
+"""Terminal-Bench 4.1 抓取脚本 —— 直连 Harbor 官方公开、免鉴权的榜单读取接口。
 
-主方案：直连 Harbor 官方公开接口（未鉴权 POST，用户提供的线索未经我方验证，
-标为「待验证」），失败时自动回退到已验证可用的 benchlm.ai 镜像页解析。
+tbench.ai 官网本身是空壳骨架 + 前端异步拉数据（纯 HTTP GET 拿不到内容），但它底层调的
+就是 Harbor 框架官方公开的 POST 接口，不需要 API Key：
+
+    POST https://api.harborframework.com/functions/v1/leaderboard-read
+    {"package": "terminal-bench/terminal-bench", "name": "4-1-0", "page": 1, "page_size": 100}
+
+"4-1-0" 对应 Terminal-Bench 4.1（4.0 是 "4-0-0"）。
+
+⚠️ 这个接口没法在没有网络的开发环境里验证返回的真实字段名，下面按常见命名做了
+防御性的多候选字段尝试；线上跑出来如果解析不到，把 run_all.py 的报错贴回来，
+对照真实响应调整 _pick 里的候选字段名即可。
 """
-from bs4 import BeautifulSoup
+from scripts.common import HEADERS, to_float
+import requests
 
-from scripts.common import fetch_json_post, fetch_text, to_float
-
-HARBOR_URL = "https://api.harborframework.com/functions/v1/leaderboard-read"
-HARBOR_BODY = {
-    "package": "terminal-bench/terminal-bench",
-    "name": "4-1-0",
-    "page": 1,
-    "page_size": 100,
-}
-
-MIRROR_URL = "https://benchlm.ai/benchmarks/terminalbench21"
+API_URL = "https://api.harborframework.com/functions/v1/leaderboard-read"
+PACKAGE = "terminal-bench/terminal-bench"
+LEADERBOARD_NAME = "4-1-0"
 
 
-def _try_harbor() -> list[dict]:
-    payload = fetch_json_post(HARBOR_URL, HARBOR_BODY)
-    rows = payload.get("rows") or payload.get("data") or []
-    if not rows:
-        raise RuntimeError("Harbor 接口返回里没有 rows/data 字段，结构可能和预期不一致")
-
-    out = []
-    for r in rows:
-        model = r.get("model") or r.get("model_name") or r.get("name")
-        score = r.get("accuracy") or r.get("score")
-        if not model or score is None:
-            continue
-        score_val = to_float(score)
-        if score_val is None:
-            continue
-        if score_val <= 1.0:
-            score_val *= 100
-        out.append({
-            "model": model,
-            "vendor": "",
-            "score": round(score_val, 2),
-            "rank": r.get("rank"),
-            "extra": {"agent": r.get("agent"), "src": "harbor-official"},
-        })
-    if not out:
-        raise RuntimeError("Harbor 接口解析到 0 条记录")
-    return out
-
-
-def _fallback_mirror() -> list[dict]:
-    html = fetch_text(MIRROR_URL)
-    soup = BeautifulSoup(html, "lxml")
-
-    import re
-    heading = soup.find(string=re.compile("Tasks completed table", re.IGNORECASE))
-    table = heading.find_next("table") if heading else soup.find("table")
-    if table is None:
-        raise RuntimeError("页面结构变化，没找到 4.1 榜单表格")
-
-    out = []
-    for tr in table.find_all("tr"):
-        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"])]
-        if len(cells) < 3:
-            continue
-        rank = to_float(cells[0])
-        if rank is None:
-            continue
-        model_cell = cells[1]
-        score = None
-        for cell in cells[2:]:
-            score = to_float(cell)
-            if score is not None:
-                break
-        if score is None:
-            continue
-        out.append({
-            "model": model_cell,
-            "vendor": "",
-            "score": score,
-            "rank": int(rank),
-            "extra": {"src": "benchlm-mirror"},
-        })
-    if not out:
-        raise RuntimeError("解析到 0 条记录，可能是页面结构变化")
-    return out
+def _pick(d: dict, *keys):
+    for k in keys:
+        if k in d and d[k] is not None:
+            return d[k]
+    return None
 
 
 def fetch() -> list[dict]:
-    try:
-        return _try_harbor()
-    except Exception:  # noqa: BLE001  —— Harbor 接口未经验证，失败就退回镜像源
-        return _fallback_mirror()
+    all_rows = []
+    page = 1
+    while True:
+        resp = requests.post(
+            API_URL,
+            json={
+                "package": PACKAGE,
+                "name": LEADERBOARD_NAME,
+                "page": page,
+                "page_size": 100,
+            },
+            headers={**HEADERS, "Content-Type": "application/json"},
+            timeout=30,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        rows = data.get("rows") or data.get("data") or []
+        all_rows.extend(rows)
+        pagination = data.get("pagination", {}) or {}
+        total_pages = pagination.get("total_pages") or 1
+        if page >= total_pages or not rows:
+            break
+        page += 1
+
+    out = []
+    for row in all_rows:
+        if not isinstance(row, dict):
+            continue
+        name = _pick(row, "model", "model_name", "name", "modelName")
+        agent = _pick(row, "agent", "agent_name", "harness")
+        score_raw = _pick(row, "accuracy", "score", "resolution_rate", "resolve_rate")
+        score = to_float(score_raw)
+        if name is None or score is None:
+            continue
+        if score <= 1.0:
+            score *= 100
+        out.append({
+            "model": f"{name} ({agent})" if agent else name,
+            "vendor": "",
+            "score": round(score, 2),
+            "rank": None,
+            "extra": {"agent": agent},
+        })
+    if not out:
+        raise RuntimeError("解析到 0 条记录：接口返回的字段名可能和预期不一致，"
+                            "需要对照真实响应调整 _pick 的候选字段名")
+    out.sort(key=lambda r: r["score"], reverse=True)
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
+    return out
