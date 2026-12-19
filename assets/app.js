@@ -6,7 +6,8 @@
 //
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
 // 再查 config/model_aliases.json。主行只显示干净模型名，分数取该模型全部推理档位中的最高分。
-// 展开面板只展示标准化后的 reasoning effort，不展示 harness / 日期 / 参数量。
+// 展开后用与主表相同列的档位子行展示各档位原始分；只有该档位覆盖了模型全部已测榜单时才显示综合分。
+// 主行档位徽标仅在所有已测榜单的最高分都来自同一档位时显示。
 
 const STORAGE_KEY = "benchmix_state_v2";
 
@@ -165,6 +166,23 @@ function defaultWeight(bench) {
   return PRESETS.balanced.weights[bench.id] ?? bench.default_weight ?? 10;
 }
 
+function applyDefaultState() {
+  state.weights = {};
+  state.enabled = {};
+  state.sortKey = "composite";
+  state.sortDir = "desc";
+  state.method = "zscore";
+  state.expanded = {};
+  state.weightsPanelOpen = false;
+  state.penaltyEnabled = true;
+  state.minCoverage = 0;
+  state.preset = "balanced";
+  for (const b of BENCHMARKS) {
+    state.weights[b.id] = defaultWeight(b);
+    state.enabled[b.id] = true;
+  }
+}
+
 function initState() {
   const fromURL = loadStateFromURL();
   const fromStorage = loadStateFromStorage();
@@ -177,10 +195,26 @@ function initState() {
   state.minCoverage = Number(base.minCoverage) || 0;
   state.preset = base.preset || "balanced";
   state.weightsPanelOpen = Boolean(base.weightsPanelOpen);
+  state.sortKey = base.sortKey || "composite";
+  state.sortDir = base.sortDir === "asc" ? "asc" : "desc";
   for (const b of BENCHMARKS) {
     if (!(b.id in state.weights)) state.weights[b.id] = defaultWeight(b);
     if (!(b.id in state.enabled)) state.enabled[b.id] = true;
   }
+}
+
+function resetToDefaults() {
+  applyDefaultState();
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (e) {
+    /* ignore quota / private-mode issues */
+  }
+  history.replaceState(null, "", location.pathname + location.search);
+  applyWeightsPanelState();
+  renderPresetBar();
+  renderPanel();
+  renderTable();
 }
 
 function normalizeEffort(value) {
@@ -387,34 +421,59 @@ function compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda) {
   return { composite, coverage };
 }
 
+const UNLABELED_EFFORT = "__unlabeled__";
+const PARTIAL_EFFORT_COMPOSITE_HINT = "仅部分榜单测了该档位，不单独计算全榜综合分";
+
 function computeEffortGroups(entry, enabledBenchmarks, stats, lambda) {
   const effortMap = new Map();
   for (const b of enabledBenchmarks) {
     const detail = entry.perBenchmarkDetail[b.id];
     if (!detail) continue;
     for (const d of detail) {
-      if (!d.effort) continue;
-      if (!effortMap.has(d.effort)) effortMap.set(d.effort, {});
-      const g = effortMap.get(d.effort);
+      const label = d.effort || UNLABELED_EFFORT;
+      if (!effortMap.has(label)) effortMap.set(label, {});
+      const g = effortMap.get(label);
       if (!(b.id in g) || d.score > g[b.id]) g[b.id] = d.score;
     }
   }
+  const activeBenchIds = enabledBenchmarks
+    .filter((b) => entry.perBenchmark[b.id] !== undefined)
+    .map((b) => b.id);
   const groups = [];
   for (const [label, scoresByBench] of effortMap.entries()) {
-    const { composite, coverage } = compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda);
-    groups.push({ label, composite, coverage });
+    const coverage = Object.keys(scoresByBench).length;
+    const coversAll =
+      activeBenchIds.length > 0 && activeBenchIds.every((id) => scoresByBench[id] !== undefined);
+    const composite = coversAll
+      ? compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda).composite
+      : null;
+    groups.push({
+      label,
+      displayLabel: label === UNLABELED_EFFORT ? "未标注" : label,
+      scoresByBench,
+      composite,
+      coverage,
+      coversAll,
+    });
   }
-  groups.sort((a, b) => effortRank(b.label) - effortRank(a.label) || (b.composite ?? -Infinity) - (a.composite ?? -Infinity));
+  groups.sort((a, b) => {
+    if (a.label === UNLABELED_EFFORT) return 1;
+    if (b.label === UNLABELED_EFFORT) return -1;
+    return effortRank(b.label) - effortRank(a.label);
+  });
   return groups;
 }
 
-function topEffortBadge(entry) {
-  let best = null;
-  for (const effort of Object.values(entry.perBenchmarkEffort || {})) {
-    if (!effort) continue;
-    if (!best || effortRank(effort) > effortRank(best)) best = effort;
+function sharedEffortBadge(entry, enabledBenchmarks) {
+  const efforts = [];
+  for (const b of enabledBenchmarks) {
+    if (entry.perBenchmark[b.id] === undefined) continue;
+    efforts.push(entry.perBenchmarkEffort[b.id] || null);
   }
-  return best;
+  if (!efforts.length) return null;
+  const first = efforts[0];
+  if (!first) return null;
+  return efforts.every((effort) => effort === first) ? first : null;
 }
 
 function computeRows(registry, stats) {
@@ -466,7 +525,8 @@ function computeRows(registry, stats) {
       coverage,
       composite,
       effortGroups,
-      topEffort: topEffortBadge(entry),
+      perBenchmarkEffort: entry.perBenchmarkEffort,
+      topEffort: sharedEffortBadge(entry, enabledBenchmarks),
       hasMultipleEfforts: effortGroups.length >= 2,
     });
   }
@@ -616,47 +676,51 @@ function renderPanel() {
   }
 }
 
-function setupWeightsToggle() {
+function applyWeightsPanelState() {
   const toggleBtn = document.getElementById("weights-toggle");
   const panelEl = document.getElementById("weights-panel");
-  const applyOpenState = () => {
-    panelEl.classList.toggle("hidden", !state.weightsPanelOpen);
-    toggleBtn.setAttribute("aria-expanded", String(state.weightsPanelOpen));
-  };
-  applyOpenState();
+  if (!toggleBtn || !panelEl) return;
+  panelEl.classList.toggle("hidden", !state.weightsPanelOpen);
+  toggleBtn.setAttribute("aria-expanded", String(state.weightsPanelOpen));
+}
+
+function setupWeightsToggle() {
+  const toggleBtn = document.getElementById("weights-toggle");
+  applyWeightsPanelState();
   toggleBtn.addEventListener("click", () => {
     state.weightsPanelOpen = !state.weightsPanelOpen;
     persistState();
-    applyOpenState();
+    applyWeightsPanelState();
   });
 }
 
-function renderDetailRow(row, colCount) {
-  if (!row.effortGroups || row.effortGroups.length < 2) {
-    return `<tr class="detail-row"><td colspan="${colCount}">（只测过一个有效推理档位，主行已经是最高分）</td></tr>`;
-  }
-  const rowsHtml = row.effortGroups
-    .map(
-      (g) => `
-      <tr>
-        <td>${g.label}</td>
-        <td class="detail-composite">${fmt(g.composite)}</td>
-        <td class="detail-coverage">${g.coverage} 个榜单</td>
-      </tr>
-    `
-    )
+function renderEffortSubRows(row, enabledBenchmarks) {
+  if (!row.hasMultipleEfforts || !row.effortGroups || row.effortGroups.length < 2) return "";
+  return row.effortGroups
+    .map((g) => {
+      const cells = enabledBenchmarks
+        .map((b) => {
+          const raw = g.scoresByBench[b.id];
+          const winning = raw !== undefined && row.perBenchmark[b.id] === raw;
+          const classes = ["cell-score"];
+          if (raw === undefined) classes.push("missing");
+          if (winning) classes.push("winning");
+          return `<td class="${classes.join(" ")}">${raw === undefined ? "—" : fmt(raw)}</td>`;
+        })
+        .join("");
+      const compositeCell = g.coversAll
+        ? `<td class="composite-cell effort-composite">${fmt(g.composite)}</td>`
+        : `<td class="composite-cell effort-composite missing" title="${PARTIAL_EFFORT_COMPOSITE_HINT}">—</td>`;
+      return `
+        <tr class="effort-subrow">
+          <td class="model-name effort-label">↳ ${g.displayLabel}</td>
+          ${compositeCell}
+          ${cells}
+          <td class="coverage-tag">${g.coverage} / ${enabledBenchmarks.length}</td>
+        </tr>
+      `;
+    })
     .join("");
-  return `
-    <tr class="detail-row">
-      <td colspan="${colCount}">
-        <div class="detail-title">${row.displayName} · 实测档位</div>
-        <table class="detail-table">
-          <thead><tr><th>档位</th><th>综合分</th><th>覆盖</th></tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      </td>
-    </tr>
-  `;
 }
 
 function renderTable() {
@@ -717,8 +781,8 @@ function renderTable() {
             <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
           </tr>
         `;
-        const detailRow = state.expanded[r.key] ? renderDetailRow(r, colCount) : "";
-        return mainRow + detailRow;
+        const detailRows = state.expanded[r.key] ? renderEffortSubRows(r, enabledBenchmarks) : "";
+        return mainRow + detailRows;
       })
       .join("");
 
@@ -769,9 +833,7 @@ async function main() {
   setupWeightsToggle();
 
   document.getElementById("reset-btn").addEventListener("click", () => {
-    localStorage.removeItem(STORAGE_KEY);
-    location.hash = "";
-    location.reload();
+    resetToDefaults();
   });
 
   document.getElementById("share-btn").addEventListener("click", async () => {
