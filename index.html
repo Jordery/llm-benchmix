@@ -6,7 +6,7 @@
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重与自定义榜单组合">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=9">
+<link rel="stylesheet" href="assets/style.css?v=10">
 </head>
 <body>
 <header class="topbar">
@@ -50,7 +50,16 @@
       <button id="reset-btn" class="pill-btn">恢复默认</button>
     </div>
   </div>
-  <div id="preset-bar" class="preset-bar"></div>
+  <div class="toolbar-sub">
+    <div id="preset-bar" class="preset-bar"></div>
+    <div id="weight-summary" class="weight-summary">
+      <div class="weight-summary-meta">
+        <span id="weight-total" class="weight-total">合计 —</span>
+        <span class="weight-hint">按比例归一到 100%</span>
+      </div>
+      <div id="weight-bar" class="weight-bar" role="img" aria-label="各榜单归一化权重占比"></div>
+    </div>
+  </div>
   <div id="weights-panel" class="weights-panel hidden">
     <div id="bench-list" class="bench-grid"></div>
   </div>
@@ -66,9 +75,9 @@
 </main>
 
 <footer>
-  数据来源见各榜单右上角「来源」链接；综合分默认用稳健 Z-Score 归一化（50 分 = 全池中位，分数越高越优秀）加权并带贝叶斯收缩（防偏科刷榜），仅供相对参考。
+  数据来源见各榜单右上角「来源」链接；综合分默认用稳健 Z-Score 归一化并经主流模型池跨榜锚点对齐（50 分 = 全池中位，分数越高越优秀），加权并带贝叶斯收缩（防偏科刷榜，Min-Max 模式同样向 50 分收缩），仅供相对参考。
   源码：<a href="https://github.com/Jordery/llm-benchmix" target="_blank" rel="noopener">GitHub</a>
 </footer>
-<script src="assets/app.js?v=10"></script>
+<script src="assets/app.js?v=11"></script>
 </body>
 </html>

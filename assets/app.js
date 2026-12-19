@@ -1,8 +1,8 @@
 // BenchMix 前端：加载各榜单数据，支持自定义权重、预设、缺考惩罚开关和最低覆盖过滤。
 //
 // 计分方法：
-// - zscore：稳健 Z-Score + 可选贝叶斯收缩。
-// - minmax：传统线性拉伸，仅供对照。
+// - zscore：主流模型池稳健 Z-Score + 跨榜锚点对齐 + 可选贝叶斯收缩。
+// - minmax：传统线性拉伸 + 同口径向 50 分贝叶斯收缩，仅供对照。
 //
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
 // 再查 config/model_aliases.json。严格按 (model, effort) 独立计分，绝不跨档位混分；
@@ -13,6 +13,37 @@
 const STORAGE_KEY = "benchmix_state_v3";
 const DEFAULT_MIN_COVERAGE = 5;
 const MAX_WEIGHT = 30;
+const ANCHOR_MIN_BENCHMARKS = 3;
+const ANCHOR_MIN_POOL = 5;
+const ALIGN_ITERATIONS = 5;
+const ALIGN_DAMPING = 0.6;
+const ALIGN_SCALE_MIN = 0.4;
+const ALIGN_SCALE_MAX = 2.5;
+
+const BENCH_COLORS = {
+  terminal_bench_41: "#4f46e5",
+  frontiercode_2_0: "#2563eb",
+  swesweep: "#0ea5e9",
+  modeldial_coding: "#06b6d4",
+  hle_diamond: "#7c3aed",
+  terminal_bench_science_01: "#a855f7",
+  zhizhi: "#ec4899",
+  octathlon: "#f59e0b",
+  agent_arena: "#10b981",
+  arenaofbias_curated: "#14b8a6",
+};
+const BENCH_COLOR_FALLBACK = [
+  "#4f46e5",
+  "#2563eb",
+  "#0ea5e9",
+  "#06b6d4",
+  "#7c3aed",
+  "#a855f7",
+  "#ec4899",
+  "#f59e0b",
+  "#10b981",
+  "#14b8a6",
+];
 
 const EFFORT_CANON = {
   none: "none",
@@ -370,39 +401,172 @@ function median(values) {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
+function meanStd(values) {
+  if (!values.length) return { mean: 0, sd: 0 };
+  const mean = values.reduce((a, c) => a + c, 0) / values.length;
+  const variance = values.reduce((a, c) => a + (c - mean) ** 2, 0) / values.length;
+  return { mean, sd: Math.sqrt(variance) };
+}
+
 function computeStatsByBenchmark(registry) {
-  // Each model contributes at most one score (its best) to a benchmark's scale stats
-  // so multi-effort models don't skew median/MAD downward with low/medium runs.
-  const stats = {};
-  for (const b of BENCHMARKS) {
-    const values = [];
-    for (const entry of registry.values()) {
-      let best = undefined;
-      for (const scoresByBench of entry.tiers.values()) {
-        const v = scoresByBench[b.id];
-        if (v !== undefined && (best === undefined || v > best)) {
-          best = v;
+  // Build one best raw score per (model, benchmark) so multi-effort models don't skew scale stats.
+  const bestByModel = [];
+  for (const entry of registry.values()) {
+    const best = {};
+    for (const scoresByBench of entry.tiers.values()) {
+      for (const [benchId, v] of Object.entries(scoresByBench)) {
+        if (v !== undefined && (!(benchId in best) || v > best[benchId])) {
+          best[benchId] = v;
         }
       }
-      if (best !== undefined) values.push(best);
     }
-    if (!values.length) {
-      stats[b.id] = { min: 0, max: 0, med: 0, sigma: 1 };
+    const count = Object.keys(best).length;
+    if (count > 0) bestByModel.push({ best, count });
+  }
+
+  // v1 Anchor Scale: compute robust med/sigma on the mainstream pool (>= 3 benchmarks).
+  const stats = {};
+  for (const b of BENCHMARKS) {
+    const allValues = [];
+    const mainstreamValues = [];
+    for (const m of bestByModel) {
+      if (b.id in m.best) {
+        allValues.push(m.best[b.id]);
+        if (m.count >= ANCHOR_MIN_BENCHMARKS) mainstreamValues.push(m.best[b.id]);
+      }
+    }
+    if (!allValues.length) {
+      stats[b.id] = {
+        min: 0,
+        max: 0,
+        med: 0,
+        sigma: 1,
+        alignA: 1,
+        alignB: 0,
+        muOther: 0,
+        sdOther: 1,
+        overlapCount: 0,
+      };
       continue;
     }
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const med = median(values);
-    const absDev = values.map((v) => Math.abs(v - med));
-    const mad = median(absDev);
+    const min = Math.min(...allValues);
+    const max = Math.max(...allValues);
+    const scaleValues = mainstreamValues.length >= ANCHOR_MIN_POOL ? mainstreamValues : allValues;
+    const med = median(scaleValues);
+    const mad = median(scaleValues.map((v) => Math.abs(v - med)));
     let sigma = 1.4826 * mad;
     if (!sigma || sigma <= 0) {
-      const mean = values.reduce((a, c) => a + c, 0) / values.length;
-      const variance = values.reduce((a, c) => a + (c - mean) ** 2, 0) / values.length;
-      sigma = Math.sqrt(variance) || 1;
+      sigma = meanStd(scaleValues).sd || 1;
     }
-    stats[b.id] = { min, max, med, sigma };
+    stats[b.id] = {
+      min,
+      max,
+      med,
+      sigma,
+      alignA: 1,
+      alignB: 0,
+      muOther: 0,
+      sdOther: 1,
+      overlapCount: mainstreamValues.length,
+    };
   }
+
+  // v2 Anchor Alignment: damped iterative affine calibration over overlapping models.
+  const zModels = bestByModel.map((m) => {
+    const rawZ = {};
+    for (const [k, v] of Object.entries(m.best)) {
+      const s = stats[k];
+      rawZ[k] = s && s.sigma > 0 ? (v - s.med) / s.sigma : 0;
+    }
+    return { count: m.count, rawZ };
+  });
+  const currentZ = (m, k) => {
+    const s = stats[k];
+    return clamp(s.alignA * m.rawZ[k] + s.alignB, -3, 3);
+  };
+
+  for (let iter = 0; iter < ALIGN_ITERATIONS; iter += 1) {
+    const next = {};
+    for (const b of BENCHMARKS) {
+      const k = b.id;
+      const s = stats[k];
+      const zkValues = [];
+      const otherValues = [];
+      for (const m of zModels) {
+        if (m.count < ANCHOR_MIN_BENCHMARKS || !(k in m.rawZ)) continue;
+        let otherSum = 0;
+        let otherCount = 0;
+        for (const j of Object.keys(m.rawZ)) {
+          if (j === k) continue;
+          otherSum += currentZ(m, j);
+          otherCount += 1;
+        }
+        if (otherCount < ANCHOR_MIN_BENCHMARKS - 1) continue;
+        zkValues.push(currentZ(m, k));
+        otherValues.push(otherSum / otherCount);
+      }
+      if (zkValues.length < 3) {
+        next[k] = {
+          a: s.alignA,
+          b: s.alignB,
+          muOther: s.muOther,
+          sdOther: s.sdOther,
+          overlapCount: zkValues.length,
+        };
+        continue;
+      }
+      const { mean: muK, sd: sdK } = meanStd(zkValues);
+      const { mean: muOther, sd: sdOther } = meanStd(otherValues);
+      if (sdK <= 1e-6 || sdOther <= 1e-6) {
+        next[k] = {
+          a: s.alignA,
+          b: s.alignB,
+          muOther,
+          sdOther,
+          overlapCount: zkValues.length,
+        };
+        continue;
+      }
+      const stepRatio = clamp(sdOther / sdK, ALIGN_SCALE_MIN, ALIGN_SCALE_MAX);
+      const targetA = clamp(stepRatio * s.alignA, ALIGN_SCALE_MIN, ALIGN_SCALE_MAX);
+      const effectiveRatio = s.alignA > 1e-6 ? targetA / s.alignA : stepRatio;
+      const targetB = muOther + effectiveRatio * (s.alignB - muK);
+      next[k] = {
+        a: s.alignA + ALIGN_DAMPING * (targetA - s.alignA),
+        b: s.alignB + ALIGN_DAMPING * (targetB - s.alignB),
+        muOther,
+        sdOther,
+        overlapCount: zkValues.length,
+      };
+    }
+
+    for (const b of BENCHMARKS) {
+      const k = b.id;
+      const u = next[k];
+      stats[k].alignA = u.a;
+      stats[k].alignB = u.b;
+      stats[k].muOther = u.muOther;
+      stats[k].sdOther = u.sdOther;
+      stats[k].overlapCount = u.overlapCount;
+    }
+
+    // Re-center and unit-scale across all benchmark-model entries to prevent global drift.
+    const allEntries = [];
+    for (const m of zModels) {
+      for (const k of Object.keys(m.rawZ)) {
+        allEntries.push(currentZ(m, k));
+      }
+    }
+    const { mean: globalMean, sd: globalSd } = meanStd(allEntries);
+    if (globalSd > 1e-6) {
+      for (const b of BENCHMARKS) {
+        const s = stats[b.id];
+        s.alignA = s.alignA / globalSd;
+        s.alignB = (s.alignB - globalMean) / globalSd;
+      }
+    }
+  }
+
   return stats;
 }
 
@@ -424,7 +588,10 @@ function compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda) {
     if (method === "minmax") {
       z = s.max > s.min ? ((raw - s.min) / (s.max - s.min)) * 100 : 50;
     } else {
-      z = s.sigma > 0 ? clamp((raw - s.med) / s.sigma, -3, 3) : 0;
+      const rawZ = s.sigma > 0 ? (raw - s.med) / s.sigma : 0;
+      const alignA = Number.isFinite(s.alignA) ? s.alignA : 1;
+      const alignB = Number.isFinite(s.alignB) ? s.alignB : 0;
+      z = clamp(alignA * rawZ + alignB, -3, 3);
     }
     weightedSum += z * w;
     weightTotal += w;
@@ -433,7 +600,7 @@ function compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda) {
   if (weightTotal <= 0) return { composite: null, coverage: 0 };
   const composite =
     method === "minmax"
-      ? weightedSum / weightTotal
+      ? clamp((weightedSum + lambda * 50) / (weightTotal + lambda), 0, 100)
       : clamp(50 + 15 * (weightedSum / (weightTotal + lambda)), 0, 100);
   return { composite, coverage };
 }
@@ -555,31 +722,107 @@ function renderPresetBar() {
   });
 }
 
+function benchColor(bench, idx) {
+  return BENCH_COLORS[bench.id] || BENCH_COLOR_FALLBACK[idx % BENCH_COLOR_FALLBACK.length];
+}
+
+function computeActiveWeightTotal() {
+  let total = 0;
+  for (const b of BENCHMARKS) {
+    if (state.enabled[b.id]) total += Number(state.weights[b.id]) || 0;
+  }
+  return total;
+}
+
+function formatSharePercent(share) {
+  if (!Number.isFinite(share) || share <= 0) return "0%";
+  return `${share.toFixed(1)}%`;
+}
+
+function ensureWeightBarSegments() {
+  const bar = document.getElementById("weight-bar");
+  if (!bar) return;
+  if (bar.children.length === BENCHMARKS.length) return;
+  bar.innerHTML = "";
+  BENCHMARKS.forEach((b, idx) => {
+    const seg = document.createElement("div");
+    seg.className = "weight-bar-segment";
+    seg.dataset.id = b.id;
+    seg.style.backgroundColor = benchColor(b, idx);
+    bar.appendChild(seg);
+  });
+}
+
+function updateWeightSummary() {
+  const total = computeActiveWeightTotal();
+  const totalEl = document.getElementById("weight-total");
+  if (totalEl) {
+    totalEl.textContent = `合计 ${total}%`;
+    totalEl.classList.toggle("is-zero", total <= 0);
+    totalEl.classList.toggle("is-non100", total > 0 && total !== 100);
+  }
+
+  ensureWeightBarSegments();
+  const bar = document.getElementById("weight-bar");
+
+  BENCHMARKS.forEach((b) => {
+    const enabled = Boolean(state.enabled[b.id]);
+    const w = Number(state.weights[b.id]) || 0;
+    const share = enabled && w > 0 && total > 0 ? (w / total) * 100 : 0;
+    const shareText = formatSharePercent(share);
+
+    const valEl = document.getElementById(`weight-val-${b.id}`);
+    if (valEl) valEl.textContent = `${w}%`;
+
+    const shareEl = document.getElementById(`weight-share-${b.id}`);
+    if (shareEl) shareEl.textContent = `实际 ${shareText}`;
+
+    const rowEl = document.querySelector(`.bench-row[data-id="${b.id}"]`);
+    if (rowEl) rowEl.classList.toggle("is-disabled", !enabled);
+
+    if (bar) {
+      const seg = bar.querySelector(`.weight-bar-segment[data-id="${b.id}"]`);
+      if (seg) {
+        seg.style.width = `${share}%`;
+        seg.classList.toggle("is-hidden", share <= 0);
+        seg.title = `${b.name}: 实际 ${shareText}`;
+      }
+    }
+  });
+}
+
 function renderPanel() {
   const panel = document.getElementById("bench-list");
   panel.innerHTML = "";
-  for (const b of BENCHMARKS) {
+  BENCHMARKS.forEach((b, idx) => {
     const d = DATA[b.id];
     const status = d ? d.status : "unknown";
     const { cls: statusClass, label: statusLabel } = statusInfo(status);
+    const w = Number(state.weights[b.id]) || 0;
+    const enabled = Boolean(state.enabled[b.id]);
     const row = document.createElement("div");
-    row.className = "bench-row";
+    row.className = `bench-row${enabled ? "" : " is-disabled"}`;
+    row.dataset.id = b.id;
+    row.style.setProperty("--bench-color", benchColor(b, idx));
     row.innerHTML = `
       <div class="bench-row-top">
-        <label>
-          <input type="checkbox" class="enable-toggle" data-id="${b.id}" ${state.enabled[b.id] ? "checked" : ""} />
+        <label title="${b.name}">
+          <input type="checkbox" class="enable-toggle" data-id="${b.id}" ${enabled ? "checked" : ""} />
           <span class="status-dot ${statusClass}" title="${statusLabel}"></span>
-          ${b.name}
+          <span class="bench-row-name">${b.name}</span>
         </label>
         <a href="${b.official_url}" target="_blank" rel="noopener">来源 ↗</a>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <input type="range" class="weight-slider" data-id="${b.id}" min="0" max="${MAX_WEIGHT}" step="1" value="${state.weights[b.id]}" />
-        <span class="weight-value" id="weight-val-${b.id}">${state.weights[b.id]}</span>
+      <div class="bench-slider-row">
+        <input type="range" class="weight-slider" data-id="${b.id}" min="0" max="${MAX_WEIGHT}" step="1" value="${w}" />
+        <span class="weight-value" id="weight-val-${b.id}">${w}%</span>
       </div>
+      <div class="weight-share" id="weight-share-${b.id}">实际 0%</div>
     `;
     panel.appendChild(row);
-  }
+  });
+
+  updateWeightSummary();
 
   panel.querySelectorAll(".weight-slider").forEach((el) => {
     el.addEventListener("input", (e) => {
@@ -587,7 +830,7 @@ function renderPanel() {
       const w = parseWeight(e.target.value, state.weights[id] ?? 0);
       state.weights[id] = w;
       state.preset = "custom";
-      document.getElementById(`weight-val-${id}`).textContent = String(w);
+      updateWeightSummary();
       persistState();
       renderPresetBar();
       renderTable();
@@ -597,6 +840,7 @@ function renderPanel() {
     el.addEventListener("change", (e) => {
       const id = e.target.dataset.id;
       state.enabled[id] = e.target.checked;
+      updateWeightSummary();
       persistState();
       renderTable();
     });
