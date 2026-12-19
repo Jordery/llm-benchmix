@@ -30,10 +30,10 @@
     "unit": "percent",
     "scale_hint": [0, 100],
     "default_weight": 10,
-    "official_url": "https://labs.scale.com/leaderboard/hle-diamond",
-    "scrape_url": "https://labs.scale.com/leaderboard/hle-diamond",
+    "official_url": "https://lastexam.ai/blog/hle-diamond",
+    "scrape_url": "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/hle_diamond.js",
     "fetcher": "hle_diamond",
-    "notes": "Scale AI 官方榜单页面表格抓取"
+    "notes": "直接复用 781316853/llm-benchmark 每日刷新的聚合数据（主源 benchlm.ai HLE-Diamond 专属页 + datalearner 转录 + AA 复测补缺，约120+模型）"
   },
   {
     "id": "llm2014_code_v3",
