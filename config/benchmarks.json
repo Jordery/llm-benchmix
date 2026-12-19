@@ -1,0 +1,123 @@
+[
+  {
+    "id": "terminal_bench_41",
+    "name": "Terminal-Bench 4.1",
+    "category": "coding-agent",
+    "unit": "percent",
+    "scale_hint": [0, 100],
+    "default_weight": 10,
+    "official_url": "https://www.tbench.ai/",
+    "scrape_url": "https://benchlm.ai/benchmarks/terminalbench21",
+    "fetcher": "terminal_bench_41",
+    "notes": "通过 benchlm.ai 镜像的 Terminal-Bench 4.1 官方榜单抓取（73 个模型/配置）"
+  },
+  {
+    "id": "octathlon",
+    "name": "AI十项全能挑战赛",
+    "category": "general-agent",
+    "unit": "score",
+    "scale_hint": null,
+    "default_weight": 10,
+    "official_url": "https://octathlon.wendystars.com/decathlon/leaderboard/",
+    "scrape_url": "https://octathlon.wendystars.com/decathlon/data/scores.json",
+    "fetcher": "octathlon",
+    "notes": "官方公开 JSON 接口，direct fetch"
+  },
+  {
+    "id": "hle_diamond",
+    "name": "HLE-Diamond",
+    "category": "knowledge-reasoning",
+    "unit": "percent",
+    "scale_hint": [0, 100],
+    "default_weight": 10,
+    "official_url": "https://labs.scale.com/leaderboard/hle-diamond",
+    "scrape_url": "https://labs.scale.com/leaderboard/hle-diamond",
+    "fetcher": "hle_diamond",
+    "notes": "Scale AI 官方榜单页面表格抓取"
+  },
+  {
+    "id": "llm2014_code_v3",
+    "name": "致知｜llm2014 智力长期追踪（code_v3）",
+    "category": "coding",
+    "unit": "score",
+    "scale_hint": null,
+    "default_weight": 10,
+    "official_url": "https://llm2014.github.io/llm_benchmark/#category=code_v3&dataset=code_v3",
+    "scrape_url": "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/code_v3/",
+    "fetcher": "llm2014_code_v3",
+    "notes": "直接读取 llm2014/llm_benchmark 仓库里 docs/data/code_v3/ 下最新月份的 CSV"
+  },
+  {
+    "id": "frontiercode_2_0",
+    "name": "FrontierCode 2.0",
+    "category": "coding-agent",
+    "unit": "percent",
+    "scale_hint": [0, 100],
+    "default_weight": 10,
+    "official_url": "https://www.cognition.ai/",
+    "scrape_url": "https://llm-stats.com/benchmarks/frontiercode-2.0",
+    "fetcher": "frontiercode_2_0",
+    "notes": "通过 llm-stats.com 聚合页抓取（Cognition 私有基准，含 AA 独立复测数据）"
+  },
+  {
+    "id": "terminal_bench_science_01",
+    "name": "Terminal-Bench-Science 0.1",
+    "category": "science-agent",
+    "unit": "percent",
+    "scale_hint": [0, 100],
+    "default_weight": 10,
+    "official_url": "https://snorkel.ai/leaderboard/terminal-bench-science/",
+    "scrape_url": "https://llm-stats.com/benchmarks/terminal-bench-science-0.1",
+    "fetcher": "terminal_bench_science_01",
+    "notes": "按用户要求采用 Artificial Analysis 独立复测结果，经由 llm-stats.com 聚合页抓取"
+  },
+  {
+    "id": "shishan_bilibili",
+    "name": "屎山代码测评",
+    "category": "coding",
+    "unit": "score",
+    "scale_hint": null,
+    "default_weight": 10,
+    "official_url": "https://www.bilibili.com/toy/shishan/index.html",
+    "scrape_url": null,
+    "fetcher": "shishan_bilibili",
+    "manual": true,
+    "notes": "该站为强 JS 渲染的小程序/活动页，暂未找到可直接抓取的公开数据接口；当前为占位数据源，需要手动维护 data/shishan_bilibili.manual.json，详见 README"
+  },
+  {
+    "id": "arenaofbias_curated",
+    "name": "亿模亿样·精选总榜",
+    "category": "frontend-arena",
+    "unit": "elo",
+    "scale_hint": null,
+    "default_weight": 10,
+    "official_url": "https://gallery.arenaofbias.icu/#/leaderboard/curated",
+    "scrape_url": "https://api.arenaofbias.icu/api/leaderboard?by=config",
+    "fetcher": "arenaofbias_curated",
+    "notes": "站点公开 JSON API，直接抓取 by=config 聚合榜单"
+  },
+  {
+    "id": "modeldial_coding",
+    "name": "ModelDial Coding",
+    "category": "coding-agent",
+    "unit": "score",
+    "scale_hint": [0, 100],
+    "default_weight": 10,
+    "official_url": "https://modeldial.com/leaderboard/coding?axis=overall",
+    "scrape_url": "https://modeldial.com/leaderboard/coding?axis=overall",
+    "fetcher": "modeldial_coding",
+    "notes": "服务端渲染页面，直接解析榜单表格"
+  },
+  {
+    "id": "swesweep",
+    "name": "SWE-sweep",
+    "category": "coding-agent",
+    "unit": "percent",
+    "scale_hint": [0, 100],
+    "default_weight": 10,
+    "official_url": "https://swesweep.com/",
+    "scrape_url": "https://swesweep.com/",
+    "fetcher": "swesweep",
+    "notes": "服务端渲染页面，直接解析榜单表格"
+  }
+]
