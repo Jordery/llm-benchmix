@@ -2,7 +2,7 @@
   "id": "swesweep",
   "name": "SWE-sweep",
   "source_url": "https://swesweep.com/",
-  "fetched_at": "2026-12-19T17:24:13Z",
+  "fetched_at": "2026-12-19T19:07:13Z",
   "status": "ok",
   "models": [
     {
@@ -53,7 +53,9 @@
       "vendor": "OpenAI",
       "score": 8.9,
       "rank": 6,
-      "extra": {}
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "Gemini 4 Neon",
@@ -86,7 +88,7 @@
       "score": 5.3,
       "rank": 10,
       "extra": {
-        "effort": "max"
+        "effort": "xhigh"
       }
     },
     {
@@ -112,7 +114,9 @@
       "vendor": "Anthropic",
       "score": 2.9,
       "rank": 13,
-      "extra": {}
+      "extra": {
+        "effort": "max"
+      }
     },
     {
       "model": "GPT-5.6 Luna",

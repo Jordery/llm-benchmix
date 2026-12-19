@@ -2,7 +2,7 @@
   "id": "terminal_bench_41",
   "name": "Terminal-Bench 4.1",
   "source_url": "https://www.tbench.ai/",
-  "fetched_at": "2026-12-19T17:24:13Z",
+  "fetched_at": "2026-12-19T19:07:12Z",
   "status": "ok",
   "models": [
     {
@@ -431,8 +431,7 @@
       "score": 35.45,
       "rank": 43,
       "extra": {
-        "agent": "Claude Code",
-        "effort": "none"
+        "agent": "Claude Code"
       }
     },
     {
@@ -491,8 +490,7 @@
       "score": 26.97,
       "rank": 49,
       "extra": {
-        "agent": "mini-swe-agent",
-        "effort": "none"
+        "agent": "mini-swe-agent"
       }
     },
     {
@@ -521,8 +519,7 @@
       "score": 21.82,
       "rank": 52,
       "extra": {
-        "agent": "mini-swe-agent",
-        "effort": "none"
+        "agent": "mini-swe-agent"
       }
     },
     {
@@ -581,8 +578,7 @@
       "score": 16.06,
       "rank": 58,
       "extra": {
-        "agent": "mini-swe-agent",
-        "effort": "none"
+        "agent": "mini-swe-agent"
       }
     },
     {
@@ -651,8 +647,7 @@
       "score": 11.82,
       "rank": 65,
       "extra": {
-        "agent": "mini-swe-agent",
-        "effort": "none"
+        "agent": "mini-swe-agent"
       }
     },
     {
@@ -661,8 +656,7 @@
       "score": 7.58,
       "rank": 66,
       "extra": {
-        "agent": "mini-swe-agent",
-        "effort": "none"
+        "agent": "mini-swe-agent"
       }
     },
     {
@@ -681,8 +675,7 @@
       "score": 6.36,
       "rank": 68,
       "extra": {
-        "agent": "mini-swe-agent",
-        "effort": "none"
+        "agent": "mini-swe-agent"
       }
     },
     {
@@ -711,8 +704,7 @@
       "score": 0.91,
       "rank": 71,
       "extra": {
-        "agent": "mini-swe-agent",
-        "effort": "none"
+        "agent": "mini-swe-agent"
       }
     },
     {
@@ -721,8 +713,7 @@
       "score": 0.3,
       "rank": 72,
       "extra": {
-        "agent": "mini-swe-agent",
-        "effort": "none"
+        "agent": "mini-swe-agent"
       }
     },
     {
@@ -731,8 +722,7 @@
       "score": 0.0,
       "rank": 73,
       "extra": {
-        "agent": "mini-swe-agent",
-        "effort": "none"
+        "agent": "mini-swe-agent"
       }
     }
   ]

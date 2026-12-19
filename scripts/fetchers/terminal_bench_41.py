@@ -58,6 +58,10 @@ def fetch() -> list[dict]:
         agent = _label(_pick(meta, "agent_display", "agent", "agent_name", "harness"))
         vendor = _label(_pick(meta, "model_org", "org", "vendor"))
         effort = normalize_effort(_pick(meta, "reasoning_effort", "effort", "reasoningEffort"))
+        # Harbor's JSON schema marks reasoning_effort as a required non-null string and uses
+        # "none" as the sentinel when no reasoning_effort parameter was passed (not non-reasoning).
+        if effort == "none":
+            effort = None
         score_raw = _pick(metrics, "accuracy", "score", "resolution_rate", "resolve_rate")
         score = to_float(score_raw)
         if not name or score is None:

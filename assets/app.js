@@ -5,8 +5,10 @@
 // - minmax：传统线性拉伸（每档截断到 [0, 100]）+ 向各榜主流池经验中位加权先验贝叶斯收缩，仅供对照。
 //
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
-// 再查 config/model_aliases.json。严格按 (model, effort) 独立计分，绝不跨档位混分；
-// 未标注档位的成绩仅归入「未标注」档位。默认最低覆盖为 5 个榜单，同时过滤档位和模型。
+// 再查 config/model_aliases.json。严格按 (model, effort) 独立计分，绝不跨显式档位混分；
+// 若某榜单对某模型仅测了单一未标注配置（该榜单无任何显式档位行），则归并到该模型覆盖最广的
+// 旗舰高推理档位（high/xhigh/max，平局取更高档），并存显式档位时的未标注行保持独立不覆盖。
+// 默认最低覆盖为 5 个榜单，同时过滤档位和模型。
 // 主行直接展示该模型得分最高的达标档位（及其真实档位徽标、综合分、各榜分、覆盖数），
 // 仅当同一模型有 >= 2 个达标档位时才显示展开箭头，展开首行与主行 100% 一致。
 
@@ -61,8 +63,18 @@ const EFFORT_CANON = {
   "极高": "xhigh",
   max: "max",
   ultra: "ultra",
+  ultracode: "ultracode",
   persistent: "persistent",
 };
+
+// Google Gemini 4 xhigh-tier models use minimal/low/medium/high/xhigh with no `max` tier.
+const GEMINI_XHIGH_ONLY_MODELS = new Set([
+  "gemini 4 neon",
+  "gemini 4 helium",
+  "gemini 4 hydrogen",
+]);
+
+const FLAGSHIP_EFFORTS = new Set(["high", "xhigh", "max"]);
 
 const PRESETS = {
   balanced: {
@@ -368,9 +380,16 @@ function resolveCanonicalName(rawName, vendor) {
 }
 
 function effortRank(effort) {
-  const order = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
+  const order = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "ultracode", "persistent"];
   const idx = order.indexOf(effort);
   return idx === -1 ? -1 : idx;
+}
+
+function normalizeVendorEffort(canonicalDisplay, effort) {
+  if (effort === "max" && GEMINI_XHIGH_ONLY_MODELS.has(String(canonicalDisplay || "").trim().toLowerCase())) {
+    return "xhigh";
+  }
+  return effort;
 }
 
 const UNLABELED_EFFORT = "__unlabeled__";
@@ -385,7 +404,7 @@ function buildUnifiedTable() {
       const canonicalDisplay = resolveCanonicalName(row.model, row.vendor);
       const key = normalizeKey(canonicalDisplay);
       if (!key) continue;
-      const effort = extractEffortFromRow(row) || UNLABELED_EFFORT;
+      const effort = normalizeVendorEffort(canonicalDisplay, extractEffortFromRow(row)) || UNLABELED_EFFORT;
       if (!registry.has(key)) {
         registry.set(key, {
           displayName: canonicalDisplay,
@@ -402,6 +421,36 @@ function buildUnifiedTable() {
       }
     }
   }
+
+  // Attach single-entry unlabeled benchmark scores ONLY when that benchmark has zero explicit-effort
+  // rows for the model, moving them onto the model's primary flagship tier (high/xhigh/max).
+  for (const entry of registry.values()) {
+    const unlabeled = entry.tiers.get(UNLABELED_EFFORT);
+    if (!unlabeled) continue;
+    const explicitBenches = new Set();
+    const flagshipCandidates = [];
+    for (const [effort, scoresByBench] of entry.tiers.entries()) {
+      if (effort === UNLABELED_EFFORT) continue;
+      const benches = Object.keys(scoresByBench);
+      for (const bid of benches) explicitBenches.add(bid);
+      if (FLAGSHIP_EFFORTS.has(effort)) {
+        flagshipCandidates.push({ effort, count: benches.length });
+      }
+    }
+    if (!flagshipCandidates.length) continue;
+    const loneBenches = Object.entries(unlabeled).filter(([bid]) => !explicitBenches.has(bid));
+    if (!loneBenches.length) continue;
+    flagshipCandidates.sort((a, b) => b.count - a.count || effortRank(b.effort) - effortRank(a.effort));
+    const targetScores = entry.tiers.get(flagshipCandidates[0].effort);
+    for (const [bid, score] of loneBenches) {
+      targetScores[bid] = score;
+      delete unlabeled[bid];
+    }
+    if (Object.keys(unlabeled).length === 0) {
+      entry.tiers.delete(UNLABELED_EFFORT);
+    }
+  }
+
   return registry;
 }
 
