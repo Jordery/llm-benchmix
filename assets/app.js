@@ -1,8 +1,8 @@
 // BenchMix 前端：加载各榜单数据，支持自定义权重、预设、缺考惩罚开关和最低覆盖过滤。
 //
 // 计分方法：
-// - zscore：主流模型池稳健 Z-Score + 跨榜锚点对齐 + 可选贝叶斯收缩。
-// - minmax：传统线性拉伸 + 同口径向 50 分贝叶斯收缩，仅供对照。
+// - zscore：主流模型池稳健 Z-Score + 跨榜锚点对齐（按主流池重中心化）+ 可选贝叶斯收缩。
+// - minmax：传统线性拉伸（每档截断到 [0, 100]）+ 向各榜主流池经验中位加权先验贝叶斯收缩，仅供对照。
 //
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
 // 再查 config/model_aliases.json。严格按 (model, effort) 独立计分，绝不跨档位混分；
@@ -145,6 +145,8 @@ const PRESETS = {
 let BENCHMARKS = [];
 let DATA = {};
 let MODEL_ALIASES = {};
+let REGISTRY = null;
+let STATS = null;
 
 let state = {
   weights: {},
@@ -239,7 +241,7 @@ function initState() {
   const base = fromURL || fromStorage || {};
   state.weights = { ...(base.weights || {}) };
   state.enabled = { ...(base.enabled || {}) };
-  state.method = base.method || "zscore";
+  state.method = base.method === "minmax" ? "minmax" : "zscore";
   state.expanded = { ...(base.expanded || {}) };
   state.penaltyEnabled = base.penaltyEnabled !== false;
   state.minCoverage = parseMinCoverage(base.minCoverage);
@@ -250,6 +252,14 @@ function initState() {
   for (const b of BENCHMARKS) {
     state.weights[b.id] = parseWeight(state.weights[b.id], defaultWeight(b));
     if (!(b.id in state.enabled)) state.enabled[b.id] = true;
+  }
+  const validSortKeys = new Set(["composite", "coverage", "name"]);
+  for (const b of BENCHMARKS) {
+    if (state.enabled[b.id]) validSortKeys.add(b.id);
+  }
+  if (!validSortKeys.has(state.sortKey)) {
+    state.sortKey = "composite";
+    state.sortDir = "desc";
   }
 }
 
@@ -323,6 +333,7 @@ function canonicalizeName(name, vendor) {
   }
 
   text = text.replace(/^GPT\s+(\d)/i, "GPT-$1");
+  text = text.replace(/^SWE\s+(\d)/i, "SWE-$1");
   if (/^(Fable|Opus|Sonnet|Haiku|Mythos)\s+/i.test(text) && !/^Claude\s+/i.test(text)) {
     text = `Claude ${text}`;
   }
@@ -441,6 +452,7 @@ function computeStatsByBenchmark(registry) {
         max: 0,
         med: 0,
         sigma: 1,
+        minmaxMed: 50,
         alignA: 1,
         alignB: 0,
         muOther: 0,
@@ -458,11 +470,17 @@ function computeStatsByBenchmark(registry) {
     if (!sigma || sigma <= 0) {
       sigma = meanStd(scaleValues).sd || 1;
     }
+    const minmaxScaleValues =
+      max > min
+        ? scaleValues.map((v) => clamp(((v - min) / (max - min)) * 100, 0, 100))
+        : [50];
+    const minmaxMed = median(minmaxScaleValues) ?? 50;
     stats[b.id] = {
       min,
       max,
       med,
       sigma,
+      minmaxMed,
       alignA: 1,
       alignB: 0,
       muOther: 0,
@@ -550,18 +568,23 @@ function computeStatsByBenchmark(registry) {
       stats[k].overlapCount = u.overlapCount;
     }
 
-    // Re-center and unit-scale across all benchmark-model entries to prevent global drift.
+    // Re-center and unit-scale across mainstream model entries (>= 3 benchmarks) so z = 0 (50)
+    // matches the mainstream pool center, falling back to all entries only when < 2 exist.
+    const mainstreamEntries = [];
     const allEntries = [];
     for (const m of zModels) {
       for (const k of Object.keys(m.rawZ)) {
-        allEntries.push(currentZ(m, k));
+        const z = currentZ(m, k);
+        allEntries.push(z);
+        if (m.count >= ANCHOR_MIN_BENCHMARKS) mainstreamEntries.push(z);
       }
     }
-    const { mean: globalMean, sd: globalSd } = meanStd(allEntries);
+    const centerEntries = mainstreamEntries.length >= 2 ? mainstreamEntries : allEntries;
+    const { mean: globalMean, sd: globalSd } = meanStd(centerEntries);
     if (globalSd > 1e-6) {
       for (const b of BENCHMARKS) {
         const s = stats[b.id];
-        s.alignA = s.alignA / globalSd;
+        s.alignA = clamp(s.alignA / globalSd, ALIGN_SCALE_MIN, ALIGN_SCALE_MAX);
         s.alignB = (s.alignB - globalMean) / globalSd;
       }
     }
@@ -574,19 +597,28 @@ function currentLambda(totalActiveWeight) {
   return state.penaltyEnabled ? totalActiveWeight * 0.125 : 0;
 }
 
-function compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda) {
+function getEnabledBenchmarks() {
+  return BENCHMARKS.filter((b) => state.enabled[b.id]);
+}
+
+function getActiveBenchmarks(enabledBenchmarks) {
+  return enabledBenchmarks.filter((b) => (Number(state.weights[b.id]) || 0) > 0);
+}
+
+function compositeFromScores(scoresByBench, activeBenchmarks, stats, lambda, minmaxPrior = 50) {
   const method = state.method;
   let weightedSum = 0;
   let weightTotal = 0;
   let coverage = 0;
-  for (const b of enabledBenchmarks) {
+  for (const b of activeBenchmarks) {
     const raw = scoresByBench[b.id];
     if (raw === undefined) continue;
     const w = Number(state.weights[b.id]) || 0;
+    if (w <= 0) continue;
     const s = stats[b.id];
     let z;
     if (method === "minmax") {
-      z = s.max > s.min ? ((raw - s.min) / (s.max - s.min)) * 100 : 50;
+      z = s.max > s.min ? clamp(((raw - s.min) / (s.max - s.min)) * 100, 0, 100) : 50;
     } else {
       const rawZ = s.sigma > 0 ? (raw - s.med) / s.sigma : 0;
       const alignA = Number.isFinite(s.alignA) ? s.alignA : 1;
@@ -598,9 +630,10 @@ function compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda) {
     coverage += 1;
   }
   if (weightTotal <= 0) return { composite: null, coverage: 0 };
+  const prior = Number.isFinite(minmaxPrior) ? minmaxPrior : 50;
   const composite =
     method === "minmax"
-      ? clamp((weightedSum + lambda * 50) / (weightTotal + lambda), 0, 100)
+      ? clamp((weightedSum + lambda * prior) / (weightTotal + lambda), 0, 100)
       : clamp(50 + 15 * (weightedSum / (weightTotal + lambda)), 0, 100);
   return { composite, coverage };
 }
@@ -612,23 +645,36 @@ function compareTiers(a, b) {
   return effortRank(b.effort) - effortRank(a.effort);
 }
 
-function computeEffectiveMinCoverage(enabledBenchmarks) {
-  return Math.min(state.minCoverage, enabledBenchmarks.length);
+function computeEffectiveMinCoverage(activeBenchmarks) {
+  return Math.min(state.minCoverage, activeBenchmarks.length);
 }
 
 function computeRows(registry, stats) {
-  const enabledBenchmarks = BENCHMARKS.filter((b) => state.enabled[b.id]);
-  if (!enabledBenchmarks.length) return [];
-  const effectiveMinCoverage = computeEffectiveMinCoverage(enabledBenchmarks);
+  const enabledBenchmarks = getEnabledBenchmarks();
+  const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
+  if (!activeBenchmarks.length) return [];
+  const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
   let totalActiveWeight = 0;
-  for (const b of enabledBenchmarks) totalActiveWeight += Number(state.weights[b.id]) || 0;
+  let minmaxPriorWeightedSum = 0;
+  for (const b of activeBenchmarks) {
+    const w = Number(state.weights[b.id]) || 0;
+    totalActiveWeight += w;
+    minmaxPriorWeightedSum += w * (stats[b.id] && Number.isFinite(stats[b.id].minmaxMed) ? stats[b.id].minmaxMed : 50);
+  }
   const lambda = currentLambda(totalActiveWeight);
+  const minmaxPrior = totalActiveWeight > 0 ? minmaxPriorWeightedSum / totalActiveWeight : 50;
 
   const rows = [];
   for (const [key, entry] of registry.entries()) {
     const qualifyingTiers = [];
     for (const [effort, scoresByBench] of entry.tiers.entries()) {
-      const { composite, coverage } = compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda);
+      const { composite, coverage } = compositeFromScores(
+        scoresByBench,
+        activeBenchmarks,
+        stats,
+        lambda,
+        minmaxPrior
+      );
       if (coverage <= 0 || coverage < effectiveMinCoverage) continue;
       qualifyingTiers.push({
         effort,
@@ -840,8 +886,14 @@ function renderPanel() {
     el.addEventListener("change", (e) => {
       const id = e.target.dataset.id;
       state.enabled[id] = e.target.checked;
+      state.preset = "custom";
+      if (!e.target.checked && state.sortKey === id) {
+        state.sortKey = "composite";
+        state.sortDir = "desc";
+      }
       updateWeightSummary();
       persistState();
+      renderPresetBar();
       renderTable();
     });
   });
@@ -873,7 +925,7 @@ function renderPanel() {
     coverageSlider.value = String(state.minCoverage);
     if (coverageValue) coverageValue.textContent = String(state.minCoverage);
     coverageSlider.oninput = (e) => {
-      state.minCoverage = Number(e.target.value);
+      state.minCoverage = parseMinCoverage(e.target.value);
       if (coverageValue) coverageValue.textContent = String(state.minCoverage);
       persistState();
       renderTable();
@@ -899,7 +951,7 @@ function setupWeightsToggle() {
   });
 }
 
-function renderEffortSubRows(row, enabledBenchmarks) {
+function renderEffortSubRows(row, enabledBenchmarks, activeCount) {
   if (!row.hasMultipleEfforts || !row.qualifyingTiers || row.qualifyingTiers.length < 2) return "";
   return row.qualifyingTiers
     .map((tier, idx) => {
@@ -920,7 +972,7 @@ function renderEffortSubRows(row, enabledBenchmarks) {
           <td class="model-name effort-label">↳ ${tier.displayLabel}</td>
           <td class="${compositeClass}">${fmt(tier.composite)}</td>
           ${cells}
-          <td class="coverage-tag">${tier.coverage} / ${enabledBenchmarks.length}</td>
+          <td class="coverage-tag">${tier.coverage} / ${activeCount}</td>
         </tr>
       `;
     })
@@ -928,16 +980,18 @@ function renderEffortSubRows(row, enabledBenchmarks) {
 }
 
 function renderTable() {
-  const registry = buildUnifiedTable();
-  const stats = computeStatsByBenchmark(registry);
+  const registry = REGISTRY || buildUnifiedTable();
+  const stats = STATS || computeStatsByBenchmark(registry);
   const rows = sortRows(computeRows(registry, stats));
-  const enabledBenchmarks = BENCHMARKS.filter((b) => state.enabled[b.id]);
-  const effectiveMinCoverage = computeEffectiveMinCoverage(enabledBenchmarks);
+  const enabledBenchmarks = getEnabledBenchmarks();
+  const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
+  const activeCount = activeBenchmarks.length;
+  const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
   const coverageValue = document.getElementById("coverage-val");
   if (coverageValue) {
     coverageValue.title =
-      state.minCoverage > enabledBenchmarks.length
-        ? `当前仅启用 ${enabledBenchmarks.length} 个榜单，实际按最低覆盖 ${effectiveMinCoverage} 计算`
+      state.minCoverage > activeCount
+        ? `当前仅 ${activeCount} 个有效权重榜单（权重 > 0%），实际按最低覆盖 ${effectiveMinCoverage} 计算`
         : "";
   }
   const compositeLabel = state.method === "minmax" ? "综合分（Min-Max）" : "综合分（Z-Score）";
@@ -966,7 +1020,15 @@ function renderTable() {
 
   const tbody = document.getElementById("tbody");
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="${colCount}">没有符合当前过滤条件的模型（当前最低覆盖 ${effectiveMinCoverage} 个榜单）。</td></tr>`;
+    let emptyMsg;
+    if (!enabledBenchmarks.length) {
+      emptyMsg = "请至少勾选 1 个榜单以计算综合分。";
+    } else if (!activeCount) {
+      emptyMsg = "当前已启用榜单的权重合计为 0%，请将至少 1 个榜单的权重调高至大于 0%。";
+    } else {
+      emptyMsg = `没有符合当前过滤条件的模型（当前最低覆盖 ${effectiveMinCoverage} 个有效榜单）。`;
+    }
+    tbody.innerHTML = `<tr><td colspan="${colCount}">${emptyMsg}</td></tr>`;
   } else {
     tbody.innerHTML = rows
       .map((r) => {
@@ -990,10 +1052,10 @@ function renderTable() {
             <td class="model-name">${expandToggle}${r.displayName}${effortBadge}<span class="vendor-tag">${r.vendor}</span></td>
             <td class="composite-cell">${fmt(r.composite)}</td>
             ${cells}
-            <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
+            <td class="coverage-tag">${r.coverage} / ${activeCount}</td>
           </tr>
         `;
-        const detailRows = state.expanded[r.key] ? renderEffortSubRows(r, enabledBenchmarks) : "";
+        const detailRows = state.expanded[r.key] ? renderEffortSubRows(r, enabledBenchmarks, activeCount) : "";
         return mainRow + detailRows;
       })
       .join("");
@@ -1039,6 +1101,8 @@ async function main() {
   initState();
   document.getElementById("bench-count").textContent = BENCHMARKS.length;
   await Promise.all([loadAllData(), loadModelAliases()]);
+  REGISTRY = buildUnifiedTable();
+  STATS = computeStatsByBenchmark(REGISTRY);
   renderPresetBar();
   renderPanel();
   renderTable();

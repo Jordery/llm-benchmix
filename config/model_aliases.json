@@ -41,6 +41,10 @@
     "nvidianemotron3ultra": "Nemotron 3 Ultra",
     "nemotron3ultra": "Nemotron 3 Ultra",
     "nemotron3ultra550ba55b": "Nemotron 3 Ultra",
+    "nvidianemotron35supervl": "Nemotron 3.5 Super VL",
+    "nemotron35supervl": "Nemotron 3.5 Super VL",
+    "nvidianemotron35supervl120ba12b": "Nemotron 3.5 Super VL",
+    "nemotron35supervl120ba12b": "Nemotron 3.5 Super VL",
     "amazonergo": "Amazon Ergo 1.0",
     "amazonergo10": "Amazon Ergo 1.0",
     "ergo": "Amazon Ergo 1.0",
@@ -48,6 +52,8 @@
     "inklingsmall2": "Inkling 2 Small",
     "musewonder": "Muse Wonder 1.0",
     "musewonder10": "Muse Wonder 1.0",
+    "museember": "Muse Ember",
+    "museember10": "Muse Ember",
     "qwen4max": "Qwen4 Max",
     "qwen4maxpreview": "Qwen4 Max Preview",
     "hy4": "Hy4",
@@ -60,6 +66,7 @@
     "mimov26pro": "MiMo V2.6 Pro",
     "mimov26flash": "MiMo V2.6 Flash",
     "beam": "Beam 1.0",
-    "beam10": "Beam 1.0"
+    "beam10": "Beam 1.0",
+    "beam10501ba23b": "Beam 1.0"
   }
 }
