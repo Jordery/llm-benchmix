@@ -1,60 +1,18 @@
-"""Terminal-Bench-Science 0.1 抓取脚本 —— 直连 Artificial Analysis 官网，解析内嵌的 Next.js RSC 数据流。
+"""Terminal-Bench-Science 0.1 抓取脚本 —— 直连 Artificial Analysis 公开 JSON API。
 单一口径：只用 AA 自己这一套复测结果。
 
-与 HLE-Diamond 相同：优先取 RSC 里最长的带分数组；分数按整表尺度从 0~1 转百分制；
+AA 评测页首屏 RSC 数据流只内嵌约 31 条默认勾选模型；客户端随后请求免鉴权接口
+https://artificialanalysis.ai/api/evaluations/terminal-bench-science/models 拉取全部
+已评测模型及全部推理档位。这里直接调用该接口，分数按整表尺度从 0~1 转百分制，
 推理档位写入 extra.effort，模型名去掉括号后缀。
 """
-from scripts.common import apply_percent_scale, extract_effort_from_name, fetch_aa_rsc_array, normalize_effort
+from scripts.common import fetch_aa_evaluation_models, parse_aa_evaluation_rows
 
-EVAL_URL = "https://artificialanalysis.ai/evaluations/terminal-bench-science"
-MARKERS = ["Astra", "Fable", "Gemini 4"]
+EVAL_SLUG = "terminal-bench-science"
+EVAL_URL = f"https://artificialanalysis.ai/evaluations/{EVAL_SLUG}"
 BENCH_KEY = "terminal_bench_science"
 
 
-def _label(val):
-    if isinstance(val, dict):
-        return (val.get("label") or val.get("name") or val.get("slug") or "").strip()
-    if val is None:
-        return ""
-    return str(val).strip()
-
-
 def fetch() -> list[dict]:
-    models_raw = fetch_aa_rsc_array(EVAL_URL, MARKERS)
-
-    out = []
-    n_total = len(models_raw)
-    n_with_score = 0
-    sample_keys = list(models_raw[0].keys())[:20] if n_total and isinstance(models_raw[0], dict) else []
-
-    for m in models_raw:
-        if not isinstance(m, dict):
-            continue
-        name = _label(m.get("name")) or _label(m.get("shortName")) or _label(m.get("slug"))
-        score = m.get("score")
-        if not name or score is None or not isinstance(score, (int, float)):
-            continue
-        n_with_score += 1
-        base, parsed_effort = extract_effort_from_name(name)
-        effort = normalize_effort(m.get("effort")) or parsed_effort
-        extra = {"benchmark": BENCH_KEY}
-        if effort:
-            extra["effort"] = effort
-        out.append({
-            "model": base,
-            "vendor": _label(m.get("creator")),
-            "score": float(score),
-            "rank": None,
-            "extra": extra,
-        })
-
-    if not out:
-        raise RuntimeError(
-            f"解析到 0 条记录：共 {n_total} 个原始对象，{n_with_score} 个有有效 score。"
-            f"样例字段名：{sample_keys}"
-        )
-    apply_percent_scale(out)
-    out.sort(key=lambda r: r["score"], reverse=True)
-    for i, r in enumerate(out, 1):
-        r["rank"] = i
-    return out
+    models_raw = fetch_aa_evaluation_models(EVAL_SLUG)
+    return parse_aa_evaluation_rows(models_raw, BENCH_KEY)

@@ -55,9 +55,9 @@
     "scale_hint": [0, 100],
     "default_weight": 13,
     "official_url": "https://lastexam.ai/blog/hle-diamond",
-    "scrape_url": "https://artificialanalysis.ai/evaluations/hle-diamond",
+    "scrape_url": "https://artificialanalysis.ai/api/evaluations/hle-diamond/models",
     "fetcher": "hle_diamond",
-    "notes": "直连 Artificial Analysis 官网解析页面内嵌的 Next.js RSC 数据流"
+    "notes": "直连 Artificial Analysis 免鉴权 JSON API 拉取全部已评测模型及全部推理档位"
   },
   {
     "id": "terminal_bench_science_01",
@@ -67,9 +67,9 @@
     "scale_hint": [0, 100],
     "default_weight": 11,
     "official_url": "https://snorkel.ai/leaderboard/terminal-bench-science/",
-    "scrape_url": "https://artificialanalysis.ai/evaluations/terminal-bench-science",
+    "scrape_url": "https://artificialanalysis.ai/api/evaluations/terminal-bench-science/models",
     "fetcher": "terminal_bench_science_01",
-    "notes": "直连 Artificial Analysis 官网解析页面内嵌的 Next.js RSC 数据流"
+    "notes": "直连 Artificial Analysis 免鉴权 JSON API 拉取全部已评测模型及全部推理档位"
   },
   {
     "id": "zhizhi",
