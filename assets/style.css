@@ -1,14 +1,16 @@
 :root {
-  --bg: #0b0d12;
-  --panel: #12151c;
-  --panel-2: #181c26;
-  --text: #e8eaf0;
-  --muted: #8b93a7;
-  --accent: #6ea8fe;
-  --accent-2: #7ee787;
-  --warn: #f0b429;
-  --error: #ff6b6b;
-  --border: #242836;
+  --bg: #f5f5f8;
+  --panel: #ffffff;
+  --panel-2: #f1f0f7;
+  --text: #19171f;
+  --muted: #6b6878;
+  --accent: #7c3aed;
+  --accent-soft: #ede9fe;
+  --accent-2: #16a34a;
+  --warn: #d97706;
+  --error: #dc2626;
+  --border: #e4e2ec;
+  --shadow: 0 1px 2px rgba(20, 15, 40, 0.04), 0 8px 24px rgba(20, 15, 40, 0.06);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC",
     "Microsoft YaHei", sans-serif;
 }
@@ -22,52 +24,112 @@ body {
   line-height: 1.5;
 }
 
-header {
-  padding: 28px 24px 12px;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-header h1 { margin: 0 0 6px; font-size: 28px; }
-header p { margin: 0; color: var(--muted); font-size: 14px; }
+a { color: inherit; }
 
-main {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 24px 60px;
-  display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 24px;
-  align-items: start;
-}
-@media (max-width: 900px) {
-  main { grid-template-columns: 1fr; }
-}
-
-/* 左侧权重面板：自己独立滚动，不依赖整页滚动高度——
-   之前用 sticky 但没设上限，面板内容一旦比视口高，就会出现“滑到一半卡死、
-   既跟不上整页滚动也没有自己的滚动条”的情况。现在给它一个基于视口高度的
-   上限 + 自己的滚动条，内容再多也能滑到底。*/
-#panel {
+/* ---------- 顶部品牌区 + 统计徽标 ---------- */
+.topbar {
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
-  align-self: start;
-  position: sticky;
-  top: 16px;
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
+  border-bottom: 1px solid var(--border);
 }
-#panel h2 {
-  font-size: 15px;
-  margin: 0 0 12px;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.topbar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 22px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
 }
+.brand h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  background: linear-gradient(90deg, var(--accent), #a855f7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.brand p { margin: 0; color: var(--muted); font-size: 13px; }
 
-.bench-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
-.bench-row:last-child { border-bottom: none; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.stat-pill {
+  background: var(--accent-soft);
+  border-radius: 10px;
+  padding: 8px 16px;
+  text-align: center;
+  min-width: 84px;
+}
+.stat-num { display: block; font-size: 18px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.stat-label { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+/* ---------- 工具条：计分方法 + 调整权重按钮 + 操作按钮 ---------- */
+.toolbar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.toolbar-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.toolbar-group { display: flex; align-items: center; gap: 8px; }
+.toolbar-label { font-size: 12.5px; color: var(--muted); }
+.toolbar-spacer { flex: 1; }
+.toolbar-actions { display: flex; gap: 8px; }
+
+.pill-btn, .pill-select {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.pill-btn:hover { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.pill-btn-accent {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.pill-btn-accent:hover { background: #6d28d9; border-color: #6d28d9; box-shadow: 0 0 0 3px var(--accent-soft); }
+.pill-btn .chev { display: inline-block; transition: transform 0.2s; }
+.pill-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+.weights-panel {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 4px 24px 18px;
+  max-height: 60vh;
+  overflow-y: auto;
+  transition: max-height 0.2s ease;
+}
+.weights-panel.hidden { display: none; }
+
+.bench-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.bench-row {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  width: 220px;
+  flex: 0 0 auto;
+}
 .bench-row-top {
   display: flex;
   align-items: center;
@@ -75,43 +137,25 @@ main {
   gap: 8px;
   margin-bottom: 6px;
 }
-.bench-row-top label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }
-.bench-row-top a { color: var(--muted); font-size: 11px; text-decoration: none; }
+.bench-row-top label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+.bench-row-top a { color: var(--muted); font-size: 10.5px; text-decoration: none; }
 .bench-row-top a:hover { color: var(--accent); }
 .bench-row input[type="range"] { width: 100%; accent-color: var(--accent); }
-.weight-value { font-variant-numeric: tabular-nums; color: var(--accent); font-size: 12.5px; min-width: 28px; text-align: right; }
+.weight-value { font-variant-numeric: tabular-nums; color: var(--accent); font-size: 12px; font-weight: 700; min-width: 20px; text-align: right; }
 
-.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 6px; }
+.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .status-ok { background: var(--accent-2); }
 .status-error { background: var(--error); }
 .status-empty { background: var(--warn); }
 
-/* actions 按钮固定在面板底部可见区域内，滚动完权重列表也始终找得到 */
-#panel .actions {
-  margin-top: 14px;
-  display: flex;
-  gap: 8px;
-  position: sticky;
-  bottom: -16px;
-  background: var(--panel);
-  padding: 10px 0 2px;
-}
-button, .btn {
-  background: var(--panel-2);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-button:hover { border-color: var(--accent); }
+/* ---------- 表格 ---------- */
+main { max-width: 1280px; margin: 0 auto; padding: 18px 24px 60px; }
 
-/* 表格区域：允许横向滚动，否则榜单一多右边就看不到了 */
 #table-wrap {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
   overflow-x: auto;
   overflow-y: visible;
   max-width: 100%;
@@ -124,17 +168,19 @@ thead th {
   top: 0;
   background: var(--panel-2);
   text-align: left;
-  padding: 10px 12px;
-  font-weight: 600;
+  padding: 12px 14px;
+  font-weight: 700;
   color: var(--muted);
   cursor: pointer;
   white-space: nowrap;
   border-bottom: 1px solid var(--border);
+  user-select: none;
 }
+thead th:hover { color: var(--accent); }
 thead th.sort-active { color: var(--accent); }
 
-tbody td { padding: 8px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-tbody tr:hover { background: rgba(255,255,255,0.03); }
+tbody td { padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tbody tr:hover { background: #faf9fd; }
 
 /* 模型名列固定在左侧，横向滚动时始终看得到是哪个模型 */
 thead th:first-child,
@@ -145,14 +191,29 @@ tbody td.model-name {
   z-index: 1;
 }
 tbody td.model-name { background: var(--panel); }
-tbody tr:hover td.model-name { background: #181c26; }
+tbody tr:hover td.model-name { background: #faf9fd; }
 
-.model-name { font-weight: 600; }
-.vendor-tag { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
-.coverage-tag { color: var(--muted); font-size: 11.5px; }
-.composite-cell { font-weight: 700; color: var(--accent); }
+.model-name { font-weight: 700; }
+.vendor-tag { color: var(--muted); font-size: 11px; margin-left: 6px; font-weight: 400; }
+.coverage-tag { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .cell-score { font-variant-numeric: tabular-nums; }
-.cell-score.missing { color: var(--muted); }
+.cell-score.missing { color: #c9c6d4; }
+
+/* 综合分：数字 + 一截迷你横向分数条，直观对比谁更高 */
+.composite-cell { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--accent); }
+.score-bar {
+  width: 56px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+  flex: none;
+}
+.score-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #a855f7);
+}
 
 /* 展开/收起某个模型全部测过的档位明细 */
 .expand-toggle {
@@ -173,13 +234,19 @@ tr.detail-row td {
   padding: 10px 16px;
 }
 .detail-line { padding: 3px 0; }
-.detail-bench-name { color: var(--text); margin-right: 8px; font-weight: 600; }
+.detail-bench-name { color: var(--text); margin-right: 8px; font-weight: 700; }
 .detail-line b { color: var(--accent); font-weight: 700; }
 
 footer {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0 24px 40px;
   color: var(--muted);
   font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .toolbar-inner { flex-direction: column; align-items: stretch; }
+  .toolbar-spacer { display: none; }
+  .bench-row { width: 100%; }
 }

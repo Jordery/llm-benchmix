@@ -5,30 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重与自定义榜单组合">
-<link rel="stylesheet" href="assets/style.css?v=3">
+<link rel="stylesheet" href="assets/style.css?v=4">
 </head>
 <body>
-<header>
-  <h1>BenchMix</h1>
-  <p>聚合各大 LLM Benchmark 榜单 · 自定义权重 · 自定义收纳榜单 · 每日自动刷新数据 ·
-    当前收录 <span id="model-count">—</span> 个模型</p>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <h1>BenchMix</h1>
+      <p>聚合各大 LLM Benchmark 榜单 · 自定义权重 · 自定义收纳榜单 · 每日自动刷新数据</p>
+    </div>
+    <div class="stats">
+      <div class="stat-pill"><span class="stat-num" id="model-count">—</span><span class="stat-label">参赛模型</span></div>
+      <div class="stat-pill"><span class="stat-num" id="bench-count">—</span><span class="stat-label">收录榜单</span></div>
+      <div class="stat-pill"><span class="stat-num">每日</span><span class="stat-label">自动刷新</span></div>
+    </div>
+  </div>
 </header>
-<main>
-  <section id="panel">
-    <h2>榜单与权重</h2>
-    <div style="margin-bottom:12px;">
-      <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">归一化/计分方法</label>
-      <select id="method-select" style="width:100%;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:13px;">
-        <option value="zscore">稳健 Z-Score + 贝叶斯收缩（推荐）</option>
-        <option value="minmax">Min-Max 线性拉伸（仅供对照）</option>
+
+<div class="toolbar">
+  <div class="toolbar-inner">
+    <button id="weights-toggle" class="pill-btn pill-btn-accent" aria-expanded="false">调整权重 <span class="chev">▾</span></button>
+    <div class="toolbar-group">
+      <label class="toolbar-label">计分方法</label>
+      <select id="method-select" class="pill-select">
+        <option value="zscore">稳健 Z-Score（推荐）</option>
+        <option value="minmax">Min-Max（仅供对照）</option>
       </select>
     </div>
-    <div id="bench-list"></div>
-    <div class="actions">
-      <button id="share-btn">复制分享链接</button>
-      <button id="reset-btn">恢复默认</button>
+    <div class="toolbar-spacer"></div>
+    <div class="toolbar-actions">
+      <button id="share-btn" class="pill-btn">复制分享链接</button>
+      <button id="reset-btn" class="pill-btn">恢复默认</button>
     </div>
-  </section>
+  </div>
+  <div id="weights-panel" class="weights-panel hidden">
+    <div id="bench-list" class="bench-grid"></div>
+  </div>
+</div>
+
+<main>
   <section id="table-wrap">
     <table>
       <thead><tr id="thead-row"></tr></thead>
@@ -36,10 +51,11 @@
     </table>
   </section>
 </main>
+
 <footer>
   数据来源见各榜单右上角「来源」链接；综合分默认用稳健 Z-Score 归一化（50 分 = 全池中位，分数越高越优秀）加权并带贝叶斯收缩（防偏科刷榜），仅供相对参考。
   源码：<a href="https://github.com/Jordery/llm-benchmix" target="_blank" rel="noopener">GitHub</a>
 </footer>
-<script src="assets/app.js?v=2"></script>
+<script src="assets/app.js?v=3"></script>
 </body>
 </html>

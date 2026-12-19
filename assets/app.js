@@ -28,6 +28,7 @@ let state = {
   sortDir: "desc",
   method: "zscore",
   expanded: {}, // canonicalKey -> true/false，是否展开档位明细
+  weightsPanelOpen: false,
 };
 
 function clamp(v, lo, hi) {
@@ -279,13 +280,15 @@ function renderPanel() {
       <div class="bench-row-top">
         <label>
           <input type="checkbox" class="enable-toggle" data-id="${b.id}" ${state.enabled[b.id] ? "checked" : ""} />
-          ${b.name}
           <span class="status-dot ${statusClass}" title="${statusLabel}"></span>
+          ${b.name}
         </label>
         <a href="${b.official_url}" target="_blank" rel="noopener">来源 ↗</a>
       </div>
-      <input type="range" class="weight-slider" data-id="${b.id}" min="0" max="20" step="1" value="${state.weights[b.id]}" />
-      <span class="weight-value" id="weight-val-${b.id}">${state.weights[b.id]}</span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <input type="range" class="weight-slider" data-id="${b.id}" min="0" max="20" step="1" value="${state.weights[b.id]}" />
+        <span class="weight-value" id="weight-val-${b.id}">${state.weights[b.id]}</span>
+      </div>
     `;
     panel.appendChild(row);
   }
@@ -317,6 +320,20 @@ function renderPanel() {
       renderTable();
     });
   }
+}
+
+function setupWeightsToggle() {
+  const toggleBtn = document.getElementById("weights-toggle");
+  const panelEl = document.getElementById("weights-panel");
+  const applyOpenState = () => {
+    panelEl.classList.toggle("hidden", !state.weightsPanelOpen);
+    toggleBtn.setAttribute("aria-expanded", String(state.weightsPanelOpen));
+  };
+  applyOpenState();
+  toggleBtn.addEventListener("click", () => {
+    state.weightsPanelOpen = !state.weightsPanelOpen;
+    applyOpenState();
+  });
 }
 
 function renderDetailRow(row, enabledBenchmarks, colCount) {
@@ -375,12 +392,16 @@ function renderTable() {
         const expandToggle = r.hasMultipleEfforts
           ? `<span class="expand-toggle" data-key="${r.key}">${state.expanded[r.key] ? "▾" : "▸"}</span>`
           : `<span class="expand-toggle placeholder"></span>`;
+        const compositePct = r.composite === null ? 0 : clamp(r.composite, 0, 100);
         const mainRow = `
           <tr>
             <td class="model-name">${expandToggle}${r.displayName}<span class="vendor-tag">${r.vendor}</span></td>
             <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
             ${cells}
-            <td class="composite-cell">${fmt(r.composite)}</td>
+            <td class="composite-cell">
+              <span class="score-bar"><span class="score-bar-fill" style="width:${compositePct}%"></span></span>
+              ${fmt(r.composite)}
+            </td>
           </tr>
         `;
         const detailRow = state.expanded[r.key] ? renderDetailRow(r, enabledBenchmarks, colCount) : "";
@@ -427,9 +448,11 @@ async function loadModelAliases() {
 async function main() {
   BENCHMARKS = await loadJSON("config/benchmarks.json");
   initState();
+  document.getElementById("bench-count").textContent = BENCHMARKS.length;
   await Promise.all([loadAllData(), loadModelAliases()]);
   renderPanel();
   renderTable();
+  setupWeightsToggle();
 
   document.getElementById("reset-btn").addEventListener("click", () => {
     localStorage.removeItem(STORAGE_KEY);
