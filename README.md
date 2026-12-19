@@ -32,7 +32,7 @@ https://<your-username>.github.io/llm-benchmix/
 | 编程开发 | ModelDial 编程榜 | 官方内嵌 JSON，保留全部推理档位 |
 | 知识推理 | HLE-Diamond | Artificial Analysis 复测 |
 | 科学研究 | Terminal-Bench-Science 0.1 | Artificial Analysis 复测 |
-| 综合实践 | 致知｜llm2014 | 推理 50% + Agentic 50% 合成 |
+| 编程开发 | 致知｜llm2014 | 最新月度 Agentic（code_v3），档位量化 + 两向加性难度校正 |
 | 综合实践 | AI十项全能挑战赛 | 官方公开 JSON |
 | 人类盲评 | Agent Arena Index | Arena.ai 默认 Agent 总榜 |
 | 前端盲评 | 亿模亿样·精选总榜 | ArenaOfBias 官方 curated API（保留全部非灰度档位） |

@@ -54,7 +54,7 @@ const BENCH_UI_META = {
   modeldial_coding: { shortName: "ModelDial", colWeight: 1.02, categoryLabel: "编程开发" },
   hle_diamond: { shortName: "HLE-D", colWeight: 0.88, categoryLabel: "知识推理" },
   terminal_bench_science_01: { shortName: "TB-Sci", colWeight: 0.88, categoryLabel: "科学研究" },
-  zhizhi: { shortName: "致知", colWeight: 0.84, categoryLabel: "综合实践" },
+  zhizhi: { shortName: "致知", colWeight: 0.84, categoryLabel: "编程开发" },
   octathlon: { shortName: "十项全能", colWeight: 0.98, categoryLabel: "综合实践" },
   agent_arena: { shortName: "Agent Arena", colWeight: 1.25, categoryLabel: "人类盲评" },
   arenaofbias_curated: { shortName: "亿模亿样", colWeight: 1.02, categoryLabel: "前端盲评" },

@@ -2,193 +2,281 @@
   "id": "zhizhi",
   "name": "致知｜llm2014 智力长期追踪",
   "source_url": "https://llm2014.github.io/llm_benchmark/",
-  "fetched_at": "2026-12-19T17:24:14Z",
+  "fetched_at": "2026-12-19T22:32:19Z",
   "status": "ok",
   "models": [
     {
-      "model": "GPT-6 Astra",
+      "model": "Claude Opus 5.5",
       "vendor": "",
-      "score": 84.93,
+      "score": 97.99,
       "rank": 1,
       "extra": {
-        "reasoning": 79.54,
-        "agentic": 90.31,
+        "agentic": 97.99,
+        "observed": 7,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.3 Astra",
+      "vendor": "",
+      "score": 93.71,
+      "rank": 2,
+      "extra": {
+        "agentic": 93.71,
+        "observed": 8,
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Gemini 4 Neon",
+      "vendor": "",
+      "score": 92.59,
+      "rank": 3,
+      "extra": {
+        "agentic": 92.59,
+        "observed": 7,
         "effort": "xhigh"
       }
     },
     {
-      "model": "Claude Opus 5.5",
+      "model": "GPT-6.2 Astra",
       "vendor": "",
-      "score": 80.43,
-      "rank": 2,
+      "score": 92.23,
+      "rank": 4,
       "extra": {
-        "reasoning": 62.87,
-        "agentic": 97.99,
-        "effort": "xhigh"
+        "agentic": 92.23,
+        "observed": 8,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "",
+      "score": 90.31,
+      "rank": 5,
+      "extra": {
+        "agentic": 90.31,
+        "observed": 5,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.1 Sol",
+      "vendor": "",
+      "score": 85.63,
+      "rank": 6,
+      "extra": {
+        "agentic": 85.63,
+        "observed": 6,
+        "effort": "max"
       }
     },
     {
       "model": "DeepSeek V4.1 Flash 1214",
       "vendor": "",
-      "score": 69.46,
-      "rank": 3,
+      "score": 79.44,
+      "rank": 7,
       "extra": {
-        "reasoning": 59.47,
         "agentic": 79.44,
+        "observed": 9,
         "effort": "max"
       }
     },
     {
       "model": "Gemini 4 Hydrogen",
       "vendor": "",
-      "score": 65.31,
-      "rank": 4,
+      "score": 77.18,
+      "rank": 8,
       "extra": {
-        "reasoning": 53.44,
         "agentic": 77.18,
+        "observed": 8,
         "effort": "high"
       }
     },
     {
       "model": "MiniMax M4",
       "vendor": "",
-      "score": 58.31,
-      "rank": 5,
+      "score": 71.54,
+      "rank": 9,
       "extra": {
-        "reasoning": 45.08,
         "agentic": 71.54,
+        "observed": 9,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1017",
+      "vendor": "",
+      "score": 70.82,
+      "rank": 10,
+      "extra": {
+        "agentic": 70.82,
+        "observed": 8,
         "effort": "max"
       }
     },
     {
       "model": "Hy4",
       "vendor": "",
-      "score": 55.64,
-      "rank": 6,
+      "score": 67.22,
+      "rank": 11,
       "extra": {
-        "reasoning": 44.06,
         "agentic": 67.22,
+        "observed": 9,
         "effort": "high"
       }
     },
     {
       "model": "Kimi K3.1 Pro",
       "vendor": "",
-      "score": 52.97,
-      "rank": 7,
+      "score": 57.63,
+      "rank": 12,
       "extra": {
-        "reasoning": 48.32,
         "agentic": 57.63,
+        "observed": 8,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GLM 5.4",
+      "vendor": "",
+      "score": 56.24,
+      "rank": 13,
+      "extra": {
+        "agentic": 56.24,
+        "observed": 7,
         "effort": "max"
       }
     },
     {
       "model": "Qwen4 Max",
       "vendor": "",
-      "score": 51.26,
-      "rank": 8,
+      "score": 56.24,
+      "rank": 14,
       "extra": {
-        "reasoning": 46.28,
         "agentic": 56.24,
+        "observed": 7,
         "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GLM 5.4",
-      "vendor": "",
-      "score": 47.0,
-      "rank": 9,
-      "extra": {
-        "reasoning": 37.77,
-        "agentic": 56.24,
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Muse Ember 1.1",
-      "vendor": "",
-      "score": 46.38,
-      "rank": 10,
-      "extra": {
-        "reasoning": 45.17,
-        "agentic": 47.58,
-        "effort": "max"
       }
     },
     {
       "model": "Grok 4.7",
       "vendor": "",
-      "score": 46.11,
-      "rank": 11,
+      "score": 53.53,
+      "rank": 15,
       "extra": {
-        "reasoning": 38.68,
         "agentic": 53.53,
-        "effort": "xhigh"
+        "observed": 3,
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Muse Ember 1.1",
+      "vendor": "",
+      "score": 47.58,
+      "rank": 16,
+      "extra": {
+        "agentic": 47.58,
+        "observed": 4,
+        "effort": "max"
       }
     },
     {
       "model": "Mistral 5 Flash",
       "vendor": "",
-      "score": 43.06,
-      "rank": 12,
+      "score": 46.68,
+      "rank": 17,
       "extra": {
-        "reasoning": 39.44,
         "agentic": 46.68,
+        "observed": 5,
         "effort": "max"
       }
     },
     {
       "model": "Step 5",
       "vendor": "",
-      "score": 38.18,
-      "rank": 13,
+      "score": 42.54,
+      "rank": 18,
       "extra": {
-        "reasoning": 33.82,
         "agentic": 42.54,
+        "observed": 6,
         "effort": "max"
       }
     },
     {
       "model": "Hy4 flash",
       "vendor": "",
-      "score": 35.59,
-      "rank": 14,
+      "score": 42.03,
+      "rank": 19,
       "extra": {
-        "reasoning": 29.15,
         "agentic": 42.03,
+        "observed": 4,
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GLM 5.3",
+      "vendor": "",
+      "score": 39.6,
+      "rank": 20,
+      "extra": {
+        "agentic": 39.6,
+        "observed": 6,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Qwen3.8 Max 0902",
+      "vendor": "",
+      "score": 35.73,
+      "rank": 21,
+      "extra": {
+        "agentic": 35.73,
+        "observed": 4,
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Claude Haiku 5.5",
+      "vendor": "",
+      "score": 27.61,
+      "rank": 22,
+      "extra": {
+        "agentic": 27.61,
+        "observed": 3,
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "MiMo V2.6 Pro",
+      "vendor": "",
+      "score": 24.62,
+      "rank": 23,
+      "extra": {
+        "agentic": 24.62,
+        "observed": 4,
         "effort": "high"
       }
     },
     {
       "model": "Seed 2.1 Pro 0915",
       "vendor": "",
-      "score": 29.17,
-      "rank": 15,
+      "score": 23.9,
+      "rank": 24,
       "extra": {
-        "reasoning": 34.43,
         "agentic": 23.9,
+        "observed": 3,
         "effort": "high"
-      }
-    },
-    {
-      "model": "Claude Haiku 5.5",
-      "vendor": "",
-      "score": 26.05,
-      "rank": 16,
-      "extra": {
-        "reasoning": 24.5,
-        "agentic": 27.61,
-        "effort": "xhigh"
       }
     },
     {
       "model": "MiniMax M3.1 Flash",
       "vendor": "",
-      "score": 25.46,
-      "rank": 17,
+      "score": 11.97,
+      "rank": 25,
       "extra": {
-        "reasoning": 38.96,
         "agentic": 11.97,
+        "observed": 3,
         "effort": "max"
       }
     }

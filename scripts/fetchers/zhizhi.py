@@ -1,24 +1,18 @@
-"""致知（llm2014 智力长期追踪）抓取脚本 —— 内部按「推理 50% + Agentic 50%」合成单一综合分。
+"""致知（llm2014 智力长期追踪）抓取脚本 —— 纯 Agentic（code_v3 最新月度榜单）。
 
-与 HLE-Diamond 的「知识 50% + 推理 50%」同样的设计：不在 BenchMix 首页拆成两个榜单，
-而是在这一个脚本内部把两张表合成好，直接产出一列综合分。
-
-- 「推理」：读 docs/data/logic/ 最新月 CSV 的「中位分数」列（0~100 分制），过滤 (low) 档位。
-- 「Agentic」：读 docs/data/code_v3/ 最新月 CSV，字母档位量化 + 两向加性难度校正
-  （防止"跳过难任务"刷分），映射到 Perfect=100 的百分制。
-- 两张表的模型命名可能带不同推理档位后缀（如 "GPT-6 Astra (xhigh)" vs "(max)"），
-  这里按「去掉括号后缀」的基础模型名做匹配。
-- 综合分 = 0.5 × 推理分 + 0.5 × Agentic分，**只对两边都有成绩的模型计算**（只测了一边的
-  模型暂不计入这个榜单，避免单边估算引入偏差；后续如果需要覆盖单边模型可以再加估算逻辑）。
+- 仅读取 `docs/data/code_v3/` 下最新月度 CSV（不再与 `docs/data/logic/` 求交集，也不再做 50/50 合成）。
+- 评分方式：字母档位量化（Perfect=4.5 ... D=1.0，Timeout/Failed=0.0，Skip/Pending 记为缺失）
+  + 两向加性难度校正（y ≈ μ + α_i + β_j，min_observed=3，防止跳过难任务刷分），按 100 / 4.5
+  映射到 Perfect=100 的百分制。
+- 保留 `code_v3` 原始推理档位（extra.effort），并交由 BenchMix 规范化与别名表对齐。
 """
 import csv
 import io
 import re
 from datetime import datetime, timezone
 
-from scripts.common import extract_effort_from_name, http_get, to_float
+from scripts.common import canonicalize_model_name, extract_effort_from_name, http_get
 
-LOGIC_BASE = "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/logic/"
 AGENTIC_BASE = "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/code_v3/"
 
 GRADE_SCORE = {
@@ -27,12 +21,8 @@ GRADE_SCORE = {
     "Timeout": 0.0, "Failed": 0.0,
 }
 MISSING_TOKENS = {"Skip", "Pending", ""}
-
-_PAREN_RE = re.compile(r"\(.*?\)")
-
-
-def _base_name(name: str) -> str:
-    return _PAREN_RE.sub("", name).strip().lower()
+_MISSING_TOKENS_LOWER = {tok.lower() for tok in MISSING_TOKENS}
+_ZERO_SCORE_PREFIX_RE = re.compile(r"^(?:failed|timeout)(?:[\s(/]|$)", re.IGNORECASE)
 
 
 def _try_month(base_url: str, year: int, month: int):
@@ -57,32 +47,14 @@ def _fetch_latest_csv(base_url: str) -> str:
     raise RuntimeError(f"没能在最近 6 个月内找到 {base_url} 下的 CSV 文件")
 
 
-def _fetch_logic_scores() -> dict:
-    text = _fetch_latest_csv(LOGIC_BASE)
-    reader = csv.DictReader(io.StringIO(text))
-    out = {}
-    for row in reader:
-        model = row.get("模型")
-        median = row.get("中位分数")
-        if not model or median in (None, "", "-"):
-            continue
-        if "(low)" in model or "低思考" in model or "w/ refuse" in model:
-            continue
-        score = to_float(median)
-        if score is None:
-            continue
-        key = _base_name(model)
-        if key not in out or score > out[key][1]:
-            out[key] = (model, score)
-    return out
-
-
 def _parse_agentic_cell(raw: str):
     if raw is None:
         return None
     s = raw.strip()
-    if s in MISSING_TOKENS:
+    if s.lower() in _MISSING_TOKENS_LOWER:
         return None
+    if _ZERO_SCORE_PREFIX_RE.match(s):
+        return 0.0
     token = s.split("/")[-1].split("(")[0].strip()
     return GRADE_SCORE.get(token)
 
@@ -129,10 +101,11 @@ def _two_way_additive(matrix, min_observed: int = 3, iters: int = 80):
     return result
 
 
-def _fetch_agentic_scores() -> dict:
-    text = _fetch_latest_csv(AGENTIC_BASE)
+def _parse_agentic_csv(text: str) -> list[dict]:
     reader = csv.reader(io.StringIO(text))
     rows = [r for r in reader if r]
+    if not rows:
+        return []
     header = rows[0]
     try:
         scaffold_idx = header.index("Scaffold")
@@ -143,52 +116,45 @@ def _fetch_agentic_scores() -> dict:
     models = []
     matrix = []
     for row in rows[1:]:
-        if not row or not row[0]:
+        if not row or not row[0].strip():
             continue
         models.append(row[0])
         matrix.append([_parse_agentic_cell(row[i]) if i < len(row) else None for i in task_cols])
 
     raw_scores = _two_way_additive(matrix, min_observed=3)
 
-    out = {}
-    for name, sc in zip(models, raw_scores):
+    deduped = {}
+    for name, mrow, sc in zip(models, matrix, raw_scores):
         if sc is None:
             continue
-        pct = sc * (100 / 4.5)
-        key = _base_name(name)
-        if key not in out or pct > out[key][1]:
-            out[key] = (name, pct)
+        pct = round(sc * (100 / 4.5), 2)
+        obs = sum(1 for v in mrow if v is not None)
+        base, effort = extract_effort_from_name(name)
+        key = (canonicalize_model_name(base).lower(), effort or "")
+        if key not in deduped or pct > deduped[key]["score"]:
+            extra = {
+                "agentic": pct,
+                "observed": obs,
+            }
+            if effort:
+                extra["effort"] = effort
+            deduped[key] = {
+                "model": base,
+                "vendor": "",
+                "score": pct,
+                "rank": None,
+                "extra": extra,
+            }
+    out = list(deduped.values())
+    out.sort(key=lambda r: (-r["score"], r["model"].lower(), r["extra"].get("effort") or ""))
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
     return out
 
 
 def fetch() -> list[dict]:
-    logic = _fetch_logic_scores()
-    agentic = _fetch_agentic_scores()
-
-    common_keys = set(logic) & set(agentic)
-    out = []
-    for key in common_keys:
-        logic_name, logic_score = logic[key]
-        agentic_name, agentic_score = agentic[key]
-        composite = 0.5 * logic_score + 0.5 * agentic_score
-        base, effort = extract_effort_from_name(logic_name)
-        extra = {
-            "reasoning": round(logic_score, 2),
-            "agentic": round(agentic_score, 2),
-        }
-        if effort:
-            extra["effort"] = effort
-        out.append({
-            "model": base,
-            "vendor": "",
-            "score": round(composite, 2),
-            "rank": None,
-            "extra": extra,
-        })
+    text = _fetch_latest_csv(AGENTIC_BASE)
+    out = _parse_agentic_csv(text)
     if not out:
-        raise RuntimeError("解析到 0 条记录：推理表和 Agentic 表之间没有匹配上任何同名模型，"
-                            "可能是两表的命名差异超出了简单去括号匹配的范围")
-    out.sort(key=lambda r: r["score"], reverse=True)
-    for i, r in enumerate(out, 1):
-        r["rank"] = i
+        raise RuntimeError("解析到 0 条记录：Agentic (code_v3) 表中没有满足最少观测任务数要求的模型")
     return out
