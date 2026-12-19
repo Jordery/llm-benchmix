@@ -43,6 +43,20 @@ def fetch_text(url: str, **kwargs) -> str:
     return http_get(url, **kwargs).text
 
 
+def fetch_json_post(url: str, json_body: dict, **kwargs):
+    """带重试的 POST 请求，返回解析后的 JSON。"""
+    last_exc = None
+    for attempt in range(3):
+        try:
+            resp = requests.post(url, json=json_body, headers=HEADERS, timeout=30, **kwargs)
+            resp.raise_for_status()
+            return resp.json()
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            time.sleep(2 * (attempt + 1))
+    raise last_exc  # type: ignore[misc]
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
