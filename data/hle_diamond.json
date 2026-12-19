@@ -2,9 +2,473 @@
   "id": "hle_diamond",
   "name": "HLE-Diamond",
   "source_url": "https://lastexam.ai/blog/hle-diamond",
-  "fetched_at": "2026-12-19T14:24:58Z",
-  "status": "error",
-  "models": [],
-  "error": "解析到 0 条记录：共 31 个原始对象，31 个找到了 name，0 个找到了 hle_diamond 分数。样例字段名：['id', 'slug', 'name', 'shortName', 'suffix', 'release', 'releaseDate', 'deprecated', 'chartDefaultSelected', 'isReasoning', 'effort', 'isOpenWeights', 'sizeClass', 'parameters', 'inputModalityImage', 'inputModalitySpeech', 'inputModalityVideo', 'creator', 'intelligenceIndex', 'score']",
-  "stale_since": "2026-12-19T14:15:13Z"
+  "fetched_at": "2026-12-19T14:37:58Z",
+  "status": "ok",
+  "models": [
+    {
+      "model": "Claude Fable 5.2 (Max, Default Fallback) (Max, Default Fallback)",
+      "vendor": {
+        "id": "f0aa413f-e8ae-4fcd-9c48-0e049f4f3128",
+        "slug": "anthropic",
+        "name": "Anthropic",
+        "color": "#cc785c",
+        "logo": "/img/logos/anthropic.svg"
+      },
+      "score": 80.2,
+      "rank": 1,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "GPT-6.3 Astra (Max) (Max)",
+      "vendor": {
+        "id": "e67e56e3-15cd-43db-b679-da4660a69f41",
+        "slug": "openai",
+        "name": "OpenAI",
+        "color": "#1f1f1f",
+        "logo": "/img/logos/openai.svg"
+      },
+      "score": 73.9,
+      "rank": 2,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "GPT-6.2 Astra (Max) (Max)",
+      "vendor": {
+        "id": "e67e56e3-15cd-43db-b679-da4660a69f41",
+        "slug": "openai",
+        "name": "OpenAI",
+        "color": "#1f1f1f",
+        "logo": "/img/logos/openai.svg"
+      },
+      "score": 72.2,
+      "rank": 3,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Gemini 4 Neon (Xhigh) (Xhigh)",
+      "vendor": {
+        "id": "faddc6d9-2c14-445f-9b28-56726f59c793",
+        "slug": "google",
+        "name": "Google",
+        "color": "#34A853",
+        "logo": "/img/logos/google.svg"
+      },
+      "score": 71.3,
+      "rank": 4,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Gemini 4 Carbon (High) (High)",
+      "vendor": {
+        "id": "faddc6d9-2c14-445f-9b28-56726f59c793",
+        "slug": "google",
+        "name": "Google",
+        "color": "#34A853",
+        "logo": "/img/logos/google.svg"
+      },
+      "score": 69.1,
+      "rank": 5,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Claude Opus 5.5 (Max, Default Fallback) (Max, Default Fallback)",
+      "vendor": {
+        "id": "f0aa413f-e8ae-4fcd-9c48-0e049f4f3128",
+        "slug": "anthropic",
+        "name": "Anthropic",
+        "color": "#cc785c",
+        "logo": "/img/logos/anthropic.svg"
+      },
+      "score": 67.9,
+      "rank": 6,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Gemini Helium (Xhigh) (Xhigh)",
+      "vendor": {
+        "id": "faddc6d9-2c14-445f-9b28-56726f59c793",
+        "slug": "google",
+        "name": "Google",
+        "color": "#34A853",
+        "logo": "/img/logos/google.svg"
+      },
+      "score": 64.7,
+      "rank": 7,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "GPT-6.2 Sol (Max) (Max)",
+      "vendor": {
+        "id": "e67e56e3-15cd-43db-b679-da4660a69f41",
+        "slug": "openai",
+        "name": "OpenAI",
+        "color": "#1f1f1f",
+        "logo": "/img/logos/openai.svg"
+      },
+      "score": 64.0,
+      "rank": 8,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.5 (Max, Default Fallback) (Max, Default Fallback)",
+      "vendor": {
+        "id": "f0aa413f-e8ae-4fcd-9c48-0e049f4f3128",
+        "slug": "anthropic",
+        "name": "Anthropic",
+        "color": "#cc785c",
+        "logo": "/img/logos/anthropic.svg"
+      },
+      "score": 53.3,
+      "rank": 9,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Muse Wonder Full (Max) (Max)",
+      "vendor": {
+        "id": "e1694725-0192-4e54-b1b8-c97e816c6cbe",
+        "slug": "meta",
+        "name": "Meta",
+        "color": "#0089f4",
+        "logo": "/img/logos/meta.svg"
+      },
+      "score": 48.5,
+      "rank": 10,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "GPT-6.1 Terra (Max) (Max)",
+      "vendor": {
+        "id": "e67e56e3-15cd-43db-b679-da4660a69f41",
+        "slug": "openai",
+        "name": "OpenAI",
+        "color": "#1f1f1f",
+        "logo": "/img/logos/openai.svg"
+      },
+      "score": 47.3,
+      "rank": 11,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Qwen4 Max ({'slug': 'xhigh', 'label': 'xhigh', 'level': 50})",
+      "vendor": {
+        "id": "d874d370-74d3-4fa0-ba00-5272f92f946b",
+        "slug": "alibaba",
+        "name": "Alibaba",
+        "color": "#ff7018",
+        "logo": "/img/logos/alibaba.svg"
+      },
+      "score": 44.9,
+      "rank": 12,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "MiniMax-M4 (Max) (Max)",
+      "vendor": {
+        "id": "a31a9071-6144-4dbb-92dc-2e02d653ecea",
+        "slug": "minimax",
+        "name": "MiniMax",
+        "color": "#EB3568",
+        "logo": "/img/logos/minimax.svg"
+      },
+      "score": 43.7,
+      "rank": 13,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Muse Wonder (Max) (Max)",
+      "vendor": {
+        "id": "e1694725-0192-4e54-b1b8-c97e816c6cbe",
+        "slug": "meta",
+        "name": "Meta",
+        "color": "#0089f4",
+        "logo": "/img/logos/meta.svg"
+      },
+      "score": 39.0,
+      "rank": 14,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Kimi K3.1 Pro ({'slug': 'max', 'label': 'max', 'level': 60})",
+      "vendor": {
+        "id": "0a177021-87dd-4250-9a37-f01df196bfe0",
+        "slug": "kimi",
+        "name": "Kimi",
+        "color": "#047AFE",
+        "logo": "/img/logos/kimi.jpg"
+      },
+      "score": 37.3,
+      "rank": 15,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "GLM-5.4 (Max) (Max)",
+      "vendor": {
+        "id": "67437eb6-7dc1-4e93-befd-22c8b8ec2065",
+        "slug": "zai",
+        "name": "Z.ai",
+        "color": "#1c7ff8",
+        "logo": "/img/logos/zai.svg"
+      },
+      "score": 36.9,
+      "rank": 16,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1214 (Max) (Max)",
+      "vendor": {
+        "id": "58b835bf-4c87-4f87-a846-df4b692c6e7d",
+        "slug": "deepseek",
+        "name": "DeepSeek",
+        "color": "#2243e6",
+        "logo": "/img/logos/deepseek.svg"
+      },
+      "score": 33.1,
+      "rank": 17,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Mistral 5 Flash (Max) (Max)",
+      "vendor": {
+        "id": "b5c0639a-cc9c-443b-a07e-bae6b7088933",
+        "slug": "mistral",
+        "name": "Mistral",
+        "color": "#f32e02",
+        "logo": "/img/logos/mistral.svg"
+      },
+      "score": 32.7,
+      "rank": 18,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Tencent Hy4 ($undefined)",
+      "vendor": {
+        "id": "a4e5bd55-a6cd-4dcf-8d4a-1d9643cd3826",
+        "slug": "tencent",
+        "name": "Tencent",
+        "color": "#5CB9FF",
+        "logo": "/img/logos/tencent-hy.svg"
+      },
+      "score": 32.7,
+      "rank": 19,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Claude Haiku 5.5 (Max) (Max)",
+      "vendor": {
+        "id": "f0aa413f-e8ae-4fcd-9c48-0e049f4f3128",
+        "slug": "anthropic",
+        "name": "Anthropic",
+        "color": "#cc785c",
+        "logo": "/img/logos/anthropic.svg"
+      },
+      "score": 29.6,
+      "rank": 20,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Muse Ember 1.1 (Max) (Max)",
+      "vendor": {
+        "id": "e1694725-0192-4e54-b1b8-c97e816c6cbe",
+        "slug": "meta",
+        "name": "Meta",
+        "color": "#0089f4",
+        "logo": "/img/logos/meta.svg"
+      },
+      "score": 29.0,
+      "rank": 21,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Inkling 2 Small ($undefined)",
+      "vendor": {
+        "id": "8f3f9fdd-e42f-4814-a35e-5da1925b539b",
+        "slug": "thinking-machines",
+        "name": "Thinking Machines",
+        "color": "#676767",
+        "logo": "/img/logos/thinking-machines.svg"
+      },
+      "score": 28.7,
+      "rank": 22,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Muse Glimmer 1.5 (Xhigh) (Xhigh)",
+      "vendor": {
+        "id": "e1694725-0192-4e54-b1b8-c97e816c6cbe",
+        "slug": "meta",
+        "name": "Meta",
+        "color": "#0089f4",
+        "logo": "/img/logos/meta.svg"
+      },
+      "score": 24.7,
+      "rank": 23,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Grok 4.7 (Xhigh) (Xhigh)",
+      "vendor": {
+        "id": "a1e3ddcf-d3e4-44a5-9e8f-029a69850875",
+        "slug": "xai",
+        "name": "SpaceXAI",
+        "color": "#736cd3",
+        "logo": "/img/logos/spacexai.svg"
+      },
+      "score": 23.2,
+      "rank": 24,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "GPT-6 Luna (Max) (Max)",
+      "vendor": {
+        "id": "e67e56e3-15cd-43db-b679-da4660a69f41",
+        "slug": "openai",
+        "name": "OpenAI",
+        "color": "#1f1f1f",
+        "logo": "/img/logos/openai.svg"
+      },
+      "score": 22.2,
+      "rank": 25,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Amazon Ergo ($undefined)",
+      "vendor": {
+        "id": "bb5a4e55-7969-4ab4-8702-3b9fd6547dc2",
+        "slug": "aws",
+        "name": "Amazon",
+        "color": "#FF9900",
+        "logo": "/img/logos/amazon.svg"
+      },
+      "score": 20.5,
+      "rank": 26,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Solar Mini 4.5 ($undefined)",
+      "vendor": {
+        "id": "64ff7f06-c6fb-42ea-ba24-9cd103ab2d61",
+        "slug": "upstage",
+        "name": "Upstage",
+        "color": "#7c59f5",
+        "logo": "/img/logos/upstage.svg"
+      },
+      "score": 16.4,
+      "rank": 27,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Beam 1.0 ($undefined)",
+      "vendor": {
+        "id": "90bf1f7e-b589-4f69-8efc-bd04bbd0b494",
+        "slug": "reflection",
+        "name": "Reflection",
+        "color": "#195428",
+        "logo": "/img/logos/reflection.svg"
+      },
+      "score": 12.8,
+      "rank": 28,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Qwen4 35B A3B (Xhigh) (Xhigh)",
+      "vendor": {
+        "id": "d874d370-74d3-4fa0-ba00-5272f92f946b",
+        "slug": "alibaba",
+        "name": "Alibaba",
+        "color": "#ff7018",
+        "logo": "/img/logos/alibaba.svg"
+      },
+      "score": 11.1,
+      "rank": 29,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "K2 Horizon 375B A23B ({'slug': 'high', 'label': 'high', 'level': 40})",
+      "vendor": {
+        "id": "8b8b84fb-4b24-45be-b9e2-74ed50d00ff7",
+        "slug": "ifm",
+        "name": "Institute of Foundation Models",
+        "color": "#1521a9",
+        "logo": "/img/logos/ifm.svg"
+      },
+      "score": 10.2,
+      "rank": 30,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    },
+    {
+      "model": "Nemotron 3.5 Super VL ({'slug': 'high', 'label': 'high', 'level': 40})",
+      "vendor": {
+        "id": "0c303112-430d-4367-a484-51defaa2e166",
+        "slug": "nvidia",
+        "name": "NVIDIA",
+        "color": "#76b900",
+        "logo": "/img/logos/nvidia.svg"
+      },
+      "score": 8.8,
+      "rank": 31,
+      "extra": {
+        "benchmark": "hle_diamond"
+      }
+    }
+  ]
 }
