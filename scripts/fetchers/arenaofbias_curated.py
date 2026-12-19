@@ -10,7 +10,7 @@
 或展示名带 "（灰度）" 字样）。其他 9 个榜单都没有灰度版本的概念，混进来会在跨榜单模型名对齐时
 制造噪音，所以这里直接剔除，不进入 BenchMix 的统一榜单。
 """
-from scripts.common import fetch_js_object
+from scripts.common import fetch_js_object, normalize_effort
 
 RAW_URL = "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/arenaofbias.js"
 VAR_NAME = "ARENAOFBIAS"
@@ -36,17 +36,20 @@ def fetch() -> list[dict]:
             continue
         if _is_gray_release(raw_name, display_name):
             continue
+        extra = {
+            "games": m.get("games"),
+            "winRate": m.get("winRate"),
+            "provisional": m.get("provisional"),
+        }
+        effort = normalize_effort(m.get("effort"))
+        if effort:
+            extra["effort"] = effort
         out.append({
             "model": display_name,
             "vendor": m.get("vendor", ""),
             "score": float(score),
             "rank": m.get("rank"),
-            "extra": {
-                "effort": m.get("effort"),
-                "games": m.get("games"),
-                "winRate": m.get("winRate"),
-                "provisional": m.get("provisional"),
-            },
+            "extra": extra,
         })
     if not out:
         raise RuntimeError("解析到 0 条记录，上游文件格式可能变了")

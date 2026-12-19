@@ -17,7 +17,13 @@ import re
 
 from bs4 import BeautifulSoup
 
-from scripts.common import fetch_text, find_table_near_text, parse_html_table, to_float
+from scripts.common import (
+    extract_effort_from_name,
+    fetch_text,
+    find_table_near_text,
+    parse_html_table,
+    to_float,
+)
 
 PAGE_URL = "https://swesweep.com/"
 
@@ -94,12 +100,16 @@ def fetch() -> list[dict]:
             continue
         model_part, vendor = _split_vendor(row[model_i])
         model_name = _canonicalize(model_part, vendor)
+        base, effort = extract_effort_from_name(model_name)
+        extra = {}
+        if effort:
+            extra["effort"] = effort
         out.append({
-            "model": model_name,
+            "model": base,
             "vendor": vendor,
             "score": score,
             "rank": None,
-            "extra": {},
+            "extra": extra,
         })
     if not out:
         raise RuntimeError("解析到 0 条记录，可能是页面结构变化")

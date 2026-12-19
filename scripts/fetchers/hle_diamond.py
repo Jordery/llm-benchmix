@@ -1,21 +1,15 @@
 """HLE-Diamond 抓取脚本 —— 直连 Artificial Analysis 官网，解析内嵌的 Next.js RSC 数据流。
-不用浏览器、不用 API Key：AA 的评测页是 Next.js App Router 页面，全量模型数据以
-`self.__next_f.push([1,"..."])` 的形式明文嵌在原始 HTML 里，普通 requests.get() 就能拿到。
 单一口径：只用 AA 自己这一套复测结果，不混 benchlm/datalearner。
 
-✅ 已通过线上真实跑出来的诊断信息确认字段结构（见 git log，两次修正）：
-- 模型对象顶层直接有一个 score 字段（这个评测页面专属的分数，不用再按榜单 id 嵌套找）；
-- **name 字段本身已经带档位/回退策略后缀**（比如 "Gemini Helium (Xhigh)"、
-  "Claude Fable 5.2 (Max, Default Fallback)"），不需要也不能再手动拼一次
-  suffix/effort，之前拼了一次导致出现 "(Xhigh) (Xhigh)" 这种重复，而且这个重复
-  后缀还导致没法跟别的榜单对齐去重；
-- **creator 字段是个对象**（不是纯字符串），比如 {"label": "Google"}，直接当字符串用
-  会在前端显示成 "[object Object]"，这里统一用 _label() 解出来。
+页面 RSC 里目前能解析到的是带 score 的公开成绩列表（站点标注 31 of 240 models）。
+fetch_aa_rsc_array 会优先取最长的带分数组，若日后页面内嵌全量成绩会自动吃到。
+分数在源数据里是 0~1 小数，按整表最大值决定是否乘 100。
+档位优先读结构化 effort.slug，其次从模型名括号里解析。
 """
-from scripts.common import fetch_aa_rsc_array
+from scripts.common import apply_percent_scale, extract_effort_from_name, fetch_aa_rsc_array, normalize_effort
 
 EVAL_URL = "https://artificialanalysis.ai/evaluations/hle-diamond"
-MARKERS = ['Fable 5.2', 'Astra', 'Gemini 4']
+MARKERS = ["Fable 5.2", "Astra", "Gemini 4"]
 BENCH_KEY = "hle_diamond"
 
 
@@ -43,14 +37,17 @@ def fetch() -> list[dict]:
         if not name or score is None or not isinstance(score, (int, float)):
             continue
         n_with_score += 1
-        if score <= 1.0:  # AA 内部有时存成 0-1 小数
-            score = score * 100
+        base, parsed_effort = extract_effort_from_name(name)
+        effort = normalize_effort(m.get("effort")) or parsed_effort
+        extra = {"benchmark": BENCH_KEY}
+        if effort:
+            extra["effort"] = effort
         out.append({
-            "model": name,  # name 本身已经带档位后缀了，不要再手动拼一次
+            "model": base,
             "vendor": _label(m.get("creator")),
-            "score": round(score, 2),
+            "score": float(score),
             "rank": None,
-            "extra": {"benchmark": BENCH_KEY},
+            "extra": extra,
         })
 
     if not out:
@@ -58,6 +55,7 @@ def fetch() -> list[dict]:
             f"解析到 0 条记录：共 {n_total} 个原始对象，{n_with_score} 个有有效 score。"
             f"样例字段名：{sample_keys}"
         )
+    apply_percent_scale(out)
     out.sort(key=lambda r: r["score"], reverse=True)
     for i, r in enumerate(out, 1):
         r["rank"] = i

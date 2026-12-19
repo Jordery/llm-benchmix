@@ -16,7 +16,7 @@ import io
 import re
 from datetime import datetime, timezone
 
-from scripts.common import http_get, to_float
+from scripts.common import extract_effort_from_name, http_get, to_float
 
 LOGIC_BASE = "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/logic/"
 AGENTIC_BASE = "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/code_v3/"
@@ -171,15 +171,19 @@ def fetch() -> list[dict]:
         logic_name, logic_score = logic[key]
         agentic_name, agentic_score = agentic[key]
         composite = 0.5 * logic_score + 0.5 * agentic_score
+        base, effort = extract_effort_from_name(logic_name)
+        extra = {
+            "reasoning": round(logic_score, 2),
+            "agentic": round(agentic_score, 2),
+        }
+        if effort:
+            extra["effort"] = effort
         out.append({
-            "model": logic_name,
+            "model": base,
             "vendor": "",
             "score": round(composite, 2),
             "rank": None,
-            "extra": {
-                "reasoning": round(logic_score, 2),
-                "agentic": round(agentic_score, 2),
-            },
+            "extra": extra,
         })
     if not out:
         raise RuntimeError("解析到 0 条记录：推理表和 Agentic 表之间没有匹配上任何同名模型，"

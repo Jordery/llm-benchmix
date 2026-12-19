@@ -2,7 +2,7 @@
   "id": "arenaofbias_curated",
   "name": "亿模亿样·精选总榜",
   "source_url": "https://gallery.arenaofbias.icu/#/leaderboard/curated",
-  "fetched_at": "2026-12-19T15:11:13Z",
+  "fetched_at": "2026-12-19T16:49:20Z",
   "status": "ok",
   "models": [
     {
@@ -11,10 +11,10 @@
       "score": 1546.0,
       "rank": 1,
       "extra": {
-        "effort": "Persistent",
         "games": 290,
         "winRate": 0.831,
-        "provisional": false
+        "provisional": false,
+        "effort": "persistent"
       }
     },
     {
@@ -23,10 +23,10 @@
       "score": 1428.0,
       "rank": 2,
       "extra": {
-        "effort": "XHigh",
         "games": 118,
         "winRate": 0.805,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -35,10 +35,10 @@
       "score": 1402.0,
       "rank": 3,
       "extra": {
-        "effort": "XHigh",
         "games": 50,
         "winRate": 0.8,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -47,10 +47,10 @@
       "score": 1359.0,
       "rank": 4,
       "extra": {
-        "effort": "Ultra",
         "games": 282,
         "winRate": 0.736,
-        "provisional": false
+        "provisional": false,
+        "effort": "ultra"
       }
     },
     {
@@ -59,10 +59,10 @@
       "score": 1342.0,
       "rank": 5,
       "extra": {
-        "effort": "XHigh",
         "games": 30,
         "winRate": 0.8,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -71,10 +71,10 @@
       "score": 1288.0,
       "rank": 6,
       "extra": {
-        "effort": "Max",
         "games": 1407,
         "winRate": 0.733,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -83,10 +83,10 @@
       "score": 1281.0,
       "rank": 7,
       "extra": {
-        "effort": "Max",
         "games": 375,
         "winRate": 0.596,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -95,10 +95,10 @@
       "score": 1276.0,
       "rank": 8,
       "extra": {
-        "effort": "Max",
         "games": 326,
         "winRate": 0.658,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -107,10 +107,10 @@
       "score": 1273.0,
       "rank": 9,
       "extra": {
-        "effort": "XHigh",
         "games": 31,
         "winRate": 0.694,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -119,10 +119,10 @@
       "score": 1254.0,
       "rank": 10,
       "extra": {
-        "effort": "Medium",
         "games": 47,
         "winRate": 0.564,
-        "provisional": false
+        "provisional": false,
+        "effort": "medium"
       }
     },
     {
@@ -131,10 +131,10 @@
       "score": 1235.0,
       "rank": 11,
       "extra": {
-        "effort": "Extra",
         "games": 87,
         "winRate": 0.655,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -143,10 +143,10 @@
       "score": 1215.0,
       "rank": 12,
       "extra": {
-        "effort": "XHigh",
         "games": 788,
         "winRate": 0.576,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -155,10 +155,10 @@
       "score": 1204.0,
       "rank": 13,
       "extra": {
-        "effort": "Max",
         "games": 510,
         "winRate": 0.611,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -167,10 +167,10 @@
       "score": 1180.0,
       "rank": 14,
       "extra": {
-        "effort": "Medium",
         "games": 78,
         "winRate": 0.571,
-        "provisional": false
+        "provisional": false,
+        "effort": "medium"
       }
     },
     {
@@ -179,10 +179,10 @@
       "score": 1169.0,
       "rank": 15,
       "extra": {
-        "effort": "Max",
         "games": 261,
         "winRate": 0.58,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -191,10 +191,10 @@
       "score": 1152.0,
       "rank": 16,
       "extra": {
-        "effort": "Ultra",
         "games": 823,
         "winRate": 0.594,
-        "provisional": false
+        "provisional": false,
+        "effort": "ultra"
       }
     },
     {
@@ -203,10 +203,10 @@
       "score": 1143.0,
       "rank": 17,
       "extra": {
-        "effort": "Max",
         "games": 156,
         "winRate": 0.538,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -215,7 +215,6 @@
       "score": 1141.0,
       "rank": 18,
       "extra": {
-        "effort": "Default",
         "games": 1069,
         "winRate": 0.566,
         "provisional": false
@@ -227,10 +226,10 @@
       "score": 1135.0,
       "rank": 19,
       "extra": {
-        "effort": "Max",
         "games": 75,
         "winRate": 0.593,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -239,10 +238,10 @@
       "score": 1125.0,
       "rank": 20,
       "extra": {
-        "effort": "XHigh",
         "games": 56,
         "winRate": 0.589,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -251,10 +250,10 @@
       "score": 1124.0,
       "rank": 21,
       "extra": {
-        "effort": "XHigh",
         "games": 1373,
         "winRate": 0.551,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -263,10 +262,10 @@
       "score": 1121.0,
       "rank": 22,
       "extra": {
-        "effort": "Low",
         "games": 276,
         "winRate": 0.565,
-        "provisional": false
+        "provisional": false,
+        "effort": "low"
       }
     },
     {
@@ -275,7 +274,6 @@
       "score": 1120.0,
       "rank": 23,
       "extra": {
-        "effort": "Default",
         "games": 44,
         "winRate": 0.648,
         "provisional": false
@@ -287,10 +285,10 @@
       "score": 1119.0,
       "rank": 24,
       "extra": {
-        "effort": "High",
         "games": 202,
         "winRate": 0.547,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -299,10 +297,10 @@
       "score": 1111.0,
       "rank": 25,
       "extra": {
-        "effort": "XHigh",
         "games": 263,
         "winRate": 0.561,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -311,10 +309,10 @@
       "score": 1107.0,
       "rank": 26,
       "extra": {
-        "effort": "Max",
         "games": 84,
         "winRate": 0.601,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -323,10 +321,10 @@
       "score": 1105.0,
       "rank": 27,
       "extra": {
-        "effort": "Max",
         "games": 148,
         "winRate": 0.51,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -335,10 +333,10 @@
       "score": 1102.0,
       "rank": 28,
       "extra": {
-        "effort": "Low",
         "games": 25,
         "winRate": 0.66,
-        "provisional": true
+        "provisional": true,
+        "effort": "low"
       }
     },
     {
@@ -347,10 +345,10 @@
       "score": 1094.0,
       "rank": 29,
       "extra": {
-        "effort": "Max",
         "games": 60,
         "winRate": 0.508,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -359,10 +357,10 @@
       "score": 1089.0,
       "rank": 30,
       "extra": {
-        "effort": "Max",
         "games": 2113,
         "winRate": 0.506,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -371,10 +369,10 @@
       "score": 1089.0,
       "rank": 31,
       "extra": {
-        "effort": "Max",
         "games": 163,
         "winRate": 0.515,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -383,7 +381,6 @@
       "score": 1087.0,
       "rank": 32,
       "extra": {
-        "effort": "Default",
         "games": 25,
         "winRate": 0.58,
         "provisional": true
@@ -395,10 +392,10 @@
       "score": 1085.0,
       "rank": 33,
       "extra": {
-        "effort": "Max",
         "games": 21,
         "winRate": 0.619,
-        "provisional": true
+        "provisional": true,
+        "effort": "max"
       }
     },
     {
@@ -407,7 +404,6 @@
       "score": 1070.0,
       "rank": 34,
       "extra": {
-        "effort": "Default",
         "games": 105,
         "winRate": 0.552,
         "provisional": false
@@ -419,7 +415,6 @@
       "score": 1063.0,
       "rank": 35,
       "extra": {
-        "effort": "Default",
         "games": 35,
         "winRate": 0.643,
         "provisional": false
@@ -431,10 +426,10 @@
       "score": 1062.0,
       "rank": 36,
       "extra": {
-        "effort": "Max",
         "games": 1605,
         "winRate": 0.52,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -443,7 +438,6 @@
       "score": 1060.0,
       "rank": 37,
       "extra": {
-        "effort": "Default",
         "games": 223,
         "winRate": 0.543,
         "provisional": false
@@ -455,10 +449,10 @@
       "score": 1054.0,
       "rank": 38,
       "extra": {
-        "effort": "XHigh",
         "games": 322,
         "winRate": 0.525,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -467,7 +461,6 @@
       "score": 1048.0,
       "rank": 39,
       "extra": {
-        "effort": "Default",
         "games": 90,
         "winRate": 0.483,
         "provisional": false
@@ -479,10 +472,10 @@
       "score": 1042.0,
       "rank": 40,
       "extra": {
-        "effort": "High",
         "games": 54,
         "winRate": 0.389,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -491,22 +484,22 @@
       "score": 1034.0,
       "rank": 41,
       "extra": {
-        "effort": "Low",
         "games": 184,
         "winRate": 0.554,
-        "provisional": false
+        "provisional": false,
+        "effort": "low"
       }
     },
     {
-      "model": "HY4",
+      "model": "Hy4",
       "vendor": "Tencent",
       "score": 1033.0,
       "rank": 42,
       "extra": {
-        "effort": "High",
         "games": 1628,
         "winRate": 0.458,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -515,10 +508,10 @@
       "score": 1033.0,
       "rank": 43,
       "extra": {
-        "effort": "High",
         "games": 246,
         "winRate": 0.504,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -527,10 +520,10 @@
       "score": 1032.0,
       "rank": 44,
       "extra": {
-        "effort": "Max",
         "games": 89,
         "winRate": 0.506,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -539,10 +532,10 @@
       "score": 1027.0,
       "rank": 45,
       "extra": {
-        "effort": "Max",
         "games": 447,
         "winRate": 0.489,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -551,10 +544,10 @@
       "score": 1023.0,
       "rank": 46,
       "extra": {
-        "effort": "High",
         "games": 74,
         "winRate": 0.486,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -563,7 +556,6 @@
       "score": 1022.0,
       "rank": 47,
       "extra": {
-        "effort": "Default",
         "games": 84,
         "winRate": 0.536,
         "provisional": false
@@ -575,10 +567,10 @@
       "score": 1022.0,
       "rank": 48,
       "extra": {
-        "effort": "Max",
         "games": 166,
         "winRate": 0.473,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -587,7 +579,6 @@
       "score": 1017.0,
       "rank": 49,
       "extra": {
-        "effort": "Default",
         "games": 22,
         "winRate": 0.545,
         "provisional": true
@@ -599,10 +590,10 @@
       "score": 1016.0,
       "rank": 50,
       "extra": {
-        "effort": "Max",
         "games": 295,
         "winRate": 0.51,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -611,7 +602,6 @@
       "score": 1015.0,
       "rank": 51,
       "extra": {
-        "effort": "Default",
         "games": 100,
         "winRate": 0.495,
         "provisional": false
@@ -623,10 +613,10 @@
       "score": 1015.0,
       "rank": 52,
       "extra": {
-        "effort": "Max",
         "games": 40,
         "winRate": 0.438,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -635,7 +625,6 @@
       "score": 1014.0,
       "rank": 53,
       "extra": {
-        "effort": "Default",
         "games": 25,
         "winRate": 0.54,
         "provisional": true
@@ -647,7 +636,6 @@
       "score": 1008.0,
       "rank": 54,
       "extra": {
-        "effort": "Default",
         "games": 28,
         "winRate": 0.5,
         "provisional": true
@@ -659,10 +647,10 @@
       "score": 1001.0,
       "rank": 55,
       "extra": {
-        "effort": "Max",
         "games": 43,
         "winRate": 0.43,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -671,7 +659,6 @@
       "score": 999.0,
       "rank": 56,
       "extra": {
-        "effort": "Default",
         "games": 2414,
         "winRate": 0.454,
         "provisional": false
@@ -683,7 +670,6 @@
       "score": 998.0,
       "rank": 57,
       "extra": {
-        "effort": "Default",
         "games": 72,
         "winRate": 0.479,
         "provisional": false
@@ -695,7 +681,6 @@
       "score": 998.0,
       "rank": 58,
       "extra": {
-        "effort": "Default",
         "games": 398,
         "winRate": 0.489,
         "provisional": false
@@ -707,10 +692,10 @@
       "score": 995.0,
       "rank": 59,
       "extra": {
-        "effort": "Medium",
         "games": 23,
         "winRate": 0.543,
-        "provisional": true
+        "provisional": true,
+        "effort": "medium"
       }
     },
     {
@@ -719,10 +704,10 @@
       "score": 990.0,
       "rank": 60,
       "extra": {
-        "effort": "High",
         "games": 190,
         "winRate": 0.434,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -731,10 +716,10 @@
       "score": 989.0,
       "rank": 61,
       "extra": {
-        "effort": "Low",
         "games": 24,
         "winRate": 0.5,
-        "provisional": true
+        "provisional": true,
+        "effort": "low"
       }
     },
     {
@@ -743,10 +728,10 @@
       "score": 986.0,
       "rank": 62,
       "extra": {
-        "effort": "Low",
         "games": 170,
         "winRate": 0.5,
-        "provisional": false
+        "provisional": false,
+        "effort": "low"
       }
     },
     {
@@ -755,10 +740,10 @@
       "score": 984.0,
       "rank": 63,
       "extra": {
-        "effort": "Max",
         "games": 410,
         "winRate": 0.489,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -767,19 +752,17 @@
       "score": 984.0,
       "rank": 64,
       "extra": {
-        "effort": "Default",
         "games": 65,
         "winRate": 0.454,
         "provisional": false
       }
     },
     {
-      "model": "Ling-3.1-Flash",
+      "model": "Ling 3.1 Flash",
       "vendor": "inclusionAI",
       "score": 979.0,
       "rank": 65,
       "extra": {
-        "effort": "Default",
         "games": 38,
         "winRate": 0.421,
         "provisional": false
@@ -791,10 +774,10 @@
       "score": 976.0,
       "rank": 66,
       "extra": {
-        "effort": "Max",
         "games": 1285,
         "winRate": 0.469,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -803,10 +786,10 @@
       "score": 976.0,
       "rank": 67,
       "extra": {
-        "effort": "XHigh",
         "games": 68,
         "winRate": 0.441,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -815,10 +798,10 @@
       "score": 976.0,
       "rank": 68,
       "extra": {
-        "effort": "Max",
         "games": 469,
         "winRate": 0.462,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -827,10 +810,10 @@
       "score": 958.0,
       "rank": 69,
       "extra": {
-        "effort": "High",
         "games": 293,
         "winRate": 0.466,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -839,22 +822,22 @@
       "score": 952.0,
       "rank": 70,
       "extra": {
-        "effort": "Medium",
         "games": 167,
         "winRate": 0.434,
-        "provisional": false
+        "provisional": false,
+        "effort": "medium"
       }
     },
     {
-      "model": "Qwen4 35B-A3B",
+      "model": "Qwen4 35B A3B",
       "vendor": "Alibaba",
       "score": 951.0,
       "rank": 71,
       "extra": {
-        "effort": "XHigh",
         "games": 223,
         "winRate": 0.37,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -863,10 +846,10 @@
       "score": 948.0,
       "rank": 72,
       "extra": {
-        "effort": "High",
         "games": 287,
         "winRate": 0.5,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -875,10 +858,10 @@
       "score": 938.0,
       "rank": 73,
       "extra": {
-        "effort": "XHigh",
         "games": 90,
         "winRate": 0.422,
-        "provisional": false
+        "provisional": false,
+        "effort": "xhigh"
       }
     },
     {
@@ -887,7 +870,6 @@
       "score": 938.0,
       "rank": 74,
       "extra": {
-        "effort": "Default",
         "games": 150,
         "winRate": 0.487,
         "provisional": false
@@ -899,10 +881,10 @@
       "score": 935.0,
       "rank": 75,
       "extra": {
-        "effort": "Low",
         "games": 31,
         "winRate": 0.452,
-        "provisional": false
+        "provisional": false,
+        "effort": "low"
       }
     },
     {
@@ -911,10 +893,10 @@
       "score": 926.0,
       "rank": 76,
       "extra": {
-        "effort": "Max",
         "games": 362,
         "winRate": 0.43,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -923,10 +905,10 @@
       "score": 914.0,
       "rank": 77,
       "extra": {
-        "effort": "Max",
         "games": 169,
         "winRate": 0.396,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -935,10 +917,10 @@
       "score": 913.0,
       "rank": 78,
       "extra": {
-        "effort": "Max",
         "games": 44,
         "winRate": 0.386,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -947,10 +929,10 @@
       "score": 910.0,
       "rank": 79,
       "extra": {
-        "effort": "Max",
         "games": 104,
         "winRate": 0.438,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -959,7 +941,6 @@
       "score": 909.0,
       "rank": 80,
       "extra": {
-        "effort": "Default",
         "games": 60,
         "winRate": 0.367,
         "provisional": false
@@ -971,10 +952,10 @@
       "score": 905.0,
       "rank": 81,
       "extra": {
-        "effort": "Max",
         "games": 25,
         "winRate": 0.38,
-        "provisional": true
+        "provisional": true,
+        "effort": "max"
       }
     },
     {
@@ -983,10 +964,10 @@
       "score": 879.0,
       "rank": 82,
       "extra": {
-        "effort": "High",
         "games": 253,
         "winRate": 0.35,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -995,7 +976,6 @@
       "score": 876.0,
       "rank": 83,
       "extra": {
-        "effort": "Default",
         "games": 270,
         "winRate": 0.381,
         "provisional": false
@@ -1007,7 +987,6 @@
       "score": 871.0,
       "rank": 84,
       "extra": {
-        "effort": "Default",
         "games": 210,
         "winRate": 0.376,
         "provisional": false
@@ -1019,10 +998,10 @@
       "score": 852.0,
       "rank": 85,
       "extra": {
-        "effort": "High",
         "games": 85,
         "winRate": 0.365,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -1031,10 +1010,10 @@
       "score": 838.0,
       "rank": 86,
       "extra": {
-        "effort": "High",
         "games": 29,
         "winRate": 0.379,
-        "provisional": true
+        "provisional": true,
+        "effort": "high"
       }
     },
     {
@@ -1043,10 +1022,10 @@
       "score": 836.0,
       "rank": 87,
       "extra": {
-        "effort": "High",
         "games": 435,
         "winRate": 0.386,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -1055,10 +1034,10 @@
       "score": 828.0,
       "rank": 88,
       "extra": {
-        "effort": "High",
         "games": 868,
         "winRate": 0.342,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -1067,7 +1046,6 @@
       "score": 826.0,
       "rank": 89,
       "extra": {
-        "effort": "Default",
         "games": 59,
         "winRate": 0.458,
         "provisional": false
@@ -1079,7 +1057,6 @@
       "score": 821.0,
       "rank": 90,
       "extra": {
-        "effort": "Default",
         "games": 21,
         "winRate": 0.357,
         "provisional": true
@@ -1091,7 +1068,6 @@
       "score": 819.0,
       "rank": 91,
       "extra": {
-        "effort": "Default",
         "games": 189,
         "winRate": 0.339,
         "provisional": false
@@ -1103,22 +1079,22 @@
       "score": 805.0,
       "rank": 92,
       "extra": {
-        "effort": "High",
         "games": 146,
         "winRate": 0.308,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
-      "model": "Beam",
+      "model": "Beam 1.0",
       "vendor": "Reflection AI",
       "score": 796.0,
       "rank": 93,
       "extra": {
-        "effort": "Max",
         "games": 162,
         "winRate": 0.392,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -1127,7 +1103,6 @@
       "score": 775.0,
       "rank": 94,
       "extra": {
-        "effort": "Default",
         "games": 233,
         "winRate": 0.358,
         "provisional": false
@@ -1139,7 +1114,6 @@
       "score": 764.0,
       "rank": 95,
       "extra": {
-        "effort": "Default",
         "games": 24,
         "winRate": 0.229,
         "provisional": true
@@ -1151,34 +1125,33 @@
       "score": 730.0,
       "rank": 96,
       "extra": {
-        "effort": "High",
         "games": 36,
         "winRate": 0.306,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
-      "model": "Xing4.1-Preview",
+      "model": "Xing4.1 Preview",
       "vendor": "China Telecom",
       "score": 723.0,
       "rank": 97,
       "extra": {
-        "effort": "Default",
         "games": 35,
         "winRate": 0.2,
         "provisional": false
       }
     },
     {
-      "model": "Dots3-Note-Preview",
+      "model": "Dots3 Note Preview",
       "vendor": "rednote hilab",
       "score": 689.0,
       "rank": 98,
       "extra": {
-        "effort": "Max",
         "games": 164,
         "winRate": 0.226,
-        "provisional": false
+        "provisional": false,
+        "effort": "max"
       }
     },
     {
@@ -1187,10 +1160,10 @@
       "score": 663.0,
       "rank": 99,
       "extra": {
-        "effort": "High",
         "games": 21,
         "winRate": 0.119,
-        "provisional": true
+        "provisional": true,
+        "effort": "high"
       }
     },
     {
@@ -1199,10 +1172,10 @@
       "score": 646.0,
       "rank": 100,
       "extra": {
-        "effort": "Medium",
         "games": 37,
         "winRate": 0.189,
-        "provisional": false
+        "provisional": false,
+        "effort": "medium"
       }
     },
     {
@@ -1211,22 +1184,22 @@
       "score": 646.0,
       "rank": 101,
       "extra": {
-        "effort": "High",
         "games": 29,
         "winRate": 0.138,
-        "provisional": true
+        "provisional": true,
+        "effort": "high"
       }
     },
     {
-      "model": "Xing4.0-29B-A4B",
+      "model": "Xing4.0 29B A4B",
       "vendor": "China Telecom",
       "score": 635.0,
       "rank": 102,
       "extra": {
-        "effort": "High",
         "games": 30,
         "winRate": 0.233,
-        "provisional": false
+        "provisional": false,
+        "effort": "high"
       }
     },
     {
@@ -1235,7 +1208,6 @@
       "score": 619.0,
       "rank": 103,
       "extra": {
-        "effort": "Default",
         "games": 22,
         "winRate": 0.023,
         "provisional": true

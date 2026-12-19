@@ -1,29 +1,113 @@
-// BenchMix 前端逻辑：加载各榜单数据，支持自定义权重/自定义收纳榜单，纯前端计算。
+// BenchMix 前端：加载各榜单数据，支持自定义权重、预设、缺考惩罚开关和最低覆盖过滤。
 //
-// 计分方法（method）：
-// - "zscore"（默认，推荐）：稳健 Z-Score 归一化 + 贝叶斯收缩，抗离群值、抗偏科刷榜。
-//   公式：z = clamp((x - median) / (1.4826*MAD), -3, 3)；
-//   缺考惩罚：Z_final = (Σ w_k·z_k) / (Σ w_k + λ)，λ = 当前总权重的 12.5%；
-//   展示：DisplayScore = clamp(50 + 15*Z_final, 0, 100)，50 分 = 全池中位。
-// - "minmax"：传统线性拉伸 (x-min)/(max-min)*100，直观但怕离群值/小样本池，仅供对照。
+// 计分方法：
+// - zscore：稳健 Z-Score + 可选贝叶斯收缩。
+// - minmax：传统线性拉伸，仅供对照。
 //
-// 模型名跨榜对齐：先查 config/model_aliases.json 里的别名表（处理不同榜单命名词序/缩写
-// 不一致的情况，比如 "Astra 6.2 (max)" 和 "GPT-6.2 Astra (Codex)" 其实是同一个模型），
-// 查不到再退回内置的自动归一化规则（小写化 + 去括号 + 去标点）。
-// 主表格里模型名一律显示「干净」的名字（不带档位/Agent 后缀），同一个模型在某个榜单下
-// 测过多个档位/Agent（比如 low/high/max，或 Codex/Claude Code）时，主表格那一格显示
-// 测到的最高分。点模型名左边的展开箭头，看到的是参考 ModelDial「实测档位」表的结构：
-// 按档位分组（跨所有榜单，取每个档位下各榜单的最高分），一个档位一行、一个综合分
-// （跟主列同一把 Z-Score 尺子），不是摊开成一堆各榜单自己单位不同的原始分堆在一起看。
-//
-// 列顺序参考 781316853/llm-benchmark 的布局：综合分紧跟在模型名后面（一眼就看到谁强），
-// 各榜单明细排中间，覆盖榜单数放最后——越靠前的信息越重要，覆盖率不是最重要的。
+// 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
+// 再查 config/model_aliases.json。主行只显示干净模型名，分数取该模型全部推理档位中的最高分。
+// 展开面板只展示标准化后的 reasoning effort，不展示 harness / 日期 / 参数量。
 
-const STORAGE_KEY = "benchmix_state_v1";
+const STORAGE_KEY = "benchmix_state_v2";
+
+const EFFORT_CANON = {
+  none: "none",
+  minimal: "minimal",
+  min: "minimal",
+  low: "low",
+  medium: "medium",
+  med: "medium",
+  high: "high",
+  xhigh: "xhigh",
+  "x-high": "xhigh",
+  extrahigh: "xhigh",
+  extra: "xhigh",
+  max: "max",
+  ultra: "ultra",
+  persistent: "persistent",
+};
+
+const PRESETS = {
+  balanced: {
+    label: "均衡全能",
+    weights: {
+      terminal_bench_41: 12,
+      frontiercode_2_0: 12,
+      swesweep: 10,
+      modeldial_coding: 11,
+      hle_diamond: 13,
+      terminal_bench_science_01: 11,
+      zhizhi: 10,
+      octathlon: 14,
+      agent_arena: 13,
+      arenaofbias_curated: 11,
+    },
+  },
+  coding: {
+    label: "纯编程 Agent",
+    weights: {
+      terminal_bench_41: 18,
+      frontiercode_2_0: 18,
+      swesweep: 16,
+      modeldial_coding: 16,
+      hle_diamond: 3,
+      terminal_bench_science_01: 3,
+      zhizhi: 3,
+      octathlon: 6,
+      agent_arena: 4,
+      arenaofbias_curated: 3,
+    },
+  },
+  reasoning: {
+    label: "硬核推理",
+    weights: {
+      terminal_bench_41: 4,
+      frontiercode_2_0: 4,
+      swesweep: 3,
+      modeldial_coding: 3,
+      hle_diamond: 18,
+      terminal_bench_science_01: 16,
+      zhizhi: 16,
+      octathlon: 8,
+      agent_arena: 4,
+      arenaofbias_curated: 3,
+    },
+  },
+  community: {
+    label: "社区口碑",
+    weights: {
+      terminal_bench_41: 4,
+      frontiercode_2_0: 4,
+      swesweep: 3,
+      modeldial_coding: 3,
+      hle_diamond: 4,
+      terminal_bench_science_01: 3,
+      zhizhi: 3,
+      octathlon: 8,
+      agent_arena: 18,
+      arenaofbias_curated: 18,
+    },
+  },
+  equal: {
+    label: "等权十项",
+    weights: {
+      terminal_bench_41: 10,
+      frontiercode_2_0: 10,
+      swesweep: 10,
+      modeldial_coding: 10,
+      hle_diamond: 10,
+      terminal_bench_science_01: 10,
+      zhizhi: 10,
+      octathlon: 10,
+      agent_arena: 10,
+      arenaofbias_curated: 10,
+    },
+  },
+};
 
 let BENCHMARKS = [];
-let DATA = {}; // id -> {status, models: [{model, vendor, score, rank}]}
-let MODEL_ALIASES = {}; // 归一化后的 key -> 人类可读的标准显示名
+let DATA = {};
+let MODEL_ALIASES = {};
 
 let state = {
   weights: {},
@@ -31,8 +115,11 @@ let state = {
   sortKey: "composite",
   sortDir: "desc",
   method: "zscore",
-  expanded: {}, // canonicalKey -> true/false，是否展开档位明细
+  expanded: {},
   weightsPanelOpen: false,
+  penaltyEnabled: true,
+  minCoverage: 0,
+  preset: "balanced",
 };
 
 function clamp(v, lo, hi) {
@@ -74,43 +161,121 @@ function persistState() {
   }
 }
 
+function defaultWeight(bench) {
+  return PRESETS.balanced.weights[bench.id] ?? bench.default_weight ?? 10;
+}
+
 function initState() {
   const fromURL = loadStateFromURL();
   const fromStorage = loadStateFromStorage();
-  const base = fromURL || fromStorage || { weights: {}, enabled: {} };
-  state.weights = { ...base.weights };
-  state.enabled = { ...base.enabled };
+  const base = fromURL || fromStorage || {};
+  state.weights = { ...(base.weights || {}) };
+  state.enabled = { ...(base.enabled || {}) };
   state.method = base.method || "zscore";
   state.expanded = { ...(base.expanded || {}) };
+  state.penaltyEnabled = base.penaltyEnabled !== false;
+  state.minCoverage = Number(base.minCoverage) || 0;
+  state.preset = base.preset || "balanced";
+  state.weightsPanelOpen = Boolean(base.weightsPanelOpen);
   for (const b of BENCHMARKS) {
-    if (!(b.id in state.weights)) state.weights[b.id] = b.default_weight ?? 10;
+    if (!(b.id in state.weights)) state.weights[b.id] = defaultWeight(b);
     if (!(b.id in state.enabled)) state.enabled[b.id] = true;
   }
 }
 
-// --- 模型名归一化 + 别名表，用于跨榜单对齐同一模型 ---
+function normalizeEffort(value) {
+  if (value === null || value === undefined) return null;
+  let text = String(value).trim();
+  if (!text) return null;
+  text = text.replace(/,?\s*default fallback/gi, "").replace(/~?\s*estimated/gi, "").trim();
+  const key = text.toLowerCase().replace(/[\s_]+/g, "");
+  if (EFFORT_CANON[key]) return EFFORT_CANON[key];
+  const first = text.split(/[,/|]/)[0].trim().toLowerCase().replace(/[\s_]+/g, "");
+  return EFFORT_CANON[first] || null;
+}
+
+function extractEffortFromRow(row) {
+  const extraEffort = normalizeEffort(row && row.extra && row.extra.effort);
+  if (extraEffort) return extraEffort;
+  const raw = String((row && row.model) || "");
+  const matches = [...raw.matchAll(/\(([^)]*)\)/g)];
+  for (let i = matches.length - 1; i >= 0; i -= 1) {
+    const effort = normalizeEffort(matches[i][1]);
+    if (effort) return effort;
+  }
+  return null;
+}
+
+function canonicalizeName(name, vendor) {
+  let text = String(name || "");
+  text = text.replace(/\(([^)]*)\)/g, (_, inner) => {
+    const token = String(inner).trim();
+    if (normalizeEffort(token)) return " ";
+    if (/^\d{4}(\d{2})?(\d{2})?$/.test(token)) {
+      const date = token.length === 6 ? token.slice(2) : token;
+      return ` ${date} `;
+    }
+    if (/^\d+(\.\d+)?B(-A\d+(\.\d+)?B)?$/i.test(token) || /^(nvfp4|fp8|fp16|int8|int4)$/i.test(token)) {
+      return " ";
+    }
+    return ` ${token} `;
+  });
+  text = text.replace(/[_/]+/g, " ").replace(/\s+/g, " ").trim();
+
+  const deepseek = text.replace(/-/g, " ").match(/^DeepSeek\s*V?4\.1\s*Flash(?:\s*(?:20)?(\d{4}|\d{6}))?$/i);
+  if (deepseek) {
+    let date = deepseek[1] || "";
+    if (date.length === 6) date = date.slice(2);
+    text = "DeepSeek V4.1 Flash" + (date ? ` ${date}` : "");
+  } else {
+    const seed = text.replace(/-/g, " ").match(/^(?:Doubao\s*)?Seed\s*2\.1\s*Pro(?:\s*(?:20)?(\d{4}|\d{6}))?$/i);
+    if (seed) {
+      let date = seed[1] || "";
+      if (date.length === 6) date = date.slice(2);
+      text = "Seed 2.1 Pro" + (date ? ` ${date}` : "");
+    } else {
+      text = text.replace(/-/g, " ").replace(/\s+/g, " ").trim();
+    }
+  }
+
+  text = text.replace(/^GPT\s+(\d)/i, "GPT-$1");
+  if (/^(Fable|Opus|Sonnet|Haiku|Mythos)\s+/i.test(text) && !/^Claude\s+/i.test(text)) {
+    text = `Claude ${text}`;
+  }
+  const lower = text.toLowerCase();
+  const displayMap = {
+    "gemini helium": "Gemini 4 Helium",
+    "inkling small 2": "Inkling 2 Small",
+    "muse wonder": "Muse Wonder 1.0",
+    "amazon ergo": "Amazon Ergo 1.0",
+    ergo: "Amazon Ergo 1.0",
+    "nvidia nemotron 3 ultra": "Nemotron 3 Ultra",
+    "tencent hy4": "Hy4",
+    hy4: "Hy4",
+    "qwen 4 max": "Qwen4 Max",
+    beam: "Beam 1.0",
+  };
+  return displayMap[lower] || text;
+}
+
 function normalizeKey(name) {
   return String(name || "")
     .toLowerCase()
-    .replace(/\(.*?\)/g, "")
     .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "")
     .trim();
 }
 
-// 主表格展示用的"干净模型名"：去掉括号里的档位/Agent/回退策略后缀，多余空格收一下。
-// 不用于分组 key（分组 key 用 normalizeKey，逻辑一致但顺带去掉了所有标点）。
-function cleanDisplayName(name) {
-  const cleaned = String(name || "")
-    .replace(/\(.*?\)/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return cleaned || String(name || "").trim();
+function resolveCanonicalName(rawName, vendor) {
+  const canonical = canonicalizeName(rawName, vendor);
+  const key = normalizeKey(canonical);
+  if (MODEL_ALIASES && MODEL_ALIASES[key]) return MODEL_ALIASES[key];
+  return canonical;
 }
 
-function resolveCanonicalName(rawName) {
-  const generic = normalizeKey(rawName);
-  if (MODEL_ALIASES && MODEL_ALIASES[generic]) return MODEL_ALIASES[generic];
-  return rawName;
+function effortRank(effort) {
+  const order = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
+  const idx = order.indexOf(effort);
+  return idx === -1 ? -1 : idx;
 }
 
 function buildUnifiedTable() {
@@ -120,24 +285,31 @@ function buildUnifiedTable() {
     if (!d || !Array.isArray(d.models)) continue;
     for (const row of d.models) {
       if (row.score === null || row.score === undefined) continue;
-      const canonicalDisplay = resolveCanonicalName(row.model);
+      const canonicalDisplay = resolveCanonicalName(row.model, row.vendor);
       const key = normalizeKey(canonicalDisplay);
       if (!key) continue;
       if (!registry.has(key)) {
         registry.set(key, {
-          displayName: cleanDisplayName(canonicalDisplay), // 主行永远干净，不带档位后缀
+          displayName: canonicalDisplay,
           vendor: row.vendor || "",
-          perBenchmark: {}, // b.id -> 最高分
-          perBenchmarkDetail: {}, // b.id -> [{raw, score}]，全部测过的档位（保留原始带后缀的名字）
+          perBenchmark: {},
+          perBenchmarkEffort: {},
+          perBenchmarkDetail: {},
         });
       }
       const entry = registry.get(key);
       if (!entry.vendor && row.vendor) entry.vendor = row.vendor;
+      const effort = extractEffortFromRow(row);
       if (!(b.id in entry.perBenchmark) || row.score > entry.perBenchmark[b.id]) {
         entry.perBenchmark[b.id] = row.score;
+        entry.perBenchmarkEffort[b.id] = effort;
       }
       if (!entry.perBenchmarkDetail[b.id]) entry.perBenchmarkDetail[b.id] = [];
-      entry.perBenchmarkDetail[b.id].push({ raw: row.model, score: row.score });
+      entry.perBenchmarkDetail[b.id].push({
+        raw: row.model,
+        score: row.score,
+        effort,
+      });
     }
   }
   for (const entry of registry.values()) {
@@ -183,8 +355,10 @@ function computeStatsByBenchmark(registry) {
   return stats;
 }
 
-// 把一组 {benchmarkId: rawScore} 按跟主综合分完全相同的公式（Z-Score 归一化 +
-// 贝叶斯收缩 / Min-Max）折算成一个综合分，用于效果展开面板。
+function currentLambda(totalActiveWeight) {
+  return state.penaltyEnabled ? totalActiveWeight * 0.125 : 0;
+}
+
 function compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda) {
   const method = state.method;
   let weightedSum = 0;
@@ -213,29 +387,15 @@ function compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda) {
   return { composite, coverage };
 }
 
-// 从一条原始记录名字里把"档位"摘出来（取最后一个括号里的内容，比如
-// "GPT-6.2 Astra (Codex)" -> "Codex"，"Astra 6.2 (max)" -> "max"）。
-// 不同榜单的"档位"其实可能是思考强度（max/high/xhigh）也可能是 Agent/Harness
-// （Codex/Claude Code），但站在"这个模型用这一种配置能打多少分"的角度，统一按
-// 这个标签分组是合理的——跟 ModelDial 的"实测档位"概念对应。
-function extractEffortLabel(raw) {
-  const matches = [...String(raw || "").matchAll(/\(([^)]*)\)/g)];
-  if (!matches.length) return "默认";
-  return matches[matches.length - 1][1].trim() || "默认";
-}
-
-// 按档位分组，对每个档位（跨所有榜单取该档位下各榜单的最高分）算一个综合分，
-// 效果等同于 ModelDial 的"实测档位"表：一个档位一行、一个综合分，不是摊开成
-// 一堆各榜单原始分。
 function computeEffortGroups(entry, enabledBenchmarks, stats, lambda) {
-  const effortMap = new Map(); // label -> { bid: score }
+  const effortMap = new Map();
   for (const b of enabledBenchmarks) {
     const detail = entry.perBenchmarkDetail[b.id];
     if (!detail) continue;
     for (const d of detail) {
-      const label = extractEffortLabel(d.raw);
-      if (!effortMap.has(label)) effortMap.set(label, {});
-      const g = effortMap.get(label);
+      if (!d.effort) continue;
+      if (!effortMap.has(d.effort)) effortMap.set(d.effort, {});
+      const g = effortMap.get(d.effort);
       if (!(b.id in g) || d.score > g[b.id]) g[b.id] = d.score;
     }
   }
@@ -244,8 +404,17 @@ function computeEffortGroups(entry, enabledBenchmarks, stats, lambda) {
     const { composite, coverage } = compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda);
     groups.push({ label, composite, coverage });
   }
-  groups.sort((a, b) => (b.composite ?? -Infinity) - (a.composite ?? -Infinity));
+  groups.sort((a, b) => effortRank(b.label) - effortRank(a.label) || (b.composite ?? -Infinity) - (a.composite ?? -Infinity));
   return groups;
+}
+
+function topEffortBadge(entry) {
+  let best = null;
+  for (const effort of Object.values(entry.perBenchmarkEffort || {})) {
+    if (!effort) continue;
+    if (!best || effortRank(effort) > effortRank(best)) best = effort;
+  }
+  return best;
 }
 
 function computeRows(registry, stats) {
@@ -253,7 +422,7 @@ function computeRows(registry, stats) {
   const enabledBenchmarks = BENCHMARKS.filter((b) => state.enabled[b.id]);
   let totalActiveWeight = 0;
   for (const b of enabledBenchmarks) totalActiveWeight += Number(state.weights[b.id]) || 0;
-  const lambda = totalActiveWeight * 0.125;
+  const lambda = currentLambda(totalActiveWeight);
 
   const rows = [];
   for (const [key, entry] of registry.entries()) {
@@ -297,10 +466,11 @@ function computeRows(registry, stats) {
       coverage,
       composite,
       effortGroups,
-      hasMultipleEfforts: effortGroups.length > 1,
+      topEffort: topEffortBadge(entry),
+      hasMultipleEfforts: effortGroups.length >= 2,
     });
   }
-  return rows;
+  return rows.filter((r) => r.coverage >= (Number(state.minCoverage) || 0));
 }
 
 function sortRows(rows) {
@@ -335,6 +505,36 @@ function statusInfo(status) {
   return { cls: "status-error", label: "抓取失败" };
 }
 
+function applyPreset(presetId) {
+  const preset = PRESETS[presetId];
+  if (!preset) return;
+  state.preset = presetId;
+  for (const b of BENCHMARKS) {
+    state.weights[b.id] = preset.weights[b.id] ?? defaultWeight(b);
+    state.enabled[b.id] = true;
+  }
+}
+
+function renderPresetBar() {
+  const bar = document.getElementById("preset-bar");
+  if (!bar) return;
+  bar.innerHTML = Object.entries(PRESETS)
+    .map(
+      ([id, preset]) =>
+        `<button class="pill-btn preset-btn${state.preset === id ? " preset-active" : ""}" data-preset="${id}">${preset.label}</button>`
+    )
+    .join("");
+  bar.querySelectorAll(".preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyPreset(btn.dataset.preset);
+      persistState();
+      renderPanel();
+      renderTable();
+      renderPresetBar();
+    });
+  });
+}
+
 function renderPanel() {
   const panel = document.getElementById("bench-list");
   panel.innerHTML = "";
@@ -365,8 +565,10 @@ function renderPanel() {
     el.addEventListener("input", (e) => {
       const id = e.target.dataset.id;
       state.weights[id] = Number(e.target.value);
+      state.preset = "custom";
       document.getElementById(`weight-val-${id}`).textContent = e.target.value;
       persistState();
+      renderPresetBar();
       renderTable();
     });
   });
@@ -382,11 +584,35 @@ function renderPanel() {
   const methodSelect = document.getElementById("method-select");
   if (methodSelect) {
     methodSelect.value = state.method;
-    methodSelect.addEventListener("change", (e) => {
+    methodSelect.onchange = (e) => {
       state.method = e.target.value;
       persistState();
       renderTable();
-    });
+    };
+  }
+
+  const penaltyToggle = document.getElementById("penalty-toggle");
+  if (penaltyToggle) {
+    penaltyToggle.checked = state.penaltyEnabled;
+    penaltyToggle.onchange = (e) => {
+      state.penaltyEnabled = e.target.checked;
+      persistState();
+      renderTable();
+    };
+  }
+
+  const coverageSlider = document.getElementById("coverage-slider");
+  const coverageValue = document.getElementById("coverage-val");
+  if (coverageSlider) {
+    coverageSlider.max = String(BENCHMARKS.length);
+    coverageSlider.value = String(state.minCoverage || 0);
+    if (coverageValue) coverageValue.textContent = String(state.minCoverage || 0);
+    coverageSlider.oninput = (e) => {
+      state.minCoverage = Number(e.target.value);
+      if (coverageValue) coverageValue.textContent = String(state.minCoverage);
+      persistState();
+      renderTable();
+    };
   }
 }
 
@@ -400,15 +626,14 @@ function setupWeightsToggle() {
   applyOpenState();
   toggleBtn.addEventListener("click", () => {
     state.weightsPanelOpen = !state.weightsPanelOpen;
+    persistState();
     applyOpenState();
   });
 }
 
-// 展开面板：参考 ModelDial 的「实测档位」表——按档位分组，一个档位一行、
-// 一个综合分，不是摊开成一堆各榜单自己单位不同的原始分。
 function renderDetailRow(row, colCount) {
-  if (!row.effortGroups || !row.effortGroups.length) {
-    return `<tr class="detail-row"><td colspan="${colCount}">（只测过一个档位，主行已经是最高分）</td></tr>`;
+  if (!row.effortGroups || row.effortGroups.length < 2) {
+    return `<tr class="detail-row"><td colspan="${colCount}">（只测过一个有效推理档位，主行已经是最高分）</td></tr>`;
   }
   const rowsHtml = row.effortGroups
     .map(
@@ -442,8 +667,6 @@ function renderTable() {
   const compositeLabel = state.method === "minmax" ? "综合分（Min-Max）" : "综合分（Z-Score）";
   const colCount = 3 + enabledBenchmarks.length;
 
-  // 列顺序参考 781316853/llm-benchmark 的布局：综合分紧跟在模型名后面（一眼就看到谁强），
-  // 各榜单明细排中间，覆盖榜单数（命中率）放最后——不是越靠前越重要的信息。
   const thead = document.getElementById("thead-row");
   thead.innerHTML = `
     <th data-sort="name">模型</th>
@@ -467,7 +690,7 @@ function renderTable() {
 
   const tbody = document.getElementById("tbody");
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="${colCount}">还没有数据——可能是 GitHub Actions 的 Refresh benchmark data 还没跑过，去 Actions 里手动 Run workflow 一次。</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${colCount}">没有符合当前过滤条件的模型。</td></tr>`;
   } else {
     tbody.innerHTML = rows
       .map((r) => {
@@ -482,9 +705,10 @@ function renderTable() {
           ? `<span class="expand-toggle" data-key="${r.key}">${state.expanded[r.key] ? "▾" : "▸"}</span>`
           : `<span class="expand-toggle placeholder"></span>`;
         const compositePct = r.composite === null ? 0 : clamp(r.composite, 0, 100);
+        const effortBadge = r.topEffort ? `<span class="effort-badge">${r.topEffort}</span>` : "";
         const mainRow = `
           <tr>
-            <td class="model-name">${expandToggle}${r.displayName}<span class="vendor-tag">${r.vendor}</span></td>
+            <td class="model-name">${expandToggle}${r.displayName}${effortBadge}<span class="vendor-tag">${r.vendor}</span></td>
             <td class="composite-cell">
               <span class="score-bar"><span class="score-bar-fill" style="width:${compositePct}%"></span></span>
               ${fmt(r.composite)}
@@ -539,6 +763,7 @@ async function main() {
   initState();
   document.getElementById("bench-count").textContent = BENCHMARKS.length;
   await Promise.all([loadAllData(), loadModelAliases()]);
+  renderPresetBar();
   renderPanel();
   renderTable();
   setupWeightsToggle();

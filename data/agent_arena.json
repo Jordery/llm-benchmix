@@ -1,0 +1,1023 @@
+{
+  "id": "agent_arena",
+  "name": "Agent Arena Index",
+  "source_url": "https://arena.ai/leaderboard/agent",
+  "fetched_at": "2026-12-19T16:49:20Z",
+  "status": "ok",
+  "models": [
+    {
+      "model": "Claude Fable 5.2",
+      "vendor": "Anthropic",
+      "score": 1448.4,
+      "rank": 1,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.3463308613578665,
+        "session_count": 15564.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6.3 Astra",
+      "vendor": "OpenAI",
+      "score": 1395.8,
+      "rank": 2,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.2937238677997259,
+        "session_count": 9309.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "vendor": "Anthropic",
+      "score": 1377.57,
+      "rank": 3,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.2754998902311716,
+        "session_count": 11163.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Gemini 4 Neon",
+      "vendor": "Google",
+      "score": 1342.12,
+      "rank": 4,
+      "extra": {
+        "effort": "xhigh",
+        "source": "huggingface-latest",
+        "ips_score": 0.24004560860151722,
+        "session_count": 15775.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Gemini 4 Carbon",
+      "vendor": "Google",
+      "score": 1314.27,
+      "rank": 5,
+      "extra": {
+        "effort": "high",
+        "source": "huggingface-latest",
+        "ips_score": 0.21219795127767288,
+        "session_count": 65446.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6.3 Astra",
+      "vendor": "OpenAI",
+      "score": 1313.48,
+      "rank": 6,
+      "extra": {
+        "effort": "medium",
+        "source": "huggingface-latest",
+        "ips_score": 0.21140420992946068,
+        "session_count": 5874.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "vendor": "Anthropic",
+      "score": 1288.56,
+      "rank": 7,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.18648506403732235,
+        "session_count": 6902.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "vendor": "Anthropic",
+      "score": 1286.04,
+      "rank": 8,
+      "extra": {
+        "effort": "high",
+        "source": "huggingface-latest",
+        "ips_score": 0.18397011402177596,
+        "session_count": 22418.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Gemini 4 Helium",
+      "vendor": "Google",
+      "score": 1284.86,
+      "rank": 9,
+      "extra": {
+        "effort": "xhigh",
+        "source": "huggingface-latest",
+        "ips_score": 0.18278776101302532,
+        "session_count": 8115.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Gemini 4 Hydrogen",
+      "vendor": "Google",
+      "score": 1265.06,
+      "rank": 10,
+      "extra": {
+        "effort": "xhigh",
+        "source": "huggingface-latest",
+        "ips_score": 0.16298623325132655,
+        "session_count": 18162.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "OpenAI",
+      "score": 1260.39,
+      "rank": 11,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.15831343540880666,
+        "session_count": 12600.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Claude Fable 5.1",
+      "vendor": "Anthropic",
+      "score": 1259.5,
+      "rank": 12,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.157424014020803,
+        "session_count": 12155.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6.2 Astra",
+      "vendor": "OpenAI",
+      "score": 1246.72,
+      "rank": 13,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.14464591106592758,
+        "session_count": 13162.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "score": 1234.2,
+      "rank": 14,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.1321314536955319,
+        "session_count": 34872.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6.1 Sol",
+      "vendor": "OpenAI",
+      "score": 1233.0,
+      "rank": 15,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.13092656135416608,
+        "session_count": 29914.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "vendor": "Anthropic",
+      "score": 1229.79,
+      "rank": 16,
+      "extra": {
+        "effort": "high",
+        "source": "huggingface-latest",
+        "ips_score": 0.1277145350462177,
+        "session_count": 9867.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Gemini 4 Argon",
+      "vendor": "Google",
+      "score": 1227.74,
+      "rank": 17,
+      "extra": {
+        "effort": "high",
+        "source": "huggingface-latest",
+        "ips_score": 0.1256672091628174,
+        "session_count": 43873.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6.2 Sol",
+      "vendor": "OpenAI",
+      "score": 1219.85,
+      "rank": 18,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.11777665317479573,
+        "session_count": 11949.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "MiniMax M4",
+      "vendor": "MiniMax",
+      "score": 1211.61,
+      "rank": 19,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": 0.10953563779766796,
+        "session_count": 21478.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6.1 Sol",
+      "vendor": "OpenAI",
+      "score": 1204.88,
+      "rank": 20,
+      "extra": {
+        "effort": "medium",
+        "source": "huggingface-latest",
+        "ips_score": 0.10281082939593196,
+        "session_count": 29493.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Claude Opus 5",
+      "vendor": "Anthropic",
+      "score": 1200.65,
+      "rank": 21,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.0985755298291594,
+        "session_count": 19853.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Claude Fable 5",
+      "vendor": "Anthropic",
+      "score": 1183.06,
+      "rank": 22,
+      "extra": {
+        "effort": "high",
+        "source": "huggingface-latest",
+        "ips_score": 0.08099015729074051,
+        "session_count": 32071.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6 Sol",
+      "vendor": "OpenAI",
+      "score": 1178.67,
+      "rank": 23,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.076600276669341,
+        "session_count": 11900.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Qwen4 Max",
+      "vendor": "Alibaba",
+      "score": 1165.98,
+      "rank": 24,
+      "extra": {
+        "effort": "xhigh",
+        "source": "huggingface-latest",
+        "ips_score": 0.06390413199899143,
+        "session_count": 16377.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "score": 1164.18,
+      "rank": 25,
+      "extra": {
+        "effort": "medium",
+        "source": "huggingface-latest",
+        "ips_score": 0.062110949293964095,
+        "session_count": 102912.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Mistral 5 Flash",
+      "vendor": "Mistral AI",
+      "score": 1161.96,
+      "rank": 26,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.059890868303024335,
+        "session_count": 4198.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Kimi K3.1 Pro",
+      "vendor": "Moonshot AI",
+      "score": 1156.78,
+      "rank": 27,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.05470614937354221,
+        "session_count": 22755.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1214",
+      "vendor": "DeepSeek",
+      "score": 1155.58,
+      "rank": 28,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.05350894911043772,
+        "session_count": 16701.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Hy4",
+      "vendor": "Tencent",
+      "score": 1146.12,
+      "rank": 29,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": 0.04404701713186834,
+        "session_count": 40117.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-5.6 Sol",
+      "vendor": "OpenAI",
+      "score": 1141.94,
+      "rank": 30,
+      "extra": {
+        "effort": "xhigh",
+        "source": "huggingface-latest",
+        "ips_score": 0.039870974612596845,
+        "session_count": 30160.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GLM 5.4",
+      "vendor": "Z.ai",
+      "score": 1135.66,
+      "rank": 31,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.03358597730677545,
+        "session_count": 9097.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Muse Wonder 1.0",
+      "vendor": "Meta",
+      "score": 1117.88,
+      "rank": 32,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.015804976725923667,
+        "session_count": 15126.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Muse Spark 1.3",
+      "vendor": "Meta",
+      "score": 1115.33,
+      "rank": 33,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.013254572619552414,
+        "session_count": 63147.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Muse Ember 1.1",
+      "vendor": "Meta",
+      "score": 1112.69,
+      "rank": 34,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.010620379559221868,
+        "session_count": 14863.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Gemini 3.8 Flash",
+      "vendor": "Google",
+      "score": 1106.96,
+      "rank": 35,
+      "extra": {
+        "effort": "high",
+        "source": "huggingface-latest",
+        "ips_score": 0.004885485868117514,
+        "session_count": 39834.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "MiMo V2.6 Pro",
+      "vendor": "Xiaomi",
+      "score": 1106.53,
+      "rank": 36,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": 0.004460914185068183,
+        "session_count": 76914.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Inkling 2 Small",
+      "vendor": "Thinking Machines Lab",
+      "score": 1102.62,
+      "rank": 37,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": 0.0005461168063167457,
+        "session_count": 51544.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1017",
+      "vendor": "DeepSeek",
+      "score": 1102.54,
+      "rank": 38,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": 0.00046823068152718786,
+        "session_count": 166487.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Claude Haiku 5.5",
+      "vendor": "Anthropic",
+      "score": 1101.7,
+      "rank": 39,
+      "extra": {
+        "effort": "high",
+        "source": "huggingface-latest",
+        "ips_score": -0.00037557158032885946,
+        "session_count": 31388.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Grok 4.7",
+      "vendor": "xAI",
+      "score": 1101.5,
+      "rank": 40,
+      "extra": {
+        "effort": "xhigh",
+        "source": "huggingface-latest",
+        "ips_score": -0.0005737944332260138,
+        "session_count": 14820.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Qwen3.8 Max",
+      "vendor": "Alibaba",
+      "score": 1099.19,
+      "rank": 41,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.002879722373109757,
+        "session_count": 62892.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Kimi K3",
+      "vendor": "Moonshot AI",
+      "score": 1099.08,
+      "rank": 42,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": -0.0029908323717552886,
+        "session_count": 107162.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Muse Ember 1.0",
+      "vendor": "Meta",
+      "score": 1098.09,
+      "rank": 43,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": -0.003982035643375122,
+        "session_count": 245162.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GLM 5.3",
+      "vendor": "Z.ai",
+      "score": 1098.05,
+      "rank": 44,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": -0.004020015370213549,
+        "session_count": 65213.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5",
+      "vendor": "Anthropic",
+      "score": 1095.61,
+      "rank": 45,
+      "extra": {
+        "effort": "high",
+        "source": "huggingface-latest",
+        "ips_score": -0.006462985200511521,
+        "session_count": 25722.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "score": 1090.91,
+      "rank": 46,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": -0.011159204403727878,
+        "session_count": 279525.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "MiMo V2.6 Flash",
+      "vendor": "Xiaomi",
+      "score": 1090.47,
+      "rank": 47,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.011604360643045937,
+        "session_count": 126261.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Qwen4 35B A3B",
+      "vendor": "Alibaba",
+      "score": 1089.69,
+      "rank": 48,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.012386415280597684,
+        "session_count": 9454.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GLM 5.2",
+      "vendor": "Z.ai",
+      "score": 1083.95,
+      "rank": 49,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": -0.01812016784346094,
+        "session_count": 58079.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Amazon Ergo 1.0",
+      "vendor": "Amazon",
+      "score": 1083.24,
+      "rank": 50,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.018834495464344132,
+        "session_count": 16958.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Grok 4.6",
+      "vendor": "xAI",
+      "score": 1077.96,
+      "rank": 51,
+      "extra": {
+        "effort": "xhigh",
+        "source": "huggingface-latest",
+        "ips_score": -0.024110955305921476,
+        "session_count": 21812.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-5.6 Terra",
+      "vendor": "OpenAI",
+      "score": 1066.87,
+      "rank": 52,
+      "extra": {
+        "effort": "xhigh",
+        "source": "huggingface-latest",
+        "ips_score": -0.03520137761803801,
+        "session_count": 34823.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Mistral 5 Nano",
+      "vendor": "Mistral AI",
+      "score": 1064.04,
+      "rank": 53,
+      "extra": {
+        "effort": "max",
+        "source": "huggingface-latest",
+        "ips_score": -0.03803129093790832,
+        "session_count": 4304.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GLM 5.3 Flash",
+      "vendor": "Z.ai",
+      "score": 1063.59,
+      "rank": 54,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.03848512864218534,
+        "session_count": 73936.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Hy4 Flash",
+      "vendor": "Tencent",
+      "score": 1056.94,
+      "rank": 55,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.04513292775663563,
+        "session_count": 14137.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "score": 1049.69,
+      "rank": 56,
+      "extra": {
+        "effort": "medium",
+        "source": "huggingface-latest",
+        "ips_score": -0.052378126376737506,
+        "session_count": 241509.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Qwen3.8 Flash Next",
+      "vendor": "Alibaba",
+      "score": 1049.46,
+      "rank": 57,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.05260947343502597,
+        "session_count": 77286.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Gemini 3.7 Flash",
+      "vendor": "Google",
+      "score": 1048.41,
+      "rank": 58,
+      "extra": {
+        "effort": "high",
+        "source": "huggingface-latest",
+        "ips_score": -0.0536614074354456,
+        "session_count": 45394.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "MiniMax M3.1 Flash",
+      "vendor": "MiniMax",
+      "score": 1045.78,
+      "rank": 59,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.05629713826950216,
+        "session_count": 15007.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Step 5 Preview",
+      "vendor": "StepFun",
+      "score": 1044.24,
+      "rank": 60,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.05783045013702256,
+        "session_count": 13516.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Qwen3.8 27B",
+      "vendor": "Alibaba",
+      "score": 1037.53,
+      "rank": 61,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.06454471874941654,
+        "session_count": 45898.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Mistral Large 4",
+      "vendor": "Mistral AI",
+      "score": 1016.42,
+      "rank": 62,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.08565753440504068,
+        "session_count": 7468.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "score": 1016.05,
+      "rank": 63,
+      "extra": {
+        "effort": "low",
+        "source": "huggingface-latest",
+        "ips_score": -0.08602340192147051,
+        "session_count": 117040.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Gemini 3.1 Pro Preview",
+      "vendor": "Google",
+      "score": 1010.39,
+      "rank": 64,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.09168432958200437,
+        "session_count": 46407.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Inkling 2 Mini",
+      "vendor": "Thinking Machines Lab",
+      "score": 1003.11,
+      "rank": 65,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.09895889803134789,
+        "session_count": 11827.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Hy3",
+      "vendor": "Tencent",
+      "score": 1000.67,
+      "rank": 66,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.10139805562909515,
+        "session_count": 34928.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Muse Spark 1.2",
+      "vendor": "Meta",
+      "score": 978.37,
+      "rank": 67,
+      "extra": {
+        "effort": "xhigh",
+        "source": "huggingface-latest",
+        "ips_score": -0.12370264179675822,
+        "session_count": 40802.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Qwen3.7 Max",
+      "vendor": "Alibaba",
+      "score": 971.58,
+      "rank": 68,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.13048854053572365,
+        "session_count": 26511.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Beam 1.0 501B A23B",
+      "vendor": "Reflection",
+      "score": 967.34,
+      "rank": 69,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.134736226162037,
+        "session_count": 9582.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Qwen3.7 Plus",
+      "vendor": "Alibaba",
+      "score": 961.63,
+      "rank": 70,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.1404445045238969,
+        "session_count": 15873.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "MiniMax M3",
+      "vendor": "MiniMax",
+      "score": 948.55,
+      "rank": 71,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.15352040620834817,
+        "session_count": 27970.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Spark X2.6",
+      "vendor": "Synlan",
+      "score": 936.39,
+      "rank": 72,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.1656803721020249,
+        "session_count": 21700.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Mistral Medium 3.5",
+      "vendor": "Mistral AI",
+      "score": 910.7,
+      "rank": 73,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.19137222960949327,
+        "session_count": 9691.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "NVIDIA Nemotron 3.5 Super VL 120B A12B",
+      "vendor": "NVIDIA",
+      "score": 880.47,
+      "rank": 74,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.22160081656228436,
+        "session_count": 53835.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Nemotron 3 Ultra",
+      "vendor": "NVIDIA",
+      "score": 863.62,
+      "rank": 75,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.23845677666786358,
+        "session_count": 5823.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Solar Pro 4",
+      "vendor": "Upstage",
+      "score": 807.31,
+      "rank": 76,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.2947655146756208,
+        "session_count": 8735.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Inkling",
+      "vendor": "Thinking Machines Lab",
+      "score": 798.72,
+      "rank": 77,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.3033478565226398,
+        "session_count": 24996.0,
+        "publish_date": "2026-12-18"
+      }
+    },
+    {
+      "model": "Inkling Small",
+      "vendor": "Thinking Machines Lab",
+      "score": 780.77,
+      "rank": 78,
+      "extra": {
+        "effort": null,
+        "source": "huggingface-latest",
+        "ips_score": -0.32129904656374697,
+        "session_count": 10553.0,
+        "publish_date": "2026-12-18"
+      }
+    }
+  ]
+}
