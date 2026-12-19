@@ -336,21 +336,7 @@ tbody tr:hover td.model-name { background: #faf9fd; }
 .cell-score { font-variant-numeric: tabular-nums; }
 .cell-score.missing { color: #c9c6d4; }
 
-/* 综合分：数字 + 一截迷你横向分数条，直观对比谁更高 */
-.composite-cell { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--accent); }
-.score-bar {
-  width: 56px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  overflow: hidden;
-  flex: none;
-}
-.score-bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), #a855f7);
-}
+.composite-cell { font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
 
 /* 展开/收起某个模型全部测过的档位明细 */
 .expand-toggle {

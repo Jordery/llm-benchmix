@@ -980,7 +980,6 @@ function renderTable() {
         const expandToggle = r.hasMultipleEfforts
           ? `<span class="expand-toggle" data-key="${r.key}">${state.expanded[r.key] ? "▾" : "▸"}</span>`
           : `<span class="expand-toggle placeholder"></span>`;
-        const compositePct = r.composite === null ? 0 : clamp(r.composite, 0, 100);
         const badgeCls =
           r.winningEffort === UNLABELED_EFFORT
             ? "effort-badge effort-badge-unlabeled"
@@ -989,10 +988,7 @@ function renderTable() {
         const mainRow = `
           <tr class="model-main-row" data-key="${r.key}" data-effort="${r.winningEffort}">
             <td class="model-name">${expandToggle}${r.displayName}${effortBadge}<span class="vendor-tag">${r.vendor}</span></td>
-            <td class="composite-cell">
-              <span class="score-bar"><span class="score-bar-fill" style="width:${compositePct}%"></span></span>
-              ${fmt(r.composite)}
-            </td>
+            <td class="composite-cell">${fmt(r.composite)}</td>
             ${cells}
             <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
           </tr>
