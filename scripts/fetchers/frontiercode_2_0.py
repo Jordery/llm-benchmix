@@ -1,40 +1,53 @@
-"""FrontierCode 2.0 抓取脚本（通过 llm-stats.com 聚合页）。"""
-from bs4 import BeautifulSoup
+"""FrontierCode 2.0 抓取脚本 —— 直接读取 Cognition 官方自己的 JSON 数据。
 
-from scripts.common import fetch_text, find_table_near_text, parse_html_table, to_float
+官方接口 https://cognition.com/data/frontier-code-2.0/data.json 本身就是公开可访问的，
+结构是给前端图表用的：{models, efforts, data: {model: {effort: {"main": {...}}}}}。
+这里对每个模型取它所有测过的推理档位里 main 子集分数最高的那一档，
+与 Cognition 官方榜单页「各推理档位最优」的口径一致。
+"""
+from scripts.common import fetch_json
 
-PAGE_URL = "https://llm-stats.com/benchmarks/frontiercode-2.0"
+DATA_URL = "https://cognition.com/data/frontier-code-2.0/data.json"
 
 
 def fetch() -> list[dict]:
-    html = fetch_text(PAGE_URL)
-    soup = BeautifulSoup(html, "lxml")
+    payload = fetch_json(DATA_URL)
+    models = payload.get("models", [])
+    efforts_map = payload.get("efforts", {})
+    data = payload.get("data", {})
+    harness_map = payload.get("harness", {})
 
-    table = find_table_near_text(soup, "Leaderboard") or soup.find("table")
-    if table is None:
-        raise RuntimeError("页面结构变化，没找到榜单表格")
-
-    rows = parse_html_table(table)
     out = []
-    for row in rows[1:]:
-        if len(row) < 2:
+    for model in models:
+        efforts = efforts_map.get(model, [])
+        best_score = None
+        best_effort = None
+        for effort in efforts:
+            main = data.get(model, {}).get(effort, {}).get("main")
+            if not main:
+                continue
+            score = main.get("new_score")
+            if score is None:
+                continue
+            score_pct = score * 100
+            if best_score is None or score_pct > best_score:
+                best_score = score_pct
+                best_effort = effort
+        if best_score is None:
             continue
-        rank = to_float(row[0])
-        if rank is None:
-            continue
-        model_cell = row[1]
-        score = None
-        for cell in row[2:]:
-            score = to_float(cell)
-            if score is not None:
-                break
         out.append({
-            "model": model_cell,
+            "model": model,
             "vendor": "",
-            "score": score,  # 可能为 None（表格里有的行分数未公开），前端会跳过
-            "rank": int(rank),
-            "extra": {},
+            "score": round(best_score, 2),
+            "rank": None,
+            "extra": {
+                "effort": best_effort,
+                "harness": harness_map.get(model),
+            },
         })
     if not out:
-        raise RuntimeError("解析到 0 条记录，可能是页面结构变化")
+        raise RuntimeError("解析到 0 条记录，官方数据结构可能变了")
+    out.sort(key=lambda r: r["score"], reverse=True)
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
     return out

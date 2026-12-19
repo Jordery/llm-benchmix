@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -96,8 +97,6 @@ def find_table_near_text(soup, *needles: str):
     """在页面里找包含某些关键字的标题/段落，返回其后紧跟的第一个 <table>。
     用于从 bs4 解析的 HTML 里定位目标榜单表格（当页面里有多张表格时）。
     """
-    import re
-
     for needle in needles:
         pattern = re.compile(re.escape(needle), re.IGNORECASE)
         node = soup.find(string=pattern)
@@ -116,3 +115,30 @@ def parse_html_table(table) -> list[list[str]]:
         cells = tr.find_all(["th", "td"])
         rows.append([c.get_text(" ", strip=True) for c in cells])
     return [r for r in rows if any(r)]
+
+
+_SQ_STRING_RE = re.compile(r"'(?:\\.|[^'\\])*'")
+
+
+def _js_single_quoted_to_json(body: str) -> str:
+    def _convert(m: re.Match) -> str:
+        inner = m.group(0)[1:-1]
+        inner = inner.replace('\\"', '\u0000').replace('"', '\\"').replace('\u0000', '\\"')
+        inner = inner.replace("\\'", "'")
+        return '"' + inner + '"'
+    return _SQ_STRING_RE.sub(_convert, body)
+
+
+def fetch_js_object(url: str, var_name: str):
+    """抓取形如 `window.VAR_NAME = {...};` 的 JS 数据文件，解析成 Python 对象。
+
+    主要用于直接复用 781316853/llm-benchmark 仓库里那些预先清洗/去重好的数据文件
+    （单引号 JS 对象字面量，字段名也是单引号字符串，整行 // 注释）。
+    """
+    text = fetch_text(url)
+    text = "\n".join(line for line in text.splitlines() if not line.strip().startswith("//"))
+    pattern = re.compile(r"window\." + re.escape(var_name) + r"\s*=\s*(\{.*\})\s*;?\s*$", re.DOTALL)
+    match = pattern.search(text)
+    if not match:
+        raise RuntimeError(f"没能在文件里定位到 window.{var_name} = {{...}} 赋值语句")
+    return json.loads(_js_single_quoted_to_json(match.group(1)))

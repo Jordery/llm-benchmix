@@ -1,42 +1,21 @@
 """HLE-Diamond 抓取脚本 —— 直接复用 781316853/llm-benchmark 仓库每日刷新的聚合数据。
 
 该仓库自己已经做了一轮很完整的多源聚合与优先级合并（主源 benchlm.ai 的 HLE-Diamond
-专属页 + datalearner 转录 + Artificial Analysis 独立复测补缺，约 120+ 个模型/配置），
-直接读取它每日更新的 data/hle_diamond.js 比我们自己重新抓那几个源更省事也更全。
-"""
-import json
-import re
+专属页 + datalearner 转录 + Artificial Analysis 独立复测补缺，约 120+ 个模型/配置）。
 
-from scripts.common import fetch_text
+⚠️ 已知局限（讨论见 README「致谢」附近的 issue /  PR）：benchlm(CAIS 官方口径) 与
+AA/DataLearner 补缺条目之间存在约 5~6 分的系统性口径差（harness、判分模型不同），
+混合聚合后可能出现「未上官方榜但补缺口径宽松的模型」反超「官方榜模型」的情况。
+如果后续切换为单一口径源（如直接只用 benchlm.ai 的官方镜像表），改这个文件即可。
+"""
+from scripts.common import fetch_js_object
 
 RAW_URL = "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/hle_diamond.js"
-
-_ASSIGN_RE = re.compile(r"window\.HLE_DIAMOND\s*=\s*(\{.*\})\s*;?\s*$", re.DOTALL)
-_SQ_STRING_RE = re.compile(r"'(?:\\.|[^'\\])*'")
-
-
-def _js_object_to_json(text: str) -> str:
-    """把该文件里那种单引号 JS 对象字面量转成标准 JSON 文本。"""
-    # 去掉整行注释（// 开头的说明行）
-    text = "\n".join(line for line in text.splitlines() if not line.strip().startswith("//"))
-
-    match = _ASSIGN_RE.search(text)
-    if not match:
-        raise RuntimeError("没能在文件里定位到 window.HLE_DIAMOND = {...} 赋值语句")
-    body = match.group(1)
-
-    def _convert(m: re.Match) -> str:
-        inner = m.group(0)[1:-1]
-        inner = inner.replace('\\"', '\u0000').replace('"', '\\"').replace('\u0000', '\\"')
-        inner = inner.replace("\\'", "'")
-        return '"' + inner + '"'
-
-    return _SQ_STRING_RE.sub(_convert, body)
+VAR_NAME = "HLE_DIAMOND"
 
 
 def fetch() -> list[dict]:
-    raw = fetch_text(RAW_URL)
-    payload = json.loads(_js_object_to_json(raw))
+    payload = fetch_js_object(RAW_URL, VAR_NAME)
 
     out = []
     for m in payload.get("models", []):
