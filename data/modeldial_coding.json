@@ -1,0 +1,9 @@
+{
+  "id": "modeldial_coding",
+  "name": "ModelDial Coding",
+  "source_url": "https://modeldial.com/leaderboard/coding?axis=overall",
+  "fetched_at": "2026-12-19T11:09:55Z",
+  "status": "pending",
+  "models": [],
+  "note": "尚未运行过抓取脚本，先手动触发一次 GitHub Actions 的 Refresh benchmark data workflow，或本地跑 python scripts/run_all.py"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "hle_diamond",
+  "name": "HLE-Diamond",
+  "source_url": "https://labs.scale.com/leaderboard/hle-diamond",
+  "fetched_at": "2026-12-19T11:09:55Z",
+  "status": "pending",
+  "models": [],
+  "note": "尚未运行过抓取脚本，先手动触发一次 GitHub Actions 的 Refresh benchmark data workflow，或本地跑 python scripts/run_all.py"
+}
