@@ -12,8 +12,10 @@
 // 查不到再退回内置的自动归一化规则（小写化 + 去括号 + 去标点）。
 // 主表格里模型名一律显示「干净」的名字（不带档位/Agent 后缀），同一个模型在某个榜单下
 // 测过多个档位/Agent（比如 low/high/max，或 Codex/Claude Code）时，主表格那一格显示
-// 测到的最高分，点模型名左边的展开箭头才能看到全部测过的档位原始名称和分数
-// （参考 ModelDial 的「档位对比」交互：主行永远干净，细节藏在展开里）。
+// 测到的最高分，点模型名左边的展开箭头才能看到全部测过的档位。展开明细里展示的是换算
+// 成跟主列「综合分」同一把尺子（50=中位）的标准化分数，不是各榜单自己原始单位的数字
+// （HLE-Diamond 百分比、ModelDial 自己内部的大数字、AI十项全能又是另一套，直接堆在一起
+// 看没有意义），原始分弱化成小字带出来参考（参考 ModelDial 的「档位对比」交互）。
 //
 // 列顺序参考 781316853/llm-benchmark 的布局：综合分紧跟在模型名后面（一眼就看到谁强），
 // 各榜单明细排中间，覆盖榜单数放最后——越靠前的信息越重要，覆盖率不是最重要的。
@@ -339,12 +341,32 @@ function setupWeightsToggle() {
   });
 }
 
-function renderDetailRow(row, enabledBenchmarks, colCount) {
+// 把某个榜单下的一个原始分数，换算成跟主列"综合分"同一把尺子（50=全池中位，
+// 0~100）的标准化分数——展开明细里优先看的应该是这个"总分口径"下的数字，不是
+// 各榜单自己原始单位的数字（HLE-Diamond 是百分比，ModelDial 是自己内部的大数字，
+// AI十项全能又是另一套，堆在一起看毫无意义）。原始分还是带出来，但弱化成小字参考。
+function normalizedDisplayScore(rawScore, benchStats, method) {
+  if (!benchStats) return null;
+  if (method === "minmax") {
+    return benchStats.max > benchStats.min
+      ? ((rawScore - benchStats.min) / (benchStats.max - benchStats.min)) * 100
+      : 50;
+  }
+  const z = benchStats.sigma > 0 ? clamp((rawScore - benchStats.med) / benchStats.sigma, -3, 3) : 0;
+  return clamp(50 + 15 * z, 0, 100);
+}
+
+function renderDetailRow(row, enabledBenchmarks, colCount, stats) {
   const lines = [];
   for (const b of enabledBenchmarks) {
     const detail = row.perBenchmarkDetail[b.id];
     if (!detail || !detail.length) continue;
-    const parts = detail.map((d) => `${d.raw}：<b>${fmt(d.score)}</b>`).join(" · ");
+    const parts = detail
+      .map((d) => {
+        const norm = normalizedDisplayScore(d.score, stats[b.id], state.method);
+        return `${d.raw}：<b>${fmt(norm)}</b> <span class="detail-raw">(原始 ${fmt(d.score)})</span>`;
+      })
+      .join(" · ");
     lines.push(`<div class="detail-line"><span class="detail-bench-name">${b.name}</span>${parts}</div>`);
   }
   return `<tr class="detail-row"><td colspan="${colCount}">${lines.join("") || "（只测过一个档位）"}</td></tr>`;
@@ -409,7 +431,7 @@ function renderTable() {
             <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
           </tr>
         `;
-        const detailRow = state.expanded[r.key] ? renderDetailRow(r, enabledBenchmarks, colCount) : "";
+        const detailRow = state.expanded[r.key] ? renderDetailRow(r, enabledBenchmarks, colCount, stats) : "";
         return mainRow + detailRow;
       })
       .join("");
