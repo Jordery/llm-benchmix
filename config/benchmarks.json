@@ -36,28 +36,16 @@
     "notes": "直连 Artificial Analysis 官网解析页面内嵌的 Next.js RSC 数据流（单一口径，不混 benchlm/datalearner）"
   },
   {
-    "id": "zhizhi_logic",
-    "name": "致知·推理",
+    "id": "zhizhi",
+    "name": "致知｜llm2014 智力长期追踪",
     "category": "knowledge-reasoning",
-    "unit": "score",
-    "scale_hint": [0, 100],
-    "default_weight": 10,
-    "official_url": "https://llm2014.github.io/llm_benchmark/#category=logic&dataset=logic",
-    "scrape_url": "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/logic/",
-    "fetcher": "zhizhi_logic",
-    "notes": "直接读取 llm2014/llm_benchmark 仓库 docs/data/logic/ 最新月 CSV 的「中位分数」列，过滤 (low) 档位"
-  },
-  {
-    "id": "zhizhi_agentic",
-    "name": "致知·Agentic",
-    "category": "coding-agent",
     "unit": "percent",
     "scale_hint": [0, 100],
     "default_weight": 10,
-    "official_url": "https://llm2014.github.io/llm_benchmark/#category=code_v3&dataset=code_v3",
-    "scrape_url": "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/code_v3/",
-    "fetcher": "zhizhi_agentic",
-    "notes": "读取 docs/data/code_v3/ 最新月 CSV，字母档位量化 + 两向加性难度校正（抗跳过难任务刷分），映射到 Perfect=100 的百分制"
+    "official_url": "https://llm2014.github.io/llm_benchmark/",
+    "scrape_url": "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/",
+    "fetcher": "zhizhi",
+    "notes": "内部合成榜：推理(logic中位分)50% + Agentic(code_v3档位量化+两向加性难度校正)50%，仅对两边都有成绩的模型计算综合分"
   },
   {
     "id": "frontiercode_2_0",
