@@ -1,4 +1,3 @@
-"""BenchMix 抓取脚本共享工具函数。"""
 from __future__ import annotations
 
 import json
@@ -57,6 +56,37 @@ def fetch_json_post(url: str, json_body: dict, **kwargs):
     raise last_exc  # type: ignore[misc]
 
 
+def fetch_text_browser(url: str, **kwargs) -> str:
+    """用模拟 Chrome TLS 指纹的方式抓取页面（需要 curl_cffi）。
+
+    一些站点（artificialanalysis.ai 等）会对普通 Python requests 的 TLS 指纹（JA3）
+    做 Cloudflare 层拦截，返回 403。curl_cffi 的 impersonate="chrome" 会在 TLS 握手阶段
+    模拟真实 Chrome 的指纹，能绕开这类拦截，且不需要启动真实浏览器。
+    如果 curl_cffi 没装上（比如本地临时跑），自动退回普通 requests，不会直接挂掉。
+    """
+    try:
+        from curl_cffi import requests as cffi_requests  # type: ignore
+    except ImportError:
+        return fetch_text(url, **kwargs)
+
+    last_exc = None
+    for attempt in range(3):
+        try:
+            resp = cffi_requests.get(
+                url,
+                impersonate="chrome",
+                headers={"Accept-Language": "en-US,en;q=0.9", **HEADERS},
+                timeout=30,
+                **kwargs,
+            )
+            resp.raise_for_status()
+            return resp.text
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            time.sleep(2 * (attempt + 1))
+    raise last_exc  # type: ignore[misc]
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -66,7 +96,6 @@ def save_result(benchmark_id: str, name: str, source_url: str, models: list[dict
     """把一个榜单的抓取结果写到 data/<id>.json。失败时保留旧数据，只更新状态字段。"""
     os.makedirs(DATA_DIR, exist_ok=True)
     path = os.path.join(DATA_DIR, f"{benchmark_id}.json")
-
     payload = {
         "id": benchmark_id,
         "name": name,
@@ -77,7 +106,6 @@ def save_result(benchmark_id: str, name: str, source_url: str, models: list[dict
     }
     if error:
         payload["error"] = str(error)[:500]
-
     if status == "error" and os.path.exists(path):
         try:
             with open(path, "r", encoding="utf-8") as f:
@@ -86,10 +114,8 @@ def save_result(benchmark_id: str, name: str, source_url: str, models: list[dict
             payload["stale_since"] = old.get("fetched_at")
         except Exception:  # noqa: BLE001
             pass
-
     with open(path, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
-
     print(f"[{benchmark_id}] status={status} models={len(payload['models'])}", file=sys.stderr)
 
 
@@ -130,7 +156,6 @@ def parse_html_table(table) -> list[list[str]]:
 
 
 # --- 复用 781316853/llm-benchmark 预清洗数据文件（单引号 JS 对象字面量）---
-
 _SQ_STRING_RE = re.compile(r"'(?:\\.|[^'\\])*'")
 
 
@@ -140,6 +165,7 @@ def _js_single_quoted_to_json(body: str) -> str:
         inner = inner.replace('\\"', '\u0000').replace('"', '\\"').replace('\u0000', '\\"')
         inner = inner.replace("\\'", "'")
         return '"' + inner + '"'
+
     return _SQ_STRING_RE.sub(_convert, body)
 
 
@@ -155,7 +181,6 @@ def fetch_js_object(url: str, var_name: str):
 
 
 # --- 直连 artificialanalysis.ai，解析页面内嵌的 Next.js RSC 数据流 ---
-
 _RSC_PUSH_RE = re.compile(r'self\.__next_f\.push\(\[\s*\d+\s*,\s*"((?:\\.|[^"\\])*)"\s*\]\)')
 
 
@@ -197,13 +222,16 @@ def _extract_balanced_array(text: str, start_idx: int) -> str | None:
 def fetch_aa_rsc_array(eval_url: str, markers: list[str], min_len: int = 5) -> list:
     """抓取 artificialanalysis.ai 某个 /evaluations/<slug> 页面，从内嵌的 Next.js RSC
     数据流（self.__next_f.push）里找出包含指定关键字、长度最大的那个 JSON 数组
-    （通常就是全量模型列表）。普通 HTTP GET 即可，不需要浏览器。
+    （通常就是全量模型列表）。先尝试模拟 Chrome TLS 指纹抓取（绕 Cloudflare 403），
+    失败再退回普通 GET。
     """
-    html = fetch_text(eval_url)
+    try:
+        html = fetch_text_browser(eval_url)
+    except Exception:  # noqa: BLE001
+        html = fetch_text(eval_url)
     rsc = _decode_rsc_chunks(html)
     if not rsc:
         raise RuntimeError("页面里没找到 Next.js RSC 数据流（self.__next_f.push），页面结构可能变了")
-
     candidates = []
     pos = 0
     while True:
@@ -218,8 +246,9 @@ def fetch_aa_rsc_array(eval_url: str, markers: list[str], min_len: int = 5) -> l
                     candidates.append(parsed)
             except (json.JSONDecodeError, ValueError):
                 pass
-        pos += 2
-
+            pos += 2
+        else:
+            pos += 2
     if not candidates:
         raise RuntimeError("RSC 数据流里没找到匹配关键字的模型数组，页面结构可能变了")
     candidates.sort(key=len, reverse=True)
