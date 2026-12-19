@@ -1,10 +1,27 @@
 // BenchMix 前端逻辑：加载各榜单数据，支持自定义权重/自定义收纳榜单，纯前端计算。
+//
+// 计分方法（method）：
+// - "zscore"（默认，推荐）：稳健 Z-Score 归一化 + 贝叶斯收缩，抗离群值、抗偏科刷榜。
+//   公式：z = clamp((x - median) / (1.4826*MAD), -3, 3)；
+//   缺考惩罚：Z_final = (Σ w_k·z_k) / (Σ w_k + λ)，λ = 当前总权重的 12.5%；
+//   展示：DisplayScore = clamp(50 + 15*Z_final, 0, 100)，50 分 = 全池中位。
+// - "minmax"：传统线性拉伸 (x-min)/(max-min)*100，直观但怕离群值/小样本池，仅供对照。
 
 const STORAGE_KEY = "benchmix_state_v1";
 
 let BENCHMARKS = [];
 let DATA = {}; // id -> {status, models: [{model, vendor, score, rank}]}
-let state = { weights: {}, enabled: {}, sortKey: "composite", sortDir: "desc" };
+let state = {
+  weights: {},
+  enabled: {},
+  sortKey: "composite",
+  sortDir: "desc",
+  method: "zscore",
+};
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
 
 async function loadJSON(url) {
   const res = await fetch(url, { cache: "no-store" });
@@ -47,6 +64,7 @@ function initState() {
   const base = fromURL || fromStorage || { weights: {}, enabled: {} };
   state.weights = { ...base.weights };
   state.enabled = { ...base.enabled };
+  state.method = base.method || "zscore";
   for (const b of BENCHMARKS) {
     if (!(b.id in state.weights)) state.weights[b.id] = b.default_weight ?? 10;
     if (!(b.id in state.enabled)) state.enabled[b.id] = true;
@@ -87,41 +105,84 @@ function buildUnifiedTable() {
   return registry;
 }
 
-function minMaxByBenchmark(registry) {
-  const ranges = {};
-  for (const b of BENCHMARKS) {
-    let min = Infinity, max = -Infinity;
-    for (const entry of registry.values()) {
-      const v = entry.perBenchmark[b.id];
-      if (v === undefined) continue;
-      if (v < min) min = v;
-      if (v > max) max = v;
-    }
-    ranges[b.id] = { min, max };
-  }
-  return ranges;
+function median(values) {
+  if (!values.length) return null;
+  const s = values.slice().sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-function computeRows(registry, ranges) {
+function computeStatsByBenchmark(registry) {
+  // 每个榜单算一份 { min, max, med, sigma }，min/max 给 minmax 方法用，med/sigma 给 zscore 用
+  const stats = {};
+  for (const b of BENCHMARKS) {
+    const values = [];
+    for (const entry of registry.values()) {
+      const v = entry.perBenchmark[b.id];
+      if (v !== undefined) values.push(v);
+    }
+    if (!values.length) {
+      stats[b.id] = { min: 0, max: 0, med: 0, sigma: 1 };
+      continue;
+    }
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const med = median(values);
+    const absDev = values.map((v) => Math.abs(v - med));
+    const mad = median(absDev);
+    let sigma = 1.4826 * mad;
+    if (!sigma || sigma <= 0) {
+      const mean = values.reduce((a, c) => a + c, 0) / values.length;
+      const variance = values.reduce((a, c) => a + (c - mean) ** 2, 0) / values.length;
+      sigma = Math.sqrt(variance) || 1;
+    }
+    stats[b.id] = { min, max, med, sigma };
+  }
+  return stats;
+}
+
+function computeRows(registry, stats) {
+  const method = state.method;
+  let totalActiveWeight = 0;
+  for (const b of BENCHMARKS) {
+    if (state.enabled[b.id]) totalActiveWeight += Number(state.weights[b.id]) || 0;
+  }
+  const lambda = totalActiveWeight * 0.125; // 贝叶斯收缩先验权重：总权重的 12.5%
+
   const rows = [];
   for (const [key, entry] of registry.entries()) {
     let weightedSum = 0;
     let weightTotal = 0;
     let coverage = 0;
-    const normalized = {};
+    const normalized = {}; // 仅用于展示每格的归一化分，不是最终复合分
     for (const b of BENCHMARKS) {
       if (!state.enabled[b.id]) continue;
       const raw = entry.perBenchmark[b.id];
       if (raw === undefined) continue;
-      const { min, max } = ranges[b.id];
-      const norm = max > min ? ((raw - min) / (max - min)) * 100 : 50;
-      normalized[b.id] = norm;
       const w = Number(state.weights[b.id]) || 0;
-      weightedSum += norm * w;
+      const s = stats[b.id];
+      let z;
+      if (method === "minmax") {
+        z = s.max > s.min ? ((raw - s.min) / (s.max - s.min)) * 100 : 50;
+      } else {
+        z = s.sigma > 0 ? clamp((raw - s.med) / s.sigma, -3, 3) : 0;
+      }
+      normalized[b.id] = z;
+      weightedSum += z * w;
       weightTotal += w;
       coverage += 1;
     }
-    const composite = weightTotal > 0 ? weightedSum / weightTotal : null;
+
+    let composite = null;
+    if (weightTotal > 0) {
+      if (method === "minmax") {
+        composite = weightedSum / weightTotal;
+      } else {
+        const shrunk = weightedSum / (weightTotal + lambda); // 先验中位 z=0，等价于分母直接加 λ
+        composite = clamp(50 + 15 * shrunk, 0, 100);
+      }
+    }
+
     rows.push({
       key,
       displayName: entry.displayName,
@@ -203,21 +264,32 @@ function renderPanel() {
       renderTable();
     });
   });
+
+  const methodSelect = document.getElementById("method-select");
+  if (methodSelect) {
+    methodSelect.value = state.method;
+    methodSelect.addEventListener("change", (e) => {
+      state.method = e.target.value;
+      persistState();
+      renderTable();
+    });
+  }
 }
 
 function renderTable() {
   const registry = buildUnifiedTable();
-  const ranges = minMaxByBenchmark(registry);
-  const rows = sortRows(computeRows(registry, ranges));
+  const stats = computeStatsByBenchmark(registry);
+  const rows = sortRows(computeRows(registry, stats));
 
   const enabledBenchmarks = BENCHMARKS.filter((b) => state.enabled[b.id]);
+  const compositeLabel = state.method === "minmax" ? "综合分（Min-Max 加权）" : "综合分（稳健 Z-Score 加权）";
 
   const thead = document.getElementById("thead-row");
   thead.innerHTML = `
     <th data-sort="name">模型</th>
     <th data-sort="coverage">覆盖榜单数</th>
     ${enabledBenchmarks.map((b) => `<th data-sort="${b.id}" title="${b.name}">${b.name}</th>`).join("")}
-    <th data-sort="composite">综合分（加权）</th>
+    <th data-sort="composite">${compositeLabel}</th>
   `;
   thead.querySelectorAll("th").forEach((th) => {
     th.classList.toggle("sort-active", th.dataset.sort === state.sortKey);
