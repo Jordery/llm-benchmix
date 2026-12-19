@@ -16,6 +16,13 @@
 <main>
   <section id="panel">
     <h2>榜单与权重</h2>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">归一化/计分方法</label>
+      <select id="method-select" style="width:100%;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:13px;">
+        <option value="zscore">稳健 Z-Score + 贝叶斯收缩（推荐）</option>
+        <option value="minmax">Min-Max 线性拉伸（仅供对照）</option>
+      </select>
+    </div>
     <div id="bench-list"></div>
     <div class="actions">
       <button id="share-btn">复制分享链接</button>
@@ -30,7 +37,7 @@
   </section>
 </main>
 <footer>
-  数据来源见各榜单右上角「来源」链接；各榜单原始量纲不同，综合分为 min-max 归一化后的加权值，仅供相对参考。
+  数据来源见各榜单右上角「来源」链接；综合分默认用稳健 Z-Score归一化（50分=全池中位）60分越高越优秀）加权并带贝叶斯收缩（防偏科刷榜），仅供相对参考。
   源码：<a href="https://github.com/Jordery/llm-benchmix" target="_blank" rel="noopener">GitHub</a>
 </footer>
 <script src="assets/app.js"></script>
