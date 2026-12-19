@@ -10,9 +10,10 @@
 // 模型名跨榜对齐：先查 config/model_aliases.json 里的别名表（处理不同榜单命名词序/缩写
 // 不一致的情况，比如 "Astra 6.2 (max)" 和 "GPT-6.2 Astra (Codex)" 其实是同一个模型），
 // 查不到再退回内置的自动归一化规则（小写化 + 去括号 + 去标点）。
-// 同一个模型在某个榜单下如果测过多个档位/Agent（比如 low/high/max，或 Codex/Claude Code），
-// 主表格显示该榜单下测到的最高分，点模型名左边的展开箭头可以看到
-// 全部测过的档位明细（参考 ModelDial 的「档位对比」交互）。
+// 主表格里模型名一律显示「干净」的名字（不带档位/Agent 后缀），同一个模型在某个
+// 榜单下测过多个档位/Agent（比如 low/high/max，或 Codex/Claude Code）时，主表格那一格
+// 显示测到的最高分，点模型名左边的展开箭头才能看到全部测过的档位原始名称和分数
+// （参考 ModelDial 的「档位对比」交互：主行永远干净，细节藏在展开里）。
 
 const STORAGE_KEY = "benchmix_state_v1";
 
@@ -91,6 +92,16 @@ function normalizeKey(name) {
     .trim();
 }
 
+// 主表格展示用的"干净模型名"：去掉括号里的档位/Agent/回退策略后缀，多余空格收一下。
+// 不用于分组 key（分组 key 用 normalizeKey，逻辑一致但顺带去掉了所有标点）。
+function cleanDisplayName(name) {
+  const cleaned = String(name || "")
+    .replace(/\(.*?\)/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || String(name || "").trim();
+}
+
 function resolveCanonicalName(rawName) {
   const generic = normalizeKey(rawName);
   if (MODEL_ALIASES && MODEL_ALIASES[generic]) return MODEL_ALIASES[generic];
@@ -109,10 +120,10 @@ function buildUnifiedTable() {
       if (!key) continue;
       if (!registry.has(key)) {
         registry.set(key, {
-          displayName: canonicalDisplay,
+          displayName: cleanDisplayName(canonicalDisplay), // 主行永远干净，不带档位后缀
           vendor: row.vendor || "",
           perBenchmark: {}, // b.id -> 最高分
-          perBenchmarkDetail: {}, // b.id -> [{raw, score}]，全部测过的档位
+          perBenchmarkDetail: {}, // b.id -> [{raw, score}]，全部测过的档位（保留原始带后缀的名字）
         });
       }
       const entry = registry.get(key);
@@ -313,7 +324,7 @@ function renderDetailRow(row, enabledBenchmarks, colCount) {
   for (const b of enabledBenchmarks) {
     const detail = row.perBenchmarkDetail[b.id];
     if (!detail || !detail.length) continue;
-    const parts = detail.map((d) => `${d.raw}：<b>${fmt(d.score)}</b>`).join("　·　");
+    const parts = detail.map((d) => `${d.raw}：<b>${fmt(d.score)}</b>`).join(" · ");
     lines.push(`<div class="detail-line"><span class="detail-bench-name">${b.name}</span>${parts}</div>`);
   }
   return `<tr class="detail-row"><td colspan="${colCount}">${lines.join("") || "（只测过一个档位）"}</td></tr>`;

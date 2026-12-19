@@ -3,26 +3,28 @@
 `self.__next_f.push([1,"..."])` 的形式明文嵌在原始 HTML 里，普通 requests.get() 就能拿到。
 单一口径：只用 AA 自己这一套复测结果，不混 benchlm/datalearner。
 
-✅ 已通过线上真实跑出来的诊断信息确认字段结构：这个评测页面的模型对象是"页面专属"的，
-不需要再按榜单 id 去嵌套查找分数——每个模型对象顶层直接就有一个 score 字段
-（就是这个评测页面对应的那个基准分数），旁边的 intelligenceIndex 是该模型的 AA 综合
-智力指数（仅供参考，不是这个基准的分数，别用错）。真实字段样例：
-['id', 'slug', 'name', 'shortName', 'suffix', 'release', 'releaseDate', 'deprecated',
- 'chartDefaultSelected', 'isReasoning', 'effort', 'isOpenWeights', 'sizeClass', 'parameters',
- 'inputModalityImage', 'inputModalitySpeech', 'inputModalityVideo', 'creator',
- 'intelligenceIndex', 'score']
-
-⚠️ 已知局限：这版线上只抓到 31 个模型（命中的是 chartDefaultSelected 那个候选数组），
-比 AA 页面正文摘要里说的「约 97/100 个模型」少不少，大概率是页面里还有一个更完整的模型
-列表没被 markers 关键字命中（比如模型名在那个数组里是嵌套在别的字段里，没有直接出现在
-JSON 文本的顶层）。先用这 31 个把状态从「抓不到」改成「抓得到但不全」，覆盖面的事以后
-再跟进。
+✅ 已通过线上真实跑出来的诊断信息确认字段结构（见 git log，两次修正）：
+- 模型对象顶层直接有一个 score 字段（这个评测页面专属的分数，不用再按榜单 id 嵌套找）；
+- **name 字段本身已经带档位/回退策略后缀**（比如 "Gemini Helium (Xhigh)"、
+  "Claude Fable 5.2 (Max, Default Fallback)"），不需要也不能再手动拼一次
+  suffix/effort，之前拼了一次导致出现 "(Xhigh) (Xhigh)" 这种重复，而且这个重复
+  后缀还导致没法跟别的榜单对齐去重；
+- **creator 字段是个对象**（不是纯字符串），比如 {"label": "Google"}，直接当字符串用
+  会在前端显示成 "[object Object]"，这里统一用 _label() 解出来。
 """
 from scripts.common import fetch_aa_rsc_array
 
 EVAL_URL = "https://artificialanalysis.ai/evaluations/hle-diamond"
 MARKERS = ['Fable 5.2', 'Astra', 'Gemini 4']
 BENCH_KEY = "hle_diamond"
+
+
+def _label(val):
+    if isinstance(val, dict):
+        return (val.get("label") or val.get("name") or val.get("slug") or "").strip()
+    if val is None:
+        return ""
+    return str(val).strip()
 
 
 def fetch() -> list[dict]:
@@ -36,17 +38,16 @@ def fetch() -> list[dict]:
     for m in models_raw:
         if not isinstance(m, dict):
             continue
-        name = m.get("name") or m.get("shortName") or m.get("slug")
+        name = _label(m.get("name")) or _label(m.get("shortName")) or _label(m.get("slug"))
         score = m.get("score")
         if not name or score is None or not isinstance(score, (int, float)):
             continue
         n_with_score += 1
         if score <= 1.0:  # AA 内部有时存成 0-1 小数
             score = score * 100
-        suffix = m.get("suffix") or m.get("effort") or ""
         out.append({
-            "model": f"{name} ({suffix})" if suffix else name,
-            "vendor": m.get("creator") or "",
+            "model": name,  # name 本身已经带档位后缀了，不要再手动拼一次
+            "vendor": _label(m.get("creator")),
             "score": round(score, 2),
             "rank": None,
             "extra": {"benchmark": BENCH_KEY},
