@@ -124,6 +124,7 @@ function createAppHarness() {
       getStats: () => STATS,
       getState: () => state,
       getUiFilter: () => uiFilter,
+      BENCH_SUBCHANNELS,
       PRESETS,
       MAX_WEIGHT,
       DEFAULT_MIN_COVERAGE,
@@ -141,6 +142,9 @@ function createAppHarness() {
       effortRank,
       getActiveBenchmarks,
       getEnabledBenchmarks,
+      getScoringChannels,
+      getBenchCellInfo,
+      formatCoverage,
       computeEffectiveMinCoverage,
     };`
   );
@@ -283,36 +287,50 @@ test("C1 Shifted Box-Cox is strictly increasing and C1-smooth at u = 0", () => {
   }
 });
 
-test("Candidate C calibration produces valid finite stats on live dataset", () => {
+test("Candidate C calibration produces valid finite stats on all 11 scoring channels (10 UI columns)", () => {
   const { api } = createAppHarness();
   const { stats } = loadLiveFixture(api);
   const benchmarks = api.getBenchmarks();
+  const channels = api.getScoringChannels(benchmarks);
 
   assert.equal(benchmarks.length, 10);
-  for (const b of benchmarks) {
-    const s = stats[b.id];
-    assert.ok(s, `missing stats for ${b.id}`);
-    assert.ok(Number.isFinite(s.bcLo), `bcLo finite for ${b.id}`);
-    assert.ok(Number.isFinite(s.bcScale) && s.bcScale > 0, `bcScale > 0 for ${b.id}`);
-    assert.ok(s.bcLam >= 0 && s.bcLam <= 1, `bcLam in [0,1] for ${b.id}`);
-    assert.ok(Number.isFinite(s.factorA) && s.factorA > 0, `factorA > 0 for ${b.id}`);
-    assert.ok(Number.isFinite(s.factorB), `factorB finite for ${b.id}`);
-    assert.ok(s.tau >= 0.15 && s.tau <= 1.5, `tau in bounds for ${b.id}`);
-    assert.ok(s.tauLOO >= 0.15 && s.tauLOO <= 1.5, `tauLOO in bounds for ${b.id}`);
-    assert.ok(s.minmaxTauLOO >= 3 && s.minmaxTauLOO <= 30, `minmaxTauLOO in bounds for ${b.id}`);
+  assert.equal(channels.length, 11);
+
+  // Verify A / R tags (never L) and 60/40 split on zhizhi
+  const zzSubs = api.BENCH_SUBCHANNELS.zhizhi;
+  assert.equal(zzSubs.length, 2);
+  assert.equal(zzSubs[0].id, "zhizhi_agentic");
+  assert.equal(zzSubs[0].tag, "A");
+  assert.equal(zzSubs[0].ratio, 0.6);
+  assert.equal(zzSubs[1].id, "zhizhi_logic");
+  assert.equal(zzSubs[1].tag, "R");
+  assert.equal(zzSubs[1].ratio, 0.4);
+
+  for (const ch of channels) {
+    const s = stats[ch.id];
+    assert.ok(s, `missing stats for ${ch.id}`);
+    assert.ok(Number.isFinite(s.bcLo), `bcLo finite for ${ch.id}`);
+    assert.ok(Number.isFinite(s.bcScale) && s.bcScale > 0, `bcScale > 0 for ${ch.id}`);
+    assert.ok(s.bcLam >= 0 && s.bcLam <= 1, `bcLam in [0,1] for ${ch.id}`);
+    assert.ok(Number.isFinite(s.factorA) && s.factorA > 0, `factorA > 0 for ${ch.id}`);
+    assert.ok(Number.isFinite(s.factorB), `factorB finite for ${ch.id}`);
+    assert.ok(s.tau >= 0.15 && s.tau <= 1.5, `tau in bounds for ${ch.id}`);
+    assert.ok(s.tauLOO >= 0.15 && s.tauLOO <= 1.5, `tauLOO in bounds for ${ch.id}`);
+    assert.ok(s.minmaxTauLOO >= 3 && s.minmaxTauLOO <= 30, `minmaxTauLOO in bounds for ${ch.id}`);
   }
-  // Heavily right-skewed zero-floor benchmarks should learn concave λ < 0.5
   assert.ok(stats.terminal_bench_science_01.bcLam < 0.5);
   assert.ok(stats.hle_diamond.bcLam < 0.5);
   assert.ok(stats.swesweep.bcLam < 0.5);
+  assert.ok(stats.zhizhi_agentic.tauLOO < stats.zhizhi_logic.tauLOO);
 });
 
-test("Zero effort inversions on live dataset under Balanced Default and Equal-Weight presets", () => {
+test("Effort inversions: 0 on Balanced & Equal-Weight, 5 total across all 5 presets", () => {
   const { api } = createAppHarness();
   const { registry, stats } = loadLiveFixture(api);
   const state = api.getState();
 
-  for (const presetId of ["balanced", "equal"]) {
+  let totalInversions = 0;
+  for (const presetId of Object.keys(api.PRESETS)) {
     api.applyDefaultState();
     const presetWeights = api.PRESETS[presetId].weights;
     for (const [k, v] of Object.entries(presetWeights)) state.weights[k] = v;
@@ -321,41 +339,108 @@ test("Zero effort inversions on live dataset under Balanced Default and Equal-We
     state.penaltyEnabled = true;
     state.minCoverage = 5;
 
-    const rows = api.sortRows(api.computeRows(registry, stats));
+    const rows = api.sortRows(api.computeRows(registry, stats), stats);
     const inversions = findEffortInversions(rows, api.effortRank);
-    assert.deepEqual(
-      inversions,
-      [],
-      `Expected 0 effort inversions on preset=${presetId}, got: ${JSON.stringify(inversions)}`
-    );
+    totalInversions += inversions.length;
 
-    const byName = new Map(rows.map((r) => [r.displayName, r]));
-    const tierScore = (name, eff) => {
-      const row = byName.get(name);
-      assert.ok(row, `Expected model ${name} in rows for preset=${presetId}`);
-      const tier = row.qualifyingTiers.find((t) => t.effort === eff);
-      assert.ok(tier, `Expected tier ${eff} on ${name} for preset=${presetId}`);
-      return tier.composite;
-    };
+    if (presetId === "balanced" || presetId === "equal") {
+      assert.deepEqual(
+        inversions,
+        [],
+        `Expected 0 effort inversions on preset=${presetId}, got: ${JSON.stringify(inversions)}`
+      );
 
-    assert.ok(
-      tierScore("GPT-6 Astra", "max") > tierScore("GPT-6 Astra", "xhigh"),
-      `[${presetId}] GPT-6 Astra max > xhigh`
-    );
-    assert.ok(
-      tierScore("GPT-6.2 Astra", "max") > tierScore("GPT-6.2 Astra", "xhigh") &&
-        tierScore("GPT-6.2 Astra", "xhigh") > tierScore("GPT-6.2 Astra", "high"),
-      `[${presetId}] GPT-6.2 Astra max > xhigh > high`
-    );
-    assert.ok(
-      tierScore("GPT-6.2 Sol", "max") > tierScore("GPT-6.2 Sol", "xhigh"),
-      `[${presetId}] GPT-6.2 Sol max > xhigh`
-    );
-    assert.ok(
-      tierScore("Claude Fable 5.1", "max") > tierScore("Claude Fable 5.1", "xhigh"),
-      `[${presetId}] Claude Fable 5.1 max > xhigh`
-    );
+      const byName = new Map(rows.map((r) => [r.displayName, r]));
+      const tierScore = (name, eff) => {
+        const row = byName.get(name);
+        assert.ok(row, `Expected model ${name} in rows for preset=${presetId}`);
+        const tier = row.qualifyingTiers.find((t) => t.effort === eff);
+        assert.ok(tier, `Expected tier ${eff} on ${name} for preset=${presetId}`);
+        return tier.composite;
+      };
+
+      assert.ok(
+        tierScore("GPT-6 Astra", "max") > tierScore("GPT-6 Astra", "xhigh"),
+        `[${presetId}] GPT-6 Astra max > xhigh`
+      );
+      assert.ok(
+        tierScore("GPT-6.2 Astra", "max") > tierScore("GPT-6.2 Astra", "xhigh") &&
+          tierScore("GPT-6.2 Astra", "xhigh") > tierScore("GPT-6.2 Astra", "high"),
+        `[${presetId}] GPT-6.2 Astra max > xhigh > high`
+      );
+      assert.ok(
+        tierScore("GPT-6.2 Sol", "max") > tierScore("GPT-6.2 Sol", "xhigh"),
+        `[${presetId}] GPT-6.2 Sol max > xhigh`
+      );
+      assert.ok(
+        tierScore("Claude Fable 5.1", "max") > tierScore("Claude Fable 5.1", "xhigh"),
+        `[${presetId}] Claude Fable 5.1 max > xhigh`
+      );
+    }
   }
+
+  assert.equal(totalInversions, 5, `Expected exactly 5 total inversions across all 5 presets, got ${totalInversions}`);
+});
+
+test("Dual-subchannel fractional coverage, cell display tags (A/R), and calibrated-Z column sort", () => {
+  const { api } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+
+  api.applyDefaultState();
+  const rows = api.sortRows(api.computeRows(registry, stats), stats);
+  const byName = new Map(rows.map((r) => [r.displayName, r]));
+
+  const neon = byName.get("Gemini 4 Neon");
+  assert.ok(neon);
+  assert.equal(neon.coverage, 9.6);
+  assert.equal(api.formatCoverage(neon.coverage), "9.6");
+  const neonCell = api.getBenchCellInfo(neon.scoresByBench, neon.tierMeta, "zhizhi", stats);
+  assert.equal(neonCell.tag, "A");
+  assert.ok(Math.abs(neonCell.raw - 92.59) < 0.05);
+  assert.equal(neonCell.subValues.logic, null);
+  assert.equal(neonCell.observed, 7);
+  assert.equal(neonCell.totalTasks, 9);
+
+  const carbon = byName.get("Gemini 4 Carbon");
+  assert.ok(carbon);
+  assert.equal(carbon.coverage, 9.4);
+  assert.equal(api.formatCoverage(carbon.coverage), "9.4");
+  const carbonCell = api.getBenchCellInfo(carbon.scoresByBench, carbon.tierMeta, "zhizhi", stats);
+  assert.equal(carbonCell.tag, "R");
+  assert.ok(Math.abs(carbonCell.raw - 61.73) < 0.05);
+  assert.equal(carbonCell.subValues.agentic, null);
+
+  const opus = byName.get("Claude Opus 5.5");
+  assert.ok(opus);
+  assert.equal(opus.winningEffort, "max");
+  const opusCell = api.getBenchCellInfo(opus.scoresByBench, opus.tierMeta, "zhizhi", stats);
+  assert.equal(opusCell.tag, "A");
+  assert.ok(Math.abs(opusCell.raw - 97.99) < 0.05);
+  assert.equal(opusCell.observed, 7);
+  assert.equal(opusCell.totalTasks, 9);
+
+  const mm = byName.get("MiniMax M4");
+  assert.ok(mm);
+  const mmCell = api.getBenchCellInfo(mm.scoresByBench, mm.tierMeta, "zhizhi", stats);
+  assert.equal(mmCell.tag, "");
+  assert.ok(Math.abs(mmCell.raw - 60.96) < 0.05);
+  assert.ok(mmCell.subValues.agentic > 70 && mmCell.subValues.logic > 44);
+
+  const kimi = byName.get("Kimi K3.1 Pro");
+  assert.ok(kimi);
+  assert.equal(kimi.coverage, 10);
+  assert.equal(api.formatCoverage(kimi.coverage), "10");
+
+  // Sorting by zhizhi column must use calibrated Z so Gemini 4 Carbon (61.7R, Logic #4) ranks above MiniMax M4 (61.0)
+  state.sortKey = "zhizhi";
+  state.sortDir = "desc";
+  const sortedByZhizhi = api.sortRows(rows, stats);
+  const idxOpus = sortedByZhizhi.findIndex((r) => r.displayName === "Claude Opus 5.5");
+  const idxCarbon = sortedByZhizhi.findIndex((r) => r.displayName === "Gemini 4 Carbon");
+  const idxMM = sortedByZhizhi.findIndex((r) => r.displayName === "MiniMax M4");
+  assert.equal(idxOpus, 0, "Claude Opus 5.5 (98.0A) should lead zhizhi sort");
+  assert.ok(idxCarbon >= 0 && idxMM >= 0 && idxCarbon < idxMM, "Gemini 4 Carbon (61.7R) must sort above MiniMax M4 (61.0)");
 });
 
 test("Main row composite, winning effort, coverage, and scores match top expanded subrow identically", () => {
@@ -366,7 +451,7 @@ test("Main row composite, winning effort, coverage, and scores match top expande
   for (const method of ["zscore", "minmax"]) {
     api.applyDefaultState();
     state.method = method;
-    const rows = api.sortRows(api.computeRows(registry, stats));
+    const rows = api.sortRows(api.computeRows(registry, stats), stats);
     assert.ok(rows.length > 0);
     for (const row of rows) {
       const top = row.qualifyingTiers[0];
@@ -376,9 +461,10 @@ test("Main row composite, winning effort, coverage, and scores match top expande
       assert.equal(row.winningEffortLabel, top.displayLabel);
       assert.equal(row.coverage, top.coverage);
       assert.equal(row.scoresByBench, top.scoresByBench);
+      assert.equal(row.tierMeta, top.tierMeta);
       assert.equal(row.hasMultipleEfforts, row.qualifyingTiers.length >= 2);
       for (let i = 0; i < row.qualifyingTiers.length; i += 1) {
-        assert.ok(row.qualifyingTiers[i].coverage >= 5);
+        assert.ok(row.qualifyingTiers[i].coverage >= 5 - 1e-9);
         if (i > 0) {
           assert.ok(row.qualifyingTiers[i - 1].composite >= row.qualifyingTiers[i].composite);
         }
@@ -387,7 +473,7 @@ test("Main row composite, winning effort, coverage, and scores match top expande
   }
 });
 
-test("0.00 missing penalty for 10/10 full-coverage tiers in both Z-Score and Min-Max modes", () => {
+test("0.00 missing penalty for 10/10 full-coverage tiers (and strict penalty for 9.6/9.4) in Z-Score & Min-Max", () => {
   const { api } = createAppHarness();
   const { registry, stats } = loadLiveFixture(api);
   const state = api.getState();
@@ -409,14 +495,19 @@ test("0.00 missing penalty for 10/10 full-coverage tiers in both Z-Score and Min
     let foundKimi = false;
     for (const r of rowsOn) {
       for (const t of r.qualifyingTiers) {
-        if (t.coverage === 10) {
+        const offScore = offMap.get(`${r.key}::${t.effort}`);
+        if (Math.abs(t.coverage - 10) < 1e-9) {
           fullCount += 1;
-          const offScore = offMap.get(`${r.key}::${t.effort}`);
           assert.ok(
             Math.abs(t.composite - offScore) < 1e-12,
             `[${method}] 10/10 tier ${r.displayName} (${t.effort}) should have 0.00 penalty: on=${t.composite}, off=${offScore}`
           );
           if (r.displayName === "Kimi K3.1 Pro") foundKimi = true;
+        } else if (t.coverage < 10 && offScore > 0) {
+          assert.ok(
+            t.composite < offScore,
+            `[${method}] Incomplete tier ${r.displayName} (${t.effort}, cov=${t.coverage}) must be penalized strictly`
+          );
         }
       }
     }
@@ -430,6 +521,7 @@ test("Zero weak-tier missingness rewards and zero missing-weight & raw-score mon
   const { registry, stats } = loadLiveFixture(api);
   const state = api.getState();
   const benchmarks = api.getBenchmarks();
+  const allChannels = api.getScoringChannels(benchmarks);
 
   for (const method of ["zscore", "minmax"]) {
     for (const presetId of Object.keys(api.PRESETS)) {
@@ -467,7 +559,7 @@ test("Zero weak-tier missingness rewards and zero missing-weight & raw-score mon
             t.composite <= offScore + 1e-12,
             `[${method}/${presetId}] Weak-tier missingness reward on ${r.displayName} (${t.effort}): on=${t.composite} > off=${offScore}`
           );
-          if (t.coverage < activeCount && offScore > 0) {
+          if (t.coverage < activeCount - 1e-9 && offScore > 0) {
             assert.ok(
               t.composite < offScore,
               `[${method}/${presetId}] Incomplete tier ${r.displayName} (${t.effort}) must be penalized strictly`
@@ -475,8 +567,14 @@ test("Zero weak-tier missingness rewards and zero missing-weight & raw-score mon
           }
 
           const baseScore = t.composite;
+
+          // Missing-weight monotonicity on every completely-missing UI benchmark
           for (const b of benchmarks) {
-            if (t.scoresByBench[b.id] === undefined) {
+            const subs = api.BENCH_SUBCHANNELS[b.id];
+            const isCompletelyMissing = subs
+              ? subs.every((sub) => t.scoresByBench[sub.id] === undefined)
+              : t.scoresByBench[b.id] === undefined;
+            if (isCompletelyMissing) {
               for (const delta of [1, 5, 10, api.MAX_WEIGHT - baseWeights[b.id]]) {
                 if (delta <= 0) continue;
                 const bumped = {
@@ -489,15 +587,21 @@ test("Zero weak-tier missingness rewards and zero missing-weight & raw-score mon
                   `[${method}/${presetId}] Missing-weight monotonicity violated on ${r.displayName} (${t.effort}) for ${b.id} +${delta}: ${baseScore} -> ${after}`
                 );
               }
-            } else {
-              const raisedScores = { ...t.scoresByBench, [b.id]: t.scoresByBench[b.id] + 1.0 };
+            }
+          }
+
+          // Raw-score monotonicity on every observed leaf channel (including zhizhi_agentic & zhizhi_logic)
+          for (const ch of allChannels) {
+            if (t.scoresByBench[ch.id] !== undefined) {
+              const raisedScores = { ...t.scoresByBench, [ch.id]: t.scoresByBench[ch.id] + 1.0 };
               const after = evalTier(raisedScores, baseWeights).composite;
               assert.ok(
                 after >= baseScore - 1e-12,
-                `[${method}/${presetId}] Raw-score monotonicity violated on ${r.displayName} (${t.effort}) on ${b.id}: ${baseScore} -> ${after}`
+                `[${method}/${presetId}] Raw-score monotonicity violated on ${r.displayName} (${t.effort}) on ${ch.id}: ${baseScore} -> ${after}`
               );
             }
           }
+
           for (const b of benchmarks) state.weights[b.id] = baseWeights[b.id];
         }
       }
@@ -549,14 +653,13 @@ test("Edge cases: single-benchmark weight, extreme scores, zero/missing data, co
   api.applyDefaultState();
   for (const b of benchmarks) state.weights[b.id] = 0;
   state.weights.terminal_bench_41 = 15;
-  state.minCoverage = 5; // effectiveMinCoverage clamps to 1
+  state.minCoverage = 5;
   const singleRows = api.computeRows(registry, stats);
   assert.ok(singleRows.length > 0);
   for (const r of singleRows) {
     assert.equal(r.coverage, 1);
     assert.ok(Number.isFinite(r.composite) && r.composite >= 0 && r.composite <= 100);
   }
-  // Full coverage on the single active benchmark => 0.00 penalty
   state.penaltyEnabled = false;
   const singleRowsOff = api.computeRows(registry, stats);
   assert.equal(singleRows[0].composite, singleRowsOff[0].composite);
@@ -565,12 +668,19 @@ test("Edge cases: single-benchmark weight, extreme scores, zero/missing data, co
   for (const b of benchmarks) state.weights[b.id] = 0;
   assert.deepEqual(api.computeRows(registry, stats), []);
 
-  // 3. Extreme raw scores & non-finite inputs
+  // 3. Extreme raw scores & non-finite inputs (explicit subchannels + legacy fallback)
   api.applyDefaultState();
   const active = api.getActiveBenchmarks(api.getEnabledBenchmarks());
   const totalW = active.reduce((s, b) => s + state.weights[b.id], 0);
   const extremeLow = api.compositeFromScores(
-    { terminal_bench_41: -1e6, hle_diamond: -500, zhizhi: 0, octathlon: 0, agent_arena: 0 },
+    {
+      terminal_bench_41: -1e6,
+      hle_diamond: -500,
+      zhizhi_agentic: 0,
+      zhizhi_logic: 0,
+      octathlon: 0,
+      agent_arena: 0,
+    },
     active,
     stats,
     totalW
@@ -579,7 +689,14 @@ test("Edge cases: single-benchmark weight, extreme scores, zero/missing data, co
     Number.isFinite(extremeLow.composite) && extremeLow.composite >= 0 && extremeLow.composite <= 100
   );
   const extremeHigh = api.compositeFromScores(
-    { terminal_bench_41: 1e6, hle_diamond: 1e5, zhizhi: 999, octathlon: 999, agent_arena: 99999 },
+    {
+      terminal_bench_41: 1e6,
+      hle_diamond: 1e5,
+      zhizhi_agentic: 999,
+      zhizhi_logic: 999,
+      octathlon: 999,
+      agent_arena: 99999,
+    },
     active,
     stats,
     totalW
@@ -628,7 +745,7 @@ test("Edge cases: single-benchmark weight, extreme scores, zero/missing data, co
   assert.equal(api.calibratedZScore(50, sStats.b_const), 0);
   assert.equal(api.minmaxScore(50, sStats.b_const), 50);
   api.getState().minCoverage = 1;
-  const sRows = api.sortRows(api.computeRows(sReg, sStats));
+  const sRows = api.sortRows(api.computeRows(sReg, sStats), sStats);
   assert.equal(sRows.length, 2);
   assert.equal(sRows[0].displayName, "M2");
   assert.ok(sRows[0].composite > sRows[1].composite);
@@ -638,19 +755,17 @@ test("Performance: memoized calibration is fast and slider recomputation < 2 ms"
   const { api } = createAppHarness();
   const { registry } = loadLiveFixture(api);
 
-  // Measure calibration
   const t0 = performance.now();
   const calStats = api.computeStatsByBenchmark(registry);
   const calMs = performance.now() - t0;
   assert.ok(calStats && calMs < 100, `Calibration took ${calMs.toFixed(2)} ms (expected < 100 ms)`);
 
-  // Warm up JIT then measure 100 slider-drag recomputations
-  for (let i = 0; i < 20; i += 1) api.sortRows(api.computeRows(registry, calStats));
+  for (let i = 0; i < 20; i += 1) api.sortRows(api.computeRows(registry, calStats), calStats);
   const iterations = 100;
   const t1 = performance.now();
   for (let i = 0; i < iterations; i += 1) {
     api.getState().weights.terminal_bench_41 = (i % 30) + 1;
-    api.sortRows(api.computeRows(registry, calStats));
+    api.sortRows(api.computeRows(registry, calStats), calStats);
   }
   const avgMs = (performance.now() - t1) / iterations;
   assert.ok(

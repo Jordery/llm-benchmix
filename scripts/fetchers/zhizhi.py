@@ -1,38 +1,64 @@
-"""致知（llm2014 智力长期追踪）抓取脚本 —— 内部按「推理 50% + Agentic 50%」合成单一综合分。
+"""致知（llm2014 智力长期追踪）抓取脚本 —— 保留 Agentic 与推理双路真实成绩。
 
-与 HLE-Diamond 的「知识 50% + 推理 50%」同样的设计：不在 BenchMix 首页拆成两个榜单，
-而是在这一个脚本内部把两张表合成好，直接产出一列综合分。
-
-- 「推理」：读 docs/data/logic/ 最新月 CSV 的「中位分数」列（0~100 分制），过滤 (low) 档位。
 - 「Agentic」：读 docs/data/code_v3/ 最新月 CSV，字母档位量化 + 两向加性难度校正
-  （防止"跳过难任务"刷分），映射到 Perfect=100 的百分制。
-- 两张表的模型命名可能带不同推理档位后缀（如 "GPT-6 Astra (xhigh)" vs "(max)"），
-  这里按「去掉括号后缀」的基础模型名做匹配。
-- 综合分 = 0.5 × 推理分 + 0.5 × Agentic分，**只对两边都有成绩的模型计算**（只测了一边的
-  模型暂不计入这个榜单，避免单边估算引入偏差；后续如果需要覆盖单边模型可以再加估算逻辑）。
+  （min_observed = 3，防止"跳过难任务"刷分），映射到 Perfect=100 的百分制。
+- 「推理」：读 docs/data/logic/ 最新月 CSV 的「中位分数」列（0~100 分制），过滤 low 档位。
+- 严格按 (canonical_model, effort) 独立保留两张表的真实推理档位，绝不跨档位混拼
+  （如 Opus 5.5 / GPT-6 Astra 在 Agentic 测 max、在推理测 xhigh，会分别独立输出）。
+- 只要某 (model, effort) 至少测了一张子表即输出；extra 中分别保存 agentic 与 logic 原分
+  （缺项为 null），由前端 Candidate C / Min-Max 引擎按 60% Agentic + 40% 推理独立校准。
 """
+from __future__ import annotations
+
 import csv
 import io
 import re
 from datetime import datetime, timezone
 
-from scripts.common import extract_effort_from_name, http_get, to_float
+from scripts.common import (
+    _alias_lookup_key,
+    canonicalize_model_name,
+    extract_effort_from_name,
+    http_get,
+    load_alias_map,
+    normalize_vendor_effort,
+    to_float,
+)
 
 LOGIC_BASE = "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/logic/"
 AGENTIC_BASE = "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/code_v3/"
 
+AGENTIC_WEIGHT = 0.60
+LOGIC_WEIGHT = 0.40
+
 GRADE_SCORE = {
-    "Perfect": 4.5, "A+": 4.25, "Pass": 4.2, "A": 4.0,
-    "B+": 3.5, "B": 3.0, "C+": 2.5, "C": 2.0, "D+": 1.5, "D": 1.0,
-    "Timeout": 0.0, "Failed": 0.0,
+    "Perfect": 4.5,
+    "A+": 4.25,
+    "Pass": 4.2,
+    "A": 4.0,
+    "B+": 3.5,
+    "B": 3.0,
+    "C+": 2.5,
+    "C": 2.0,
+    "D+": 1.5,
+    "D": 1.0,
+    "Timeout": 0.0,
+    "Failed": 0.0,
 }
-MISSING_TOKENS = {"Skip", "Pending", ""}
+_GRADE_SCORE_LOWER = {k.lower(): v for k, v in GRADE_SCORE.items()}
+_MISSING_PREFIX_RE = re.compile(r"^(?:skip|pending)(?:\b|\s|\(|$)", re.IGNORECASE)
+_ZERO_PREFIX_RE = re.compile(r"^(?:failed|timeout)(?:\b|\s|\(|$)", re.IGNORECASE)
 
-_PAREN_RE = re.compile(r"\(.*?\)")
 
-
-def _base_name(name: str) -> str:
-    return _PAREN_RE.sub("", name).strip().lower()
+def _canonical_model_and_effort(raw_name: str, aliases: dict[str, str] | None = None) -> tuple[str, str | None, tuple[str, str]]:
+    base, effort = extract_effort_from_name(raw_name)
+    canonical = canonicalize_model_name(base)
+    alias_map = aliases if aliases is not None else load_alias_map()
+    lookup = _alias_lookup_key(canonical)
+    canonical = alias_map.get(lookup, canonical)
+    effort = normalize_vendor_effort(canonical, effort)
+    key = (_alias_lookup_key(canonical), effort or "")
+    return canonical, effort, key
 
 
 def _try_month(base_url: str, year: int, month: int):
@@ -57,34 +83,25 @@ def _fetch_latest_csv(base_url: str) -> str:
     raise RuntimeError(f"没能在最近 6 个月内找到 {base_url} 下的 CSV 文件")
 
 
-def _fetch_logic_scores() -> dict:
-    text = _fetch_latest_csv(LOGIC_BASE)
-    reader = csv.DictReader(io.StringIO(text))
-    out = {}
-    for row in reader:
-        model = row.get("模型")
-        median = row.get("中位分数")
-        if not model or median in (None, "", "-"):
-            continue
-        if "(low)" in model or "低思考" in model or "w/ refuse" in model:
-            continue
-        score = to_float(median)
-        if score is None:
-            continue
-        key = _base_name(model)
-        if key not in out or score > out[key][1]:
-            out[key] = (model, score)
-    return out
-
-
-def _parse_agentic_cell(raw: str):
+def _parse_agentic_cell(raw: str | None) -> float | None:
     if raw is None:
         return None
-    s = raw.strip()
-    if s in MISSING_TOKENS:
+    s = str(raw).strip()
+    if not s or _MISSING_PREFIX_RE.match(s):
         return None
-    token = s.split("/")[-1].split("(")[0].strip()
-    return GRADE_SCORE.get(token)
+    if _ZERO_PREFIX_RE.match(s):
+        return 0.0
+    before_paren = s.split("(", 1)[0].strip()
+    if not before_paren or _MISSING_PREFIX_RE.match(before_paren):
+        return None
+    if _ZERO_PREFIX_RE.match(before_paren):
+        return 0.0
+    token = before_paren.split("/")[-1].strip()
+    if _MISSING_PREFIX_RE.match(token):
+        return None
+    if _ZERO_PREFIX_RE.match(token):
+        return 0.0
+    return _GRADE_SCORE_LOWER.get(token.lower())
 
 
 def _two_way_additive(matrix, min_observed: int = 3, iters: int = 80):
@@ -129,66 +146,130 @@ def _two_way_additive(matrix, min_observed: int = 3, iters: int = 80):
     return result
 
 
-def _fetch_agentic_scores() -> dict:
-    text = _fetch_latest_csv(AGENTIC_BASE)
+def parse_logic_csv(text: str, aliases: dict[str, str] | None = None) -> dict[tuple[str, str], dict]:
+    alias_map = aliases if aliases is not None else load_alias_map()
+    reader = csv.DictReader(io.StringIO(text))
+    out: dict[tuple[str, str], dict] = {}
+    for row in reader:
+        model = (row.get("模型") or "").strip()
+        median = row.get("中位分数")
+        if not model or median in (None, "", "-"):
+            continue
+        low_model = model.lower()
+        if "(low)" in low_model or "低思考" in model or "w/ refuse" in low_model:
+            continue
+        score = to_float(median)
+        if score is None:
+            continue
+        canonical, effort, key = _canonical_model_and_effort(model, alias_map)
+        if effort == "low":
+            continue
+        if key not in out or score > out[key]["score"]:
+            out[key] = {
+                "model": canonical,
+                "effort": effort,
+                "score": score,
+            }
+    return out
+
+
+def parse_agentic_csv(text: str, aliases: dict[str, str] | None = None, min_observed: int = 3) -> dict[tuple[str, str], dict]:
+    alias_map = aliases if aliases is not None else load_alias_map()
     reader = csv.reader(io.StringIO(text))
     rows = [r for r in reader if r]
+    if len(rows) < 2:
+        return {}
     header = rows[0]
     try:
         scaffold_idx = header.index("Scaffold")
     except ValueError:
         scaffold_idx = len(header) - 2
     task_cols = list(range(1, scaffold_idx))
+    total_tasks = len(task_cols)
 
     models = []
     matrix = []
     for row in rows[1:]:
-        if not row or not row[0]:
+        if not row or not row[0].strip():
             continue
-        models.append(row[0])
+        models.append(row[0].strip())
         matrix.append([_parse_agentic_cell(row[i]) if i < len(row) else None for i in task_cols])
 
-    raw_scores = _two_way_additive(matrix, min_observed=3)
+    raw_scores = _two_way_additive(matrix, min_observed=min_observed)
 
-    out = {}
-    for name, sc in zip(models, raw_scores):
+    out: dict[tuple[str, str], dict] = {}
+    for name, vals, sc in zip(models, matrix, raw_scores):
         if sc is None:
             continue
-        pct = sc * (100 / 4.5)
-        key = _base_name(name)
-        if key not in out or pct > out[key][1]:
-            out[key] = (name, pct)
+        pct = sc * (100.0 / 4.5)
+        observed = sum(1 for v in vals if v is not None)
+        canonical, effort, key = _canonical_model_and_effort(name, alias_map)
+        if key not in out or pct > out[key]["score"]:
+            out[key] = {
+                "model": canonical,
+                "effort": effort,
+                "score": pct,
+                "observed": observed,
+                "total_tasks": total_tasks,
+            }
+    return out
+
+
+def _fetch_logic_scores() -> dict[tuple[str, str], dict]:
+    return parse_logic_csv(_fetch_latest_csv(LOGIC_BASE))
+
+
+def _fetch_agentic_scores() -> dict[tuple[str, str], dict]:
+    return parse_agentic_csv(_fetch_latest_csv(AGENTIC_BASE))
+
+
+def merge_subchannel_rows(
+    logic: dict[tuple[str, str], dict],
+    agentic: dict[tuple[str, str], dict],
+) -> list[dict]:
+    all_keys = set(logic) | set(agentic)
+    out = []
+    for key in all_keys:
+        l_entry = logic.get(key)
+        a_entry = agentic.get(key)
+        model_name = (a_entry or l_entry)["model"]
+        effort = (a_entry or l_entry)["effort"]
+
+        a_score = a_entry["score"] if a_entry else None
+        l_score = l_entry["score"] if l_entry else None
+
+        if a_score is not None and l_score is not None:
+            display_score = AGENTIC_WEIGHT * a_score + LOGIC_WEIGHT * l_score
+        elif a_score is not None:
+            display_score = a_score
+        else:
+            display_score = l_score
+
+        extra = {
+            "agentic": round(a_score, 2) if a_score is not None else None,
+            "logic": round(l_score, 2) if l_score is not None else None,
+            "observed": a_entry["observed"] if a_entry else None,
+            "total_tasks": a_entry["total_tasks"] if a_entry else None,
+            "effort": effort,
+        }
+        out.append({
+            "model": model_name,
+            "vendor": "",
+            "score": round(display_score, 2),
+            "rank": None,
+            "extra": extra,
+        })
+
+    if not out:
+        raise RuntimeError("解析到 0 条记录：致知推理表和 Agentic 表均未解析出有效模型成绩")
+
+    out.sort(key=lambda r: (-r["score"], r["model"].lower(), r["extra"].get("effort") or ""))
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
     return out
 
 
 def fetch() -> list[dict]:
     logic = _fetch_logic_scores()
     agentic = _fetch_agentic_scores()
-
-    common_keys = set(logic) & set(agentic)
-    out = []
-    for key in common_keys:
-        logic_name, logic_score = logic[key]
-        agentic_name, agentic_score = agentic[key]
-        composite = 0.5 * logic_score + 0.5 * agentic_score
-        base, effort = extract_effort_from_name(logic_name)
-        extra = {
-            "reasoning": round(logic_score, 2),
-            "agentic": round(agentic_score, 2),
-        }
-        if effort:
-            extra["effort"] = effort
-        out.append({
-            "model": base,
-            "vendor": "",
-            "score": round(composite, 2),
-            "rank": None,
-            "extra": extra,
-        })
-    if not out:
-        raise RuntimeError("解析到 0 条记录：推理表和 Agentic 表之间没有匹配上任何同名模型，"
-                            "可能是两表的命名差异超出了简单去括号匹配的范围")
-    out.sort(key=lambda r: r["score"], reverse=True)
-    for i, r in enumerate(out, 1):
-        r["rank"] = i
-    return out
+    return merge_subchannel_rows(logic, agentic)

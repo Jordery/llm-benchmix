@@ -81,7 +81,7 @@
     "official_url": "https://llm2014.github.io/llm_benchmark/",
     "scrape_url": "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/",
     "fetcher": "zhizhi",
-    "notes": "内部合成榜：推理 50% + Agentic 50%，仅对两边都有成绩的模型计算综合分"
+    "notes": "双路独立校准：Agentic 60% + 推理 40%（无标注=双项均有；上标 A=仅 Agentic，R=仅推理）"
   },
   {
     "id": "octathlon",
