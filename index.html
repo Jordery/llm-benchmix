@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BenchMix · AI聚合榜</title>
+<meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重与自定义榜单组合">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header>
+  <h1>BenchMix</h1>
+  <p>聚合各大 LLM Benchmark 榜单 · 自定义权重 · 自定义收纳榜单 · 每日自动刷新数据 ·
+    当前收录 <span id="model-count">—</span> 个模型</p>
+</header>
+<main>
+  <section id="panel">
+    <h2>榜单与权重</h2>
+    <div id="bench-list"></div>
+    <div class="actions">
+      <button id="share-btn">复制分享链接</button>
+      <button id="reset-btn">恢复默认</button>
+    </div>
+  </section>
+  <section id="table-wrap">
+    <table>
+      <thead><tr id="thead-row"></tr></thead>
+      <tbody id="tbody"><tr><td>加载中…</td></tr></tbody>
+    </table>
+  </section>
+</main>
+<footer>
+  数据来源见各榜单右上角「来源」链接；各榜单原始量纲不同，综合分为 min-max 归一化后的加权值，仅供相对参考。
+  源码：<a href="https://github.com/Jordery/llm-benchmix" target="_blank" rel="noopener">GitHub</a>
+</footer>
+<script src="assets/app.js"></script>
+</body>
+</html>
