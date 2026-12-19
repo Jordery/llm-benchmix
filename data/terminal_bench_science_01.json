@@ -2,8 +2,9 @@
   "id": "terminal_bench_science_01",
   "name": "Terminal-Bench-Science 0.1",
   "source_url": "https://snorkel.ai/leaderboard/terminal-bench-science/",
-  "fetched_at": "2026-12-19T11:09:55Z",
-  "status": "pending",
+  "fetched_at": "2026-12-19T12:56:25Z",
+  "status": "error",
   "models": [],
-  "note": "尚未运行过抓取脚本，先手动触发一次 GitHub Actions 的 Refresh benchmark data workflow，或本地跑 python scripts/run_all.py"
+  "error": "解析到 0 条记录：可能是 AA 页面的对象字段名变了，需要对照真实样本调整 BENCH_KEY / 解析逻辑",
+  "stale_since": "2026-12-19T11:09:55Z"
 }

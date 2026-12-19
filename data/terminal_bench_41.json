@@ -2,8 +2,9 @@
   "id": "terminal_bench_41",
   "name": "Terminal-Bench 4.1",
   "source_url": "https://www.tbench.ai/",
-  "fetched_at": "2026-12-19T11:09:55Z",
-  "status": "pending",
+  "fetched_at": "2026-12-19T12:56:24Z",
+  "status": "error",
   "models": [],
-  "note": "尚未运行过抓取脚本，先手动触发一次 GitHub Actions 的 Refresh benchmark data workflow，或本地跑 python scripts/run_all.py"
+  "error": "解析到 0 条记录：接口返回的字段名可能和预期不一致，需要对照真实响应调整 _pick 的候选字段名",
+  "stale_since": "2026-12-19T11:09:55Z"
 }

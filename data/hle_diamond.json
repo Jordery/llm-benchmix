@@ -1,9 +1,10 @@
 {
   "id": "hle_diamond",
   "name": "HLE-Diamond",
-  "source_url": "https://labs.scale.com/leaderboard/hle-diamond",
-  "fetched_at": "2026-12-19T11:09:55Z",
-  "status": "pending",
+  "source_url": "https://lastexam.ai/blog/hle-diamond",
+  "fetched_at": "2026-12-19T12:56:24Z",
+  "status": "error",
   "models": [],
-  "note": "尚未运行过抓取脚本，先手动触发一次 GitHub Actions 的 Refresh benchmark data workflow，或本地跑 python scripts/run_all.py"
+  "error": "解析到 0 条记录：可能是 AA 页面的对象字段名变了，需要对照真实样本调整 BENCH_KEY / 解析逻辑",
+  "stale_since": "2026-12-19T11:09:55Z"
 }

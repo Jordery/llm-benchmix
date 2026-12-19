@@ -1,12 +1,32 @@
 [
-  {"id": "terminal_bench_41"},
-  {"id": "octathlon"},
-  {"id": "hle_diamond"},
-  {"id": "llm2014_code_v3"},
-  {"id": "frontiercode_2_0"},
-  {"id": "terminal_bench_science_01"},
-  {"id": "shishan_bilibili"},
-  {"id": "arenaofbias_curated"},
-  {"id": "modeldial_coding"},
-  {"id": "swesweep"}
+  {
+    "id": "terminal_bench_41"
+  },
+  {
+    "id": "octathlon"
+  },
+  {
+    "id": "hle_diamond"
+  },
+  {
+    "id": "llm2014_code_v3"
+  },
+  {
+    "id": "frontiercode_2_0"
+  },
+  {
+    "id": "terminal_bench_science_01"
+  },
+  {
+    "id": "shishan_bilibili"
+  },
+  {
+    "id": "arenaofbias_curated"
+  },
+  {
+    "id": "modeldial_coding"
+  },
+  {
+    "id": "swesweep"
+  }
 ]

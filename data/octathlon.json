@@ -2,8 +2,813 @@
   "id": "octathlon",
   "name": "AI十项全能挑战赛",
   "source_url": "https://octathlon.wendystars.com/decathlon/leaderboard/",
-  "fetched_at": "2026-12-19T11:09:55Z",
-  "status": "pending",
-  "models": [],
-  "note": "尚未运行过抓取脚本，先手动触发一次 GitHub Actions 的 Refresh benchmark data workflow，或本地跑 python scripts/run_all.py"
+  "fetched_at": "2026-12-19T12:56:24Z",
+  "status": "ok",
+  "models": [
+    {
+      "model": "GPT 6.3 Astra",
+      "vendor": "OpenAI",
+      "score": 92.1,
+      "rank": 1,
+      "extra": {
+        "agent": "Codex",
+        "effort": "xhigh",
+        "tested": "2026-12-12",
+        "categories": {
+          "reason": 100.0,
+          "algo": 85.2,
+          "battle": 100.0,
+          "spatial": 97.4,
+          "drawing": 92.2,
+          "interact": 88.0,
+          "game": 86.5,
+          "physics": 89.5,
+          "visual": 90.1,
+          "system": 91.7
+        }
+      }
+    },
+    {
+      "model": "GPT 6.2 Astra",
+      "vendor": "OpenAI",
+      "score": 84.0,
+      "rank": 2,
+      "extra": {
+        "agent": "Codex",
+        "effort": "xhigh",
+        "tested": "2026-11-18",
+        "categories": {
+          "reason": 100.0,
+          "algo": 80.8,
+          "battle": 99.0,
+          "spatial": 79.5,
+          "drawing": 85.1,
+          "interact": 80.2,
+          "game": 79.4,
+          "physics": 76.0,
+          "visual": 84.2,
+          "system": 75.8
+        }
+      }
+    },
+    {
+      "model": "Claude Mythos 5.2",
+      "vendor": "Anthropic",
+      "score": 77.0,
+      "rank": 3,
+      "extra": {
+        "agent": "Claude Code",
+        "effort": "xhigh",
+        "tested": "2026-12-05",
+        "categories": {
+          "reason": 79.2,
+          "algo": 67.8,
+          "battle": 64.0,
+          "spatial": 64.0,
+          "drawing": 83.2,
+          "interact": 85.3,
+          "game": 79.8,
+          "physics": 79.7,
+          "visual": 85.6,
+          "system": 81.3
+        }
+      }
+    },
+    {
+      "model": "GPT 6.2 Sol",
+      "vendor": "OpenAI",
+      "score": 74.3,
+      "rank": 4,
+      "extra": {
+        "agent": "Codex",
+        "effort": "xhigh",
+        "tested": "2026-11-18",
+        "categories": {
+          "reason": 100.0,
+          "algo": 57.2,
+          "battle": 48.1,
+          "spatial": 77.9,
+          "drawing": 67.6,
+          "interact": 82.0,
+          "game": 78.5,
+          "physics": 69.6,
+          "visual": 83.2,
+          "system": 78.6
+        }
+      }
+    },
+    {
+      "model": "Gemini 4 Neon",
+      "vendor": "Google",
+      "score": 70.6,
+      "rank": 5,
+      "extra": {
+        "agent": "Antigravity CLI",
+        "effort": "xhigh",
+        "tested": "2026-11-19",
+        "categories": {
+          "reason": 68.8,
+          "algo": 63.8,
+          "battle": 69.0,
+          "spatial": 99.4,
+          "drawing": 24.5,
+          "interact": 75.6,
+          "game": 75.4,
+          "physics": 70.1,
+          "visual": 79.8,
+          "system": 79.7
+        }
+      }
+    },
+    {
+      "model": "GPT 6 Astra",
+      "vendor": "OpenAI",
+      "score": 70.3,
+      "rank": 6,
+      "extra": {
+        "agent": "Codex",
+        "effort": "xhigh",
+        "tested": "2026-11-04",
+        "categories": {
+          "reason": 75.0,
+          "algo": 55.1,
+          "battle": 68.0,
+          "spatial": 66.7,
+          "drawing": 71.2,
+          "interact": 68.8,
+          "game": 74.1,
+          "physics": 72.2,
+          "visual": 77.8,
+          "system": 74.4
+        }
+      }
+    },
+    {
+      "model": "Claude Fable 5.2",
+      "vendor": "Anthropic",
+      "score": 68.5,
+      "rank": 7,
+      "extra": {
+        "agent": "Claude Code",
+        "effort": "xhigh",
+        "tested": "2026-11-18",
+        "categories": {
+          "reason": 58.3,
+          "algo": 64.5,
+          "battle": 48.0,
+          "spatial": 63.2,
+          "drawing": 51.8,
+          "interact": 76.5,
+          "game": 84.5,
+          "physics": 79.3,
+          "visual": 87.5,
+          "system": 71.2
+        }
+      }
+    },
+    {
+      "model": "GPT 6.1 Sol",
+      "vendor": "OpenAI",
+      "score": 67.8,
+      "rank": 8,
+      "extra": {
+        "agent": "Codex",
+        "effort": "xhigh",
+        "tested": "2026-11-04",
+        "categories": {
+          "reason": 69.3,
+          "algo": 57.7,
+          "battle": 65.7,
+          "spatial": 69.4,
+          "drawing": 64.9,
+          "interact": 66.8,
+          "game": 70.2,
+          "physics": 68.5,
+          "visual": 72.0,
+          "system": 73.6
+        }
+      }
+    },
+    {
+      "model": "Gemini 4 Helium",
+      "vendor": "Google",
+      "score": 67.5,
+      "rank": 9,
+      "extra": {
+        "agent": "Antigravity CLI",
+        "effort": "xhigh",
+        "tested": "2026-12-19",
+        "categories": {
+          "reason": 79.2,
+          "algo": 59.9,
+          "battle": 41.2,
+          "spatial": 97.7,
+          "drawing": 19.6,
+          "interact": 80.8,
+          "game": 72.0,
+          "physics": 70.1,
+          "visual": 74.4,
+          "system": 79.7
+        }
+      }
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "vendor": "Anthropic",
+      "score": 62.9,
+      "rank": 10,
+      "extra": {
+        "agent": "Claude Code",
+        "effort": "xhigh",
+        "tested": "2026-11-04",
+        "categories": {
+          "reason": 58.3,
+          "algo": 59.2,
+          "battle": 39.5,
+          "spatial": 28.0,
+          "drawing": 44.4,
+          "interact": 80.7,
+          "game": 88.5,
+          "physics": 76.2,
+          "visual": 85.2,
+          "system": 68.3
+        }
+      }
+    },
+    {
+      "model": "Gemini 4 Carbon",
+      "vendor": "Google",
+      "score": 59.4,
+      "rank": 11,
+      "extra": {
+        "agent": "Antigravity CLI",
+        "effort": "high",
+        "tested": "2026-11-13",
+        "categories": {
+          "reason": 54.2,
+          "algo": 49.4,
+          "battle": 52.2,
+          "spatial": 80.5,
+          "drawing": 6.4,
+          "interact": 70.7,
+          "game": 72.1,
+          "physics": 57.4,
+          "visual": 76.1,
+          "system": 75.3
+        }
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "vendor": "Anthropic",
+      "score": 57.3,
+      "rank": 12,
+      "extra": {
+        "agent": "Claude Code",
+        "effort": "xhigh",
+        "tested": "2026-11-04",
+        "categories": {
+          "reason": 41.4,
+          "algo": 67.9,
+          "battle": 14.8,
+          "spatial": 26.5,
+          "drawing": 54.3,
+          "interact": 76.9,
+          "game": 78.8,
+          "physics": 52.0,
+          "visual": 83.1,
+          "system": 77.7
+        }
+      }
+    },
+    {
+      "model": "Gemini 4 Hydrogen",
+      "vendor": "Google",
+      "score": 56.6,
+      "rank": 13,
+      "extra": {
+        "agent": "Antigravity CLI",
+        "effort": "xhigh",
+        "tested": "2026-11-13",
+        "categories": {
+          "reason": 47.9,
+          "algo": 48.5,
+          "battle": 46.7,
+          "spatial": 58.3,
+          "drawing": 1.5,
+          "interact": 72.1,
+          "game": 71.2,
+          "physics": 72.7,
+          "visual": 75.5,
+          "system": 71.6
+        }
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1214",
+      "vendor": "DeepSeek",
+      "score": 46.5,
+      "rank": 14,
+      "extra": {
+        "agent": "DeepSeek Harness",
+        "effort": "max",
+        "tested": "2026-12-15",
+        "categories": {
+          "reason": 29.2,
+          "algo": 54.3,
+          "battle": 19.0,
+          "spatial": 8.0,
+          "drawing": 19.1,
+          "interact": 68.1,
+          "game": 75.0,
+          "physics": 53.6,
+          "visual": 75.0,
+          "system": 64.0
+        }
+      }
+    },
+    {
+      "model": "GPT 6.1 Terra",
+      "vendor": "OpenAI",
+      "score": 45.0,
+      "rank": 15,
+      "extra": {
+        "agent": "Codex",
+        "effort": "xhigh",
+        "tested": "2026-11-04",
+        "categories": {
+          "reason": 48.2,
+          "algo": 45.0,
+          "battle": 16.3,
+          "spatial": 28.1,
+          "drawing": 42.9,
+          "interact": 46.2,
+          "game": 68.0,
+          "physics": 41.4,
+          "visual": 66.0,
+          "system": 47.4
+        }
+      }
+    },
+    {
+      "model": "Claude Haiku 5.5",
+      "vendor": "Anthropic",
+      "score": 40.7,
+      "rank": 16,
+      "extra": {
+        "agent": "Claude Code",
+        "effort": "xhigh",
+        "tested": "2026-11-04",
+        "categories": {
+          "reason": 26.2,
+          "algo": 26.1,
+          "battle": 16.5,
+          "spatial": 0.0,
+          "drawing": 30.5,
+          "interact": 67.3,
+          "game": 66.8,
+          "physics": 50.5,
+          "visual": 62.0,
+          "system": 61.5
+        }
+      }
+    },
+    {
+      "model": "MiniMax M4",
+      "vendor": "MiniMax",
+      "score": 37.9,
+      "rank": 17,
+      "extra": {
+        "agent": "Claude Code",
+        "effort": "high",
+        "tested": "2026-12-03",
+        "categories": {
+          "reason": 7.4,
+          "algo": 29.8,
+          "battle": 24.7,
+          "spatial": 18.6,
+          "drawing": 21.7,
+          "interact": 52.0,
+          "game": 71.9,
+          "physics": 31.4,
+          "visual": 78.6,
+          "system": 42.8
+        }
+      }
+    },
+    {
+      "model": "Kimi K3.1 Pro",
+      "vendor": "Moonshot AI",
+      "score": 37.7,
+      "rank": 18,
+      "extra": {
+        "agent": "Kimi Code",
+        "effort": "max",
+        "tested": "2026-11-15",
+        "categories": {
+          "reason": 19.3,
+          "algo": 37.4,
+          "battle": 17.7,
+          "spatial": 6.4,
+          "drawing": 6.3,
+          "interact": 43.4,
+          "game": 68.4,
+          "physics": 56.8,
+          "visual": 71.4,
+          "system": 50.3
+        }
+      }
+    },
+    {
+      "model": "Mistral 5 Flash",
+      "vendor": "Mistral",
+      "score": 36.9,
+      "rank": 19,
+      "extra": {
+        "agent": "Mistral Vibe",
+        "effort": "max",
+        "tested": "2026-12-18",
+        "categories": {
+          "reason": 16.1,
+          "algo": 35.5,
+          "battle": 15.6,
+          "spatial": 16.0,
+          "drawing": 14.2,
+          "interact": 64.4,
+          "game": 64.8,
+          "physics": 40.0,
+          "visual": 47.5,
+          "system": 54.8
+        }
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1017",
+      "vendor": "DeepSeek",
+      "score": 34.7,
+      "rank": 20,
+      "extra": {
+        "agent": "DeepSeek Harness",
+        "effort": "max",
+        "tested": "2026-11-12",
+        "categories": {
+          "reason": 10.1,
+          "algo": 28.9,
+          "battle": 8.8,
+          "spatial": 8.0,
+          "drawing": 9.5,
+          "interact": 60.0,
+          "game": 65.0,
+          "physics": 36.5,
+          "visual": 67.5,
+          "system": 53.1
+        }
+      }
+    },
+    {
+      "model": "GPT 5.6 Sol",
+      "vendor": "OpenAI",
+      "score": 33.4,
+      "rank": 21,
+      "extra": {
+        "agent": "Codex",
+        "effort": "xhigh",
+        "tested": "2026-11-12",
+        "categories": {
+          "reason": 40.5,
+          "algo": 39.5,
+          "battle": 5.6,
+          "spatial": 26.7,
+          "drawing": 9.8,
+          "interact": 25.1,
+          "game": 54.5,
+          "physics": 37.8,
+          "visual": 53.8,
+          "system": 41.0
+        }
+      }
+    },
+    {
+      "model": "Step 5",
+      "vendor": "StepFun",
+      "score": 28.2,
+      "rank": 22,
+      "extra": {
+        "agent": "Claude Code",
+        "effort": "max",
+        "tested": "2026-12-01",
+        "categories": {
+          "reason": 10.7,
+          "algo": 38.4,
+          "battle": 4.5,
+          "spatial": 7.1,
+          "drawing": 8.3,
+          "interact": 42.7,
+          "game": 48.7,
+          "physics": 21.4,
+          "visual": 58.2,
+          "system": 42.4
+        }
+      }
+    },
+    {
+      "model": "Qwen4 Max",
+      "vendor": "Alibaba",
+      "score": 27.1,
+      "rank": 23,
+      "extra": {
+        "agent": "Qwen Code",
+        "effort": "xhigh",
+        "tested": "2026-11-15",
+        "categories": {
+          "reason": 14.3,
+          "algo": 17.8,
+          "battle": 6.8,
+          "spatial": 10.4,
+          "drawing": 5.5,
+          "interact": 46.2,
+          "game": 56.0,
+          "physics": 26.0,
+          "visual": 63.8,
+          "system": 23.8
+        }
+      }
+    },
+    {
+      "model": "GLM-5.4",
+      "vendor": "Zhipu",
+      "score": 27.1,
+      "rank": 23,
+      "extra": {
+        "agent": "ZCode",
+        "effort": "high",
+        "tested": "2026-11-22",
+        "categories": {
+          "reason": 6.2,
+          "algo": 32.3,
+          "battle": 11.2,
+          "spatial": 0.0,
+          "drawing": 8.3,
+          "interact": 32.7,
+          "game": 63.8,
+          "physics": 22.0,
+          "visual": 55.6,
+          "system": 39.1
+        }
+      }
+    },
+    {
+      "model": "Hy4",
+      "vendor": "Tencent",
+      "score": 27.0,
+      "rank": 25,
+      "extra": {
+        "agent": "CodeBuddy Code",
+        "effort": "high",
+        "tested": "2026-11-13",
+        "categories": {
+          "reason": 0.0,
+          "algo": 23.7,
+          "battle": 8.3,
+          "spatial": 0.0,
+          "drawing": 4.7,
+          "interact": 28.3,
+          "game": 61.3,
+          "physics": 31.4,
+          "visual": 62.8,
+          "system": 49.9
+        }
+      }
+    },
+    {
+      "model": "Mistral Large 4",
+      "vendor": "Mistral",
+      "score": 27.0,
+      "rank": 25,
+      "extra": {
+        "agent": "Mistral Vibe",
+        "effort": "high",
+        "tested": "2026-12-06",
+        "categories": {
+          "reason": 11.6,
+          "algo": 25.9,
+          "battle": 9.3,
+          "spatial": 14.7,
+          "drawing": 9.1,
+          "interact": 32.0,
+          "game": 51.5,
+          "physics": 31.4,
+          "visual": 47.0,
+          "system": 37.2
+        }
+      }
+    },
+    {
+      "model": "MiniMax M3.1 Flash",
+      "vendor": "MiniMax",
+      "score": 24.8,
+      "rank": 27,
+      "extra": {
+        "agent": "MiniMax Code",
+        "effort": "max",
+        "tested": "2026-11-17",
+        "categories": {
+          "reason": 1.2,
+          "algo": 42.3,
+          "battle": 16.1,
+          "spatial": 0.0,
+          "drawing": 16.1,
+          "interact": 31.9,
+          "game": 52.2,
+          "physics": 4.5,
+          "visual": 55.2,
+          "system": 29.0
+        }
+      }
+    },
+    {
+      "model": "ERNIE 5.5 Flash",
+      "vendor": "Baidu",
+      "score": 23.0,
+      "rank": 28,
+      "extra": {
+        "agent": "OpenCode",
+        "effort": "high",
+        "tested": "2026-11-16",
+        "categories": {
+          "reason": 8.6,
+          "algo": 25.2,
+          "battle": 9.2,
+          "spatial": 0.0,
+          "drawing": 0.0,
+          "interact": 29.0,
+          "game": 57.0,
+          "physics": 1.5,
+          "visual": 56.0,
+          "system": 43.8
+        }
+      }
+    },
+    {
+      "model": "GPT 6 Luna",
+      "vendor": "OpenAI",
+      "score": 22.2,
+      "rank": 29,
+      "extra": {
+        "agent": "Codex",
+        "effort": "xhigh",
+        "tested": "2026-11-04",
+        "categories": {
+          "reason": 18.5,
+          "algo": 21.7,
+          "battle": 8.5,
+          "spatial": 8.0,
+          "drawing": 5.6,
+          "interact": 20.6,
+          "game": 42.6,
+          "physics": 27.3,
+          "visual": 43.5,
+          "system": 26.0
+        }
+      }
+    },
+    {
+      "model": "Grok 4.7",
+      "vendor": "xAI",
+      "score": 21.7,
+      "rank": 30,
+      "extra": {
+        "agent": "Grok Build",
+        "effort": "xhigh",
+        "tested": "2026-11-16",
+        "categories": {
+          "reason": 6.2,
+          "algo": 6.3,
+          "battle": 10.4,
+          "spatial": 18.6,
+          "drawing": 2.0,
+          "interact": 15.3,
+          "game": 57.0,
+          "physics": 11.4,
+          "visual": 57.7,
+          "system": 32.4
+        }
+      }
+    },
+    {
+      "model": "MiMo V2.6 Pro",
+      "vendor": "Xiaomi",
+      "score": 16.6,
+      "rank": 31,
+      "extra": {
+        "agent": "MiMo Code",
+        "effort": "high",
+        "tested": "2026-11-12",
+        "categories": {
+          "reason": 0.0,
+          "algo": 12.2,
+          "battle": 10.3,
+          "spatial": 8.0,
+          "drawing": 0.0,
+          "interact": 19.9,
+          "game": 43.8,
+          "physics": 18.8,
+          "visual": 53.5,
+          "system": 0.0
+        }
+      }
+    },
+    {
+      "model": "Doubao-Seed-2.1-pro",
+      "vendor": "ByteDance",
+      "score": 14.8,
+      "rank": 32,
+      "extra": {
+        "agent": "OpenCode",
+        "effort": "high",
+        "tested": "2026-11-23",
+        "categories": {
+          "reason": 3.6,
+          "algo": 0.0,
+          "battle": 0.0,
+          "spatial": 8.0,
+          "drawing": 6.0,
+          "interact": 16.9,
+          "game": 45.5,
+          "physics": 6.5,
+          "visual": 43.7,
+          "system": 17.8
+        }
+      }
+    },
+    {
+      "model": "LongCat-2.5",
+      "vendor": "Meituan",
+      "score": 14.4,
+      "rank": 33,
+      "extra": {
+        "agent": "OpenCode",
+        "effort": "max",
+        "tested": "2026-11-16",
+        "categories": {
+          "reason": 0.0,
+          "algo": 5.9,
+          "battle": 13.9,
+          "spatial": 0.0,
+          "drawing": 0.0,
+          "interact": 19.0,
+          "game": 24.3,
+          "physics": 12.9,
+          "visual": 48.6,
+          "system": 19.0
+        }
+      }
+    },
+    {
+      "model": "Step 5 Preview",
+      "vendor": "StepFun",
+      "score": 12.3,
+      "rank": 34,
+      "extra": {
+        "agent": "OpenCode",
+        "effort": "high",
+        "tested": "2026-11-17",
+        "categories": {
+          "reason": 0.3,
+          "algo": 0.0,
+          "battle": 0.0,
+          "spatial": 0.0,
+          "drawing": 1.2,
+          "interact": 18.1,
+          "game": 29.4,
+          "physics": 13.9,
+          "visual": 30.7,
+          "system": 29.7
+        }
+      }
+    },
+    {
+      "model": "dots3-note preview",
+      "vendor": "Xiaohongshu",
+      "score": 2.3,
+      "rank": 35,
+      "extra": {
+        "agent": "OpenCode",
+        "effort": "max",
+        "tested": "2026-11-16",
+        "categories": {
+          "reason": 0.0,
+          "algo": 7.8,
+          "battle": 0.0,
+          "spatial": 0.0,
+          "drawing": 4.3,
+          "interact": 2.4,
+          "game": 0.4,
+          "physics": 0.0,
+          "visual": 8.3,
+          "system": 0.0
+        }
+      }
+    }
+  ]
 }

@@ -2,8 +2,477 @@
   "id": "modeldial_coding",
   "name": "ModelDial Coding",
   "source_url": "https://modeldial.com/leaderboard/coding?axis=overall",
-  "fetched_at": "2026-12-19T11:09:55Z",
-  "status": "pending",
-  "models": [],
-  "note": "尚未运行过抓取脚本，先手动触发一次 GitHub Actions 的 Refresh benchmark data workflow，或本地跑 python scripts/run_all.py"
+  "fetched_at": "2026-12-19T12:56:28Z",
+  "status": "ok",
+  "models": [
+    {
+      "model": "GPT-6.3 Astra",
+      "vendor": "",
+      "score": 75.5,
+      "rank": 1,
+      "extra": {}
+    },
+    {
+      "model": "Claude Fable 5.2",
+      "vendor": "",
+      "score": 72.6,
+      "rank": 2,
+      "extra": {}
+    },
+    {
+      "model": "GPT-6.2 Astra",
+      "vendor": "",
+      "score": 72.0,
+      "rank": 3,
+      "extra": {}
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "vendor": "",
+      "score": 70.0,
+      "rank": 4,
+      "extra": {}
+    },
+    {
+      "model": "GPT-6.2 Sol",
+      "vendor": "",
+      "score": 69.5,
+      "rank": 5,
+      "extra": {}
+    },
+    {
+      "model": "GPT-6.1 Sol",
+      "vendor": "",
+      "score": 65.7,
+      "rank": 6,
+      "extra": {}
+    },
+    {
+      "model": "GPT-6 Astra",
+      "vendor": "",
+      "score": 65.3,
+      "rank": 7,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 4 Neon",
+      "vendor": "",
+      "score": 65.2,
+      "rank": 8,
+      "extra": {}
+    },
+    {
+      "model": "Gemini Helium",
+      "vendor": "",
+      "score": 63.5,
+      "rank": 9,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 4 Carbon",
+      "vendor": "",
+      "score": 62.5,
+      "rank": 10,
+      "extra": {}
+    },
+    {
+      "model": "GPT-6 Sol",
+      "vendor": "",
+      "score": 61.3,
+      "rank": 11,
+      "extra": {}
+    },
+    {
+      "model": "Claude Fable 5.1",
+      "vendor": "",
+      "score": 60.4,
+      "rank": 12,
+      "extra": {}
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "vendor": "",
+      "score": 60.2,
+      "rank": 13,
+      "extra": {}
+    },
+    {
+      "model": "Kimi K3.1 Pro",
+      "vendor": "",
+      "score": 58.5,
+      "rank": 14,
+      "extra": {}
+    },
+    {
+      "model": "Mistral 5 Flash",
+      "vendor": "",
+      "score": 58.0,
+      "rank": 15,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 4 Hydrogen",
+      "vendor": "",
+      "score": 57.9,
+      "rank": 16,
+      "extra": {}
+    },
+    {
+      "model": "GPT-6.1 Terra",
+      "vendor": "",
+      "score": 56.9,
+      "rank": 17,
+      "extra": {}
+    },
+    {
+      "model": "Tinsel Alpha",
+      "vendor": "",
+      "score": 56.3,
+      "rank": 18,
+      "extra": {}
+    },
+    {
+      "model": "MiniMax M4",
+      "vendor": "",
+      "score": 56.2,
+      "rank": 19,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 4 Argon",
+      "vendor": "",
+      "score": 56.1,
+      "rank": 20,
+      "extra": {}
+    },
+    {
+      "model": "Kuka-T",
+      "vendor": "",
+      "score": 55.9,
+      "rank": 21,
+      "extra": {}
+    },
+    {
+      "model": "Muse Ember 1.1",
+      "vendor": "",
+      "score": 55.8,
+      "rank": 22,
+      "extra": {}
+    },
+    {
+      "model": "Grok 4.7",
+      "vendor": "",
+      "score": 55.5,
+      "rank": 23,
+      "extra": {}
+    },
+    {
+      "model": "Step-5",
+      "vendor": "",
+      "score": 55.1,
+      "rank": 24,
+      "extra": {}
+    },
+    {
+      "model": "DeepSeek V4.1 Flash (1214)",
+      "vendor": "",
+      "score": 54.5,
+      "rank": 25,
+      "extra": {}
+    },
+    {
+      "model": "Amazon Ergo",
+      "vendor": "",
+      "score": 53.9,
+      "rank": 26,
+      "extra": {}
+    },
+    {
+      "model": "GPT-5.6 Sol",
+      "vendor": "",
+      "score": 53.7,
+      "rank": 27,
+      "extra": {}
+    },
+    {
+      "model": "Claude Opus 5",
+      "vendor": "",
+      "score": 53.1,
+      "rank": 28,
+      "extra": {}
+    },
+    {
+      "model": "HY4",
+      "vendor": "",
+      "score": 53.0,
+      "rank": 29,
+      "extra": {}
+    },
+    {
+      "model": "Mistral 5 Nano",
+      "vendor": "",
+      "score": 52.3,
+      "rank": 30,
+      "extra": {}
+    },
+    {
+      "model": "SWE-2.1",
+      "vendor": "",
+      "score": 52.0,
+      "rank": 31,
+      "extra": {}
+    },
+    {
+      "model": "GPT-5.6 Terra",
+      "vendor": "",
+      "score": 50.6,
+      "rank": 32,
+      "extra": {}
+    },
+    {
+      "model": "Qwen-4-Max",
+      "vendor": "",
+      "score": 50.4,
+      "rank": 33,
+      "extra": {}
+    },
+    {
+      "model": "MiniMax M3.1 Flash",
+      "vendor": "",
+      "score": 48.1,
+      "rank": 34,
+      "extra": {}
+    },
+    {
+      "model": "GLM-5.4",
+      "vendor": "",
+      "score": 48.0,
+      "rank": 35,
+      "extra": {}
+    },
+    {
+      "model": "Claude Haiku 5.5",
+      "vendor": "",
+      "score": 47.4,
+      "rank": 36,
+      "extra": {}
+    },
+    {
+      "model": "GLM-5.3",
+      "vendor": "",
+      "score": 47.2,
+      "rank": 37,
+      "extra": {}
+    },
+    {
+      "model": "Grok 4.6",
+      "vendor": "",
+      "score": 45.9,
+      "rank": 38,
+      "extra": {}
+    },
+    {
+      "model": "MiMo-V2.6-Pro",
+      "vendor": "",
+      "score": 45.6,
+      "rank": 39,
+      "extra": {}
+    },
+    {
+      "model": "DeepSeek V4.1 Flash (1017)",
+      "vendor": "",
+      "score": 45.4,
+      "rank": 40,
+      "extra": {}
+    },
+    {
+      "model": "Claude Opus 4.8",
+      "vendor": "",
+      "score": 45.2,
+      "rank": 41,
+      "extra": {}
+    },
+    {
+      "model": "Muse Wonder",
+      "vendor": "",
+      "score": 44.6,
+      "rank": 42,
+      "extra": {}
+    },
+    {
+      "model": "Qwen4-35B-A3B",
+      "vendor": "",
+      "score": 44.2,
+      "rank": 43,
+      "extra": {}
+    },
+    {
+      "model": "GPT-5.6 Luna",
+      "vendor": "",
+      "score": 44.0,
+      "rank": 44,
+      "extra": {}
+    },
+    {
+      "model": "GPT-6 Luna",
+      "vendor": "",
+      "score": 44.0,
+      "rank": 45,
+      "extra": {}
+    },
+    {
+      "model": "DeepSeek V4.1 Flash (0910)",
+      "vendor": "",
+      "score": 43.9,
+      "rank": 46,
+      "extra": {}
+    },
+    {
+      "model": "HungerG",
+      "vendor": "",
+      "score": 43.9,
+      "rank": 46,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 3.8 Flash",
+      "vendor": "",
+      "score": 43.4,
+      "rank": 48,
+      "extra": {}
+    },
+    {
+      "model": "DeepSeek V4 Pro",
+      "vendor": "",
+      "score": 43.1,
+      "rank": 49,
+      "extra": {}
+    },
+    {
+      "model": "Muse Spark 1.3",
+      "vendor": "",
+      "score": 42.8,
+      "rank": 50,
+      "extra": {}
+    },
+    {
+      "model": "Kimi K3",
+      "vendor": "",
+      "score": 42.6,
+      "rank": 51,
+      "extra": {}
+    },
+    {
+      "model": "Qwen3.8-Max",
+      "vendor": "",
+      "score": 41.9,
+      "rank": 52,
+      "extra": {}
+    },
+    {
+      "model": "HY4-flash",
+      "vendor": "",
+      "score": 41.8,
+      "rank": 53,
+      "extra": {}
+    },
+    {
+      "model": "Step-5 Preview",
+      "vendor": "",
+      "score": 41.1,
+      "rank": 54,
+      "extra": {}
+    },
+    {
+      "model": "Doubao Seed 2.1 Pro (260915)",
+      "vendor": "",
+      "score": 40.9,
+      "rank": 55,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 3.7 Flash",
+      "vendor": "",
+      "score": 40.3,
+      "rank": 56,
+      "extra": {}
+    },
+    {
+      "model": "GLM-5.3-Flash",
+      "vendor": "",
+      "score": 39.7,
+      "rank": 57,
+      "extra": {}
+    },
+    {
+      "model": "Qwen3.8-Flash",
+      "vendor": "",
+      "score": 39.7,
+      "rank": 57,
+      "extra": {}
+    },
+    {
+      "model": "MiMo-V2.6-Flash",
+      "vendor": "",
+      "score": 39.0,
+      "rank": 59,
+      "extra": {}
+    },
+    {
+      "model": "Kimi K2.8 (Coding)",
+      "vendor": "",
+      "score": 38.3,
+      "rank": 60,
+      "extra": {}
+    },
+    {
+      "model": "SubQ Savant 1.4",
+      "vendor": "",
+      "score": 37.6,
+      "rank": 61,
+      "extra": {}
+    },
+    {
+      "model": "LongCat-2.5",
+      "vendor": "",
+      "score": 36.7,
+      "rank": 62,
+      "extra": {}
+    },
+    {
+      "model": "Ling-3.2-Flash",
+      "vendor": "",
+      "score": 36.4,
+      "rank": 63,
+      "extra": {}
+    },
+    {
+      "model": "ERNIE 5.5 Flash Preview",
+      "vendor": "",
+      "score": 35.3,
+      "rank": 64,
+      "extra": {}
+    },
+    {
+      "model": "DeepSeek V4 Flash",
+      "vendor": "",
+      "score": 32.9,
+      "rank": 65,
+      "extra": {}
+    },
+    {
+      "model": "MiniMax M3",
+      "vendor": "",
+      "score": 30.5,
+      "rank": 66,
+      "extra": {}
+    },
+    {
+      "model": "NVIDIA Nemotron 3 Ultra (550B-A55B)",
+      "vendor": "",
+      "score": 21.0,
+      "rank": 67,
+      "extra": {}
+    }
+  ]
 }

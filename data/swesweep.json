@@ -2,8 +2,225 @@
   "id": "swesweep",
   "name": "SWE-sweep",
   "source_url": "https://swesweep.com/",
-  "fetched_at": "2026-12-19T11:09:55Z",
-  "status": "pending",
-  "models": [],
-  "note": "尚未运行过抓取脚本，先手动触发一次 GitHub Actions 的 Refresh benchmark data workflow，或本地跑 python scripts/run_all.py"
+  "fetched_at": "2026-12-19T12:56:28Z",
+  "status": "ok",
+  "models": [
+    {
+      "model": "Astra 6.2 (max) OpenAI",
+      "vendor": "",
+      "score": 12.9,
+      "rank": 1,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 4 Neon (xhigh) Google",
+      "vendor": "",
+      "score": 12.3,
+      "rank": 2,
+      "extra": {}
+    },
+    {
+      "model": "Fable 5.2 (high) Anthropic",
+      "vendor": "",
+      "score": 11.4,
+      "rank": 3,
+      "extra": {}
+    },
+    {
+      "model": "Astra 6.2 (high) OpenAI",
+      "vendor": "",
+      "score": 11.4,
+      "rank": 4,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 4 Carbon Google",
+      "vendor": "",
+      "score": 9.1,
+      "rank": 5,
+      "extra": {}
+    },
+    {
+      "model": "Astra 6 OpenAI",
+      "vendor": "",
+      "score": 8.9,
+      "rank": 6,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 4 Neon Google",
+      "vendor": "",
+      "score": 7.6,
+      "rank": 7,
+      "extra": {}
+    },
+    {
+      "model": "Terra 6.1 (max) OpenAI",
+      "vendor": "",
+      "score": 6.2,
+      "rank": 8,
+      "extra": {}
+    },
+    {
+      "model": "Sonnet 5.5 (max) Anthropic",
+      "vendor": "",
+      "score": 6.1,
+      "rank": 9,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 4 Hydrogen (max) Google",
+      "vendor": "",
+      "score": 5.3,
+      "rank": 10,
+      "extra": {}
+    },
+    {
+      "model": "Sol 5.6 (xhigh) OpenAI",
+      "vendor": "",
+      "score": 4.7,
+      "rank": 11,
+      "extra": {}
+    },
+    {
+      "model": "Opus 5.5 (xhigh) Anthropic",
+      "vendor": "",
+      "score": 3.6,
+      "rank": 12,
+      "extra": {}
+    },
+    {
+      "model": "Fable 5.1 Anthropic",
+      "vendor": "",
+      "score": 2.9,
+      "rank": 13,
+      "extra": {}
+    },
+    {
+      "model": "Luna 5.6 (xhigh) OpenAI",
+      "vendor": "",
+      "score": 2.5,
+      "rank": 14,
+      "extra": {}
+    },
+    {
+      "model": "Kimi K3.1 Pro (max) Moonshot AI",
+      "vendor": "",
+      "score": 2.5,
+      "rank": 15,
+      "extra": {}
+    },
+    {
+      "model": "Kimi K3.1 Pro (high) Moonshot AI",
+      "vendor": "",
+      "score": 2.2,
+      "rank": 16,
+      "extra": {}
+    },
+    {
+      "model": "DeepSeek V4.1 Flash (max) DeepSeek",
+      "vendor": "",
+      "score": 1.6,
+      "rank": 17,
+      "extra": {}
+    },
+    {
+      "model": "Terra 5.6 (xhigh) OpenAI",
+      "vendor": "",
+      "score": 1.5,
+      "rank": 18,
+      "extra": {}
+    },
+    {
+      "model": "Luna 5.6 (high) OpenAI",
+      "vendor": "",
+      "score": 1.4,
+      "rank": 19,
+      "extra": {}
+    },
+    {
+      "model": "Opus 5 (xhigh) Anthropic",
+      "vendor": "",
+      "score": 1.3,
+      "rank": 20,
+      "extra": {}
+    },
+    {
+      "model": "GLM 5.3 (high) Zhipu AI",
+      "vendor": "",
+      "score": 1.0,
+      "rank": 21,
+      "extra": {}
+    },
+    {
+      "model": "GLM 5.3 (max) Zhipu AI",
+      "vendor": "",
+      "score": 0.9,
+      "rank": 22,
+      "extra": {}
+    },
+    {
+      "model": "DeepSeek V4.1 Flash (high) DeepSeek",
+      "vendor": "",
+      "score": 0.9,
+      "rank": 23,
+      "extra": {}
+    },
+    {
+      "model": "GLM 5.3 Flash (max) Zhipu AI",
+      "vendor": "",
+      "score": 0.7,
+      "rank": 24,
+      "extra": {}
+    },
+    {
+      "model": "MiniMax M3.1 Flash (max) MiniMax",
+      "vendor": "",
+      "score": 0.7,
+      "rank": 25,
+      "extra": {}
+    },
+    {
+      "model": "GLM 5.3 Flash (high) Zhipu AI",
+      "vendor": "",
+      "score": 0.6,
+      "rank": 26,
+      "extra": {}
+    },
+    {
+      "model": "Kimi K3 Moonshot AI",
+      "vendor": "",
+      "score": 0.6,
+      "rank": 27,
+      "extra": {}
+    },
+    {
+      "model": "Luna 5.6 OpenAI",
+      "vendor": "",
+      "score": 0.5,
+      "rank": 28,
+      "extra": {}
+    },
+    {
+      "model": "GPT-5.4 Mini (high) OpenAI",
+      "vendor": "",
+      "score": 0.5,
+      "rank": 29,
+      "extra": {}
+    },
+    {
+      "model": "GPT-5.4 Mini OpenAI",
+      "vendor": "",
+      "score": 0.2,
+      "rank": 30,
+      "extra": {}
+    },
+    {
+      "model": "Gemini 3.5 Flash Lite Google",
+      "vendor": "",
+      "score": 0.1,
+      "rank": 31,
+      "extra": {}
+    }
+  ]
 }
