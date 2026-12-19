@@ -1,8 +1,9 @@
 // BenchMix 前端：加载各榜单数据，支持自定义权重、预设、缺考惩罚开关和最低覆盖过滤。
 //
 // 计分方法：
-// - zscore：主流模型池稳健 Z-Score + 跨榜锚点对齐（按主流池重中心化）+ 可选贝叶斯收缩。
-// - minmax：传统线性拉伸（每档截断到 [0, 100]）+ 向各榜主流池经验中位加权先验贝叶斯收缩，仅供对照。
+// - zscore：C¹ 平移 Box-Cox 偏态矫正（主流池 p05–p95，λ_j ∈ [0, 1]）+ Huber-IRLS 联合潜因子
+//   跨榜校准 + 实证留一法噪声 τ_j^LOO + 单侧缺测惩罚（缺失质量 EB 收缩 γ=0.20 + LOO 不确定性下界 LCB κ=0.75）。
+// - minmax：传统线性拉伸（每档截断到 [0, 100]）+ 同构单侧缺测惩罚（先验为各有效榜主流池经验中位加权均值），仅供对照。
 //
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
 // 再查 config/model_aliases.json。严格按 (model, effort) 独立计分，绝不跨显式档位混分；
@@ -17,10 +18,20 @@ const DEFAULT_MIN_COVERAGE = 5;
 const MAX_WEIGHT = 30;
 const ANCHOR_MIN_BENCHMARKS = 3;
 const ANCHOR_MIN_POOL = 5;
-const ALIGN_ITERATIONS = 5;
-const ALIGN_DAMPING = 0.6;
-const ALIGN_SCALE_MIN = 0.4;
-const ALIGN_SCALE_MAX = 2.5;
+const BOXCOX_LAMBDA_STEP = 0.05;
+const BOXCOX_LAMBDA_PRIOR = 0.25;
+const FACTOR_HUBER_DELTA = 2.0;
+const FACTOR_RIDGE_N0 = 3.0;
+const FACTOR_MAX_ITER = 50;
+const FACTOR_TOL = 1e-5;
+const FACTOR_Z_CLAMP = 3.5;
+const FACTOR_TAU_MIN = 0.15;
+const FACTOR_TAU_MAX = 1.5;
+const FACTOR_PREC_TAU_FLOOR = 0.25;
+const MINMAX_TAU_MIN = 3.0;
+const MINMAX_TAU_MAX = 30.0;
+const MISSING_EB_GAMMA = 0.2;
+const MISSING_LCB_KAPPA = 0.75;
 
 const BENCH_COLORS = {
   terminal_bench_41: "#4f46e5",
@@ -548,6 +559,76 @@ function meanStd(values) {
   return { mean, sd: Math.sqrt(variance) };
 }
 
+function quantileSorted(sorted, p) {
+  if (!sorted.length) return 0;
+  const idx = p * (sorted.length - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.min(sorted.length - 1, lo + 1);
+  return sorted[lo] + (idx - lo) * (sorted[hi] - sorted[lo]);
+}
+
+function shiftedBoxCox(u, lam) {
+  if (u < 0) return u;
+  if (Math.abs(lam) < 1e-6) return Math.log1p(u);
+  return (Math.pow(1 + u, lam) - 1) / lam;
+}
+
+function fitShiftedBoxCox(values) {
+  if (!values.length) return { lo: 0, scale: 1, lam: 1 };
+  const sorted = values.slice().sort((a, b) => a - b);
+  let lo = quantileSorted(sorted, 0.05);
+  let hi = quantileSorted(sorted, 0.95);
+  if (hi <= lo) {
+    lo = sorted[0];
+    hi = sorted[sorted.length - 1];
+  }
+  const scale = hi > lo ? (hi - lo) / 10 : 1;
+  if (sorted.length < 3 || hi <= lo) return { lo, scale, lam: 1 };
+
+  const uVals = sorted.map((v) => (v - lo) / scale);
+  const n = uVals.length;
+  let bestLam = 1;
+  let bestScore = -Infinity;
+  const steps = Math.round(1 / BOXCOX_LAMBDA_STEP);
+  for (let step = 0; step <= steps; step += 1) {
+    const lam = Number((step * BOXCOX_LAMBDA_STEP).toFixed(2));
+    const tVals = uVals.map((u) => shiftedBoxCox(u, lam));
+    const { sd } = meanStd(tVals);
+    if (sd <= 1e-9) continue;
+    let jacobian = 0;
+    for (let i = 0; i < n; i += 1) {
+      if (uVals[i] >= 0) jacobian += Math.log1p(uVals[i]);
+    }
+    const score =
+      -n * Math.log(sd) +
+      (lam - 1) * jacobian -
+      BOXCOX_LAMBDA_PRIOR * (lam - 1) * (lam - 1);
+    if (score > bestScore) {
+      bestScore = score;
+      bestLam = lam;
+    }
+  }
+  return { lo, scale, lam: bestLam };
+}
+
+function transformRawScore(raw, stat) {
+  const u = (raw - stat.bcLo) / (stat.bcScale || 1);
+  return shiftedBoxCox(u, stat.bcLam);
+}
+
+function calibratedZScore(raw, stat) {
+  if (!stat || stat.max <= stat.min) return 0;
+  const y = transformRawScore(raw, stat);
+  const a = stat.factorA > 1e-9 ? stat.factorA : 1;
+  const b = Number.isFinite(stat.factorB) ? stat.factorB : 0;
+  return clamp((y - b) / a, -FACTOR_Z_CLAMP, FACTOR_Z_CLAMP);
+}
+
+function minmaxScore(raw, stat) {
+  if (!stat || stat.max <= stat.min) return 50;
+  return clamp(((raw - stat.min) / (stat.max - stat.min)) * 100, 0, 100);
+}
+
 function computeStatsByBenchmark(registry) {
   // Build one best raw score per (model, benchmark) so multi-effort models don't skew scale stats.
   const bestByModel = [];
@@ -555,7 +636,7 @@ function computeStatsByBenchmark(registry) {
     const best = {};
     for (const scoresByBench of entry.tiers.values()) {
       for (const [benchId, v] of Object.entries(scoresByBench)) {
-        if (v !== undefined && (!(benchId in best) || v > best[benchId])) {
+        if (v !== undefined && Number.isFinite(v) && (!(benchId in best) || v > best[benchId])) {
           best[benchId] = v;
         }
       }
@@ -564,8 +645,9 @@ function computeStatsByBenchmark(registry) {
     if (count > 0) bestByModel.push({ best, count });
   }
 
-  // v1 Anchor Scale: compute robust med/sigma on the mainstream pool (>= 3 benchmarks).
+  // Stage 1: Fit C¹ Shifted Box-Cox (p05–p95, λ_j ∈ [0, 1]) & Min-Max scale on mainstream anchors.
   const stats = {};
+  const benchIds = BENCHMARKS.map((b) => b.id);
   for (const b of BENCHMARKS) {
     const allValues = [];
     const mainstreamValues = [];
@@ -579,13 +661,15 @@ function computeStatsByBenchmark(registry) {
       stats[b.id] = {
         min: 0,
         max: 0,
-        med: 0,
-        sigma: 1,
+        bcLo: 0,
+        bcScale: 1,
+        bcLam: 1,
+        factorA: 1,
+        factorB: 0,
+        tau: 0.4,
+        tauLOO: 0.4,
         minmaxMed: 50,
-        alignA: 1,
-        alignB: 0,
-        muOther: 0,
-        sdOther: 1,
+        minmaxTauLOO: 10,
         overlapCount: 0,
       };
       continue;
@@ -593,137 +677,238 @@ function computeStatsByBenchmark(registry) {
     const min = Math.min(...allValues);
     const max = Math.max(...allValues);
     const scaleValues = mainstreamValues.length >= ANCHOR_MIN_POOL ? mainstreamValues : allValues;
-    const med = median(scaleValues);
-    const mad = median(scaleValues.map((v) => Math.abs(v - med)));
-    let sigma = 1.4826 * mad;
-    if (!sigma || sigma <= 0) {
-      sigma = meanStd(scaleValues).sd || 1;
-    }
+    const bc = fitShiftedBoxCox(scaleValues);
+    const transformed = scaleValues.map((v) => shiftedBoxCox((v - bc.lo) / (bc.scale || 1), bc.lam));
+    const { mean: tMean, sd: tSd } = meanStd(transformed);
     const minmaxScaleValues =
       max > min
         ? scaleValues.map((v) => clamp(((v - min) / (max - min)) * 100, 0, 100))
         : [50];
     const minmaxMed = median(minmaxScaleValues) ?? 50;
+
     stats[b.id] = {
       min,
       max,
-      med,
-      sigma,
+      bcLo: bc.lo,
+      bcScale: bc.scale,
+      bcLam: bc.lam,
+      factorA: tSd > 1e-6 ? tSd : 1,
+      factorB: tMean,
+      tau: 0.4,
+      tauLOO: 0.4,
       minmaxMed,
-      alignA: 1,
-      alignB: 0,
-      muOther: 0,
-      sdOther: 1,
+      minmaxTauLOO: 10,
       overlapCount: mainstreamValues.length,
     };
   }
 
-  // v2 Anchor Alignment: damped iterative affine calibration over overlapping models.
-  const zModels = bestByModel.map((m) => {
-    const rawZ = {};
-    for (const [k, v] of Object.entries(m.best)) {
-      const s = stats[k];
-      rawZ[k] = s && s.sigma > 0 ? (v - s.med) / s.sigma : 0;
-    }
-    return { count: m.count, rawZ };
-  });
-  const currentZ = (m, k) => {
-    const s = stats[k];
-    return clamp(s.alignA * m.rawZ[k] + s.alignB, -3, 3);
-  };
+  // Stage 2: Huber-IRLS Joint Latent-Factor calibration T_{λ_j}(x_{ij}) ≈ a_j θ_i + b_j.
+  const mainstreamPool = bestByModel.filter((m) => m.count >= ANCHOR_MIN_BENCHMARKS);
+  const anchorPool =
+    mainstreamPool.length >= ANCHOR_MIN_POOL
+      ? mainstreamPool
+      : bestByModel.filter((m) => m.count >= 2);
+  const nModels = anchorPool.length;
 
-  for (let iter = 0; iter < ALIGN_ITERATIONS; iter += 1) {
-    const next = {};
-    for (const b of BENCHMARKS) {
-      const k = b.id;
-      const s = stats[k];
-      const zkValues = [];
-      const otherValues = [];
-      for (const m of zModels) {
-        if (m.count < ANCHOR_MIN_BENCHMARKS || !(k in m.rawZ)) continue;
-        let otherSum = 0;
-        let otherCount = 0;
-        for (const j of Object.keys(m.rawZ)) {
-          if (j === k) continue;
-          otherSum += currentZ(m, j);
-          otherCount += 1;
+  if (nModels >= 3) {
+    const Y = anchorPool.map((m) => {
+      const row = {};
+      for (const j of benchIds) {
+        if (j in m.best && stats[j] && stats[j].max > stats[j].min) {
+          row[j] = transformRawScore(m.best[j], stats[j]);
         }
-        if (otherCount < ANCHOR_MIN_BENCHMARKS - 1) continue;
-        zkValues.push(currentZ(m, k));
-        otherValues.push(otherSum / otherCount);
       }
-      if (zkValues.length < 3) {
-        next[k] = {
-          a: s.alignA,
-          b: s.alignB,
-          muOther: s.muOther,
-          sdOther: s.sdOther,
-          overlapCount: zkValues.length,
-        };
-        continue;
+      return row;
+    });
+
+    const a = {};
+    const b = {};
+    const marginalSd = {};
+    const residSd = {};
+    const tau = {};
+    for (const j of benchIds) {
+      const arr = [];
+      for (let i = 0; i < nModels; i += 1) {
+        if (j in Y[i]) arr.push(Y[i][j]);
       }
-      const { mean: muK, sd: sdK } = meanStd(zkValues);
-      const { mean: muOther, sd: sdOther } = meanStd(otherValues);
-      if (sdK <= 1e-6 || sdOther <= 1e-6) {
-        next[k] = {
-          a: s.alignA,
-          b: s.alignB,
-          muOther,
-          sdOther,
-          overlapCount: zkValues.length,
-        };
-        continue;
+      if (arr.length >= 2) {
+        const { mean, sd } = meanStd(arr);
+        b[j] = mean;
+        a[j] = sd > 1e-6 ? sd : 1;
+      } else {
+        b[j] = stats[j].factorB;
+        a[j] = stats[j].factorA;
       }
-      const stepRatio = clamp(sdOther / sdK, ALIGN_SCALE_MIN, ALIGN_SCALE_MAX);
-      const targetA = clamp(stepRatio * s.alignA, ALIGN_SCALE_MIN, ALIGN_SCALE_MAX);
-      const effectiveRatio = s.alignA > 1e-6 ? targetA / s.alignA : stepRatio;
-      const targetB = muOther + effectiveRatio * (s.alignB - muK);
-      next[k] = {
-        a: s.alignA + ALIGN_DAMPING * (targetA - s.alignA),
-        b: s.alignB + ALIGN_DAMPING * (targetB - s.alignB),
-        muOther,
-        sdOther,
-        overlapCount: zkValues.length,
-      };
+      marginalSd[j] = a[j];
+      residSd[j] = a[j] * 0.4;
+      tau[j] = 0.4;
     }
 
-    for (const b of BENCHMARKS) {
-      const k = b.id;
-      const u = next[k];
-      stats[k].alignA = u.a;
-      stats[k].alignB = u.b;
-      stats[k].muOther = u.muOther;
-      stats[k].sdOther = u.sdOther;
-      stats[k].overlapCount = u.overlapCount;
+    const theta = new Array(nModels).fill(0);
+    for (let i = 0; i < nModels; i += 1) {
+      let sum = 0;
+      let cnt = 0;
+      for (const j of benchIds) {
+        if (j in Y[i]) {
+          sum += (Y[i][j] - b[j]) / a[j];
+          cnt += 1;
+        }
+      }
+      theta[i] = cnt > 0 ? sum / cnt : 0;
     }
 
-    // Re-center and unit-scale across mainstream model entries (>= 3 benchmarks) so z = 0 (50)
-    // matches the mainstream pool center, falling back to all entries only when < 2 exist.
-    const mainstreamEntries = [];
-    const allEntries = [];
-    for (const m of zModels) {
-      for (const k of Object.keys(m.rawZ)) {
-        const z = currentZ(m, k);
-        allEntries.push(z);
-        if (m.count >= ANCHOR_MIN_BENCHMARKS) mainstreamEntries.push(z);
+    for (let iter = 0; iter < FACTOR_MAX_ITER; iter += 1) {
+      let maxChange = 0;
+
+      for (const j of benchIds) {
+        let sw = 0;
+        let st = 0;
+        let sy = 0;
+        const pts = [];
+        for (let i = 0; i < nModels; i += 1) {
+          if (!(j in Y[i])) continue;
+          const y = Y[i][j];
+          const pred = a[j] * theta[i] + b[j];
+          const r = Math.abs(y - pred) / Math.max(residSd[j], 1e-6);
+          const w = r <= FACTOR_HUBER_DELTA ? 1 : FACTOR_HUBER_DELTA / r;
+          sw += w;
+          st += w * theta[i];
+          sy += w * y;
+          pts.push([theta[i], y, w]);
+        }
+        if (sw < 3) continue;
+        const mt = st / sw;
+        const my = sy / sw;
+        let covTY = 0;
+        let varT = 0;
+        for (let p = 0; p < pts.length; p += 1) {
+          const [th, y, w] = pts[p];
+          covTY += w * (th - mt) * (y - my);
+          varT += w * (th - mt) * (th - mt);
+        }
+        if (varT > 1e-8) {
+          const olsA = covTY / varT;
+          const shrink = sw / (sw + FACTOR_RIDGE_N0);
+          const aNew = shrink * olsA + (1 - shrink) * marginalSd[j];
+          if (aNew > 1e-6) {
+            const bNew = my - aNew * mt;
+            maxChange = Math.max(maxChange, Math.abs(aNew - a[j]), Math.abs(bNew - b[j]));
+            a[j] = aNew;
+            b[j] = bNew;
+          }
+        }
+        let s2 = 0;
+        for (let p = 0; p < pts.length; p += 1) {
+          const [th, y] = pts[p];
+          const diff = y - (a[j] * th + b[j]);
+          s2 += diff * diff;
+        }
+        residSd[j] = Math.sqrt(s2 / Math.max(1, pts.length - 2));
+        tau[j] = clamp(residSd[j] / Math.max(a[j], 1e-6), FACTOR_TAU_MIN, FACTOR_TAU_MAX);
+      }
+
+      for (let i = 0; i < nModels; i += 1) {
+        let num = 0;
+        let den = 0;
+        for (const j of benchIds) {
+          if (!(j in Y[i])) continue;
+          const z = (Y[i][j] - b[j]) / a[j];
+          const t = Math.max(tau[j], FACTOR_PREC_TAU_FLOOR);
+          const r = Math.abs(z - theta[i]) / t;
+          const w = (1 / (t * t)) * (r <= FACTOR_HUBER_DELTA ? 1 : FACTOR_HUBER_DELTA / r);
+          num += w * z;
+          den += w;
+        }
+        if (den > 0) {
+          const thNew = num / den;
+          maxChange = Math.max(maxChange, Math.abs(thNew - theta[i]));
+          theta[i] = thNew;
+        }
+      }
+
+      const { mean: mt, sd: st } = meanStd(theta);
+      if (st > 1e-6) {
+        for (let i = 0; i < nModels; i += 1) theta[i] = (theta[i] - mt) / st;
+        for (const j of benchIds) {
+          b[j] += a[j] * mt;
+          a[j] *= st;
+          tau[j] = clamp(residSd[j] / Math.max(a[j], 1e-6), FACTOR_TAU_MIN, FACTOR_TAU_MAX);
+        }
+      }
+
+      if (maxChange < FACTOR_TOL && iter >= 5) break;
+    }
+
+    for (const j of benchIds) {
+      stats[j].factorA = a[j];
+      stats[j].factorB = b[j];
+      stats[j].tau = tau[j];
+    }
+
+    // Stage 3: Empirical leave-one-benchmark-out RMSE (τ_j^LOO) for both Z-Score & Min-Max.
+    const zLooSumSq = {};
+    const zLooCnt = {};
+    const mmLooSumSq = {};
+    const mmLooCnt = {};
+    for (const j of benchIds) {
+      zLooSumSq[j] = 0;
+      zLooCnt[j] = 0;
+      mmLooSumSq[j] = 0;
+      mmLooCnt[j] = 0;
+    }
+    for (const m of anchorPool) {
+      const obs = benchIds.filter((j) => j in m.best && stats[j] && stats[j].max > stats[j].min);
+      if (obs.length < 3) continue;
+      const zVals = obs.map((j) => calibratedZScore(m.best[j], stats[j]));
+      const mmVals = obs.map((j) => minmaxScore(m.best[j], stats[j]));
+      let zSum = 0;
+      let mmSum = 0;
+      for (let idx = 0; idx < obs.length; idx += 1) {
+        zSum += zVals[idx];
+        mmSum += mmVals[idx];
+      }
+      const denom = obs.length - 1;
+      for (let idx = 0; idx < obs.length; idx += 1) {
+        const j = obs[idx];
+        const zDiff = zVals[idx] - (zSum - zVals[idx]) / denom;
+        zLooSumSq[j] += zDiff * zDiff;
+        zLooCnt[j] += 1;
+        const mmDiff = mmVals[idx] - (mmSum - mmVals[idx]) / denom;
+        mmLooSumSq[j] += mmDiff * mmDiff;
+        mmLooCnt[j] += 1;
       }
     }
-    const centerEntries = mainstreamEntries.length >= 2 ? mainstreamEntries : allEntries;
-    const { mean: globalMean, sd: globalSd } = meanStd(centerEntries);
-    if (globalSd > 1e-6) {
-      for (const b of BENCHMARKS) {
-        const s = stats[b.id];
-        s.alignA = clamp(s.alignA / globalSd, ALIGN_SCALE_MIN, ALIGN_SCALE_MAX);
-        s.alignB = (s.alignB - globalMean) / globalSd;
-      }
+    for (const j of benchIds) {
+      stats[j].tauLOO =
+        zLooCnt[j] > 0
+          ? clamp(Math.sqrt(zLooSumSq[j] / zLooCnt[j]), FACTOR_TAU_MIN, FACTOR_TAU_MAX)
+          : stats[j].tau;
+      stats[j].minmaxTauLOO =
+        mmLooCnt[j] > 0
+          ? clamp(Math.sqrt(mmLooSumSq[j] / mmLooCnt[j]), MINMAX_TAU_MIN, MINMAX_TAU_MAX)
+          : 10;
     }
   }
 
-  return stats;
-}
+  let zTauSqSum = 0;
+  let mmTauSqSum = 0;
+  let validBenchCount = 0;
+  for (const j of benchIds) {
+    const s = stats[j];
+    if (!s || s.max <= s.min) continue;
+    zTauSqSum += s.tauLOO * s.tauLOO;
+    mmTauSqSum += s.minmaxTauLOO * s.minmaxTauLOO;
+    validBenchCount += 1;
+  }
+  Object.defineProperty(stats, "tauRef", {
+    value: {
+      zscore: validBenchCount > 0 ? Math.sqrt(zTauSqSum / validBenchCount) : 0.4,
+      minmax: validBenchCount > 0 ? Math.sqrt(mmTauSqSum / validBenchCount) : 10,
+    },
+    enumerable: false,
+  });
 
-function currentLambda(totalActiveWeight) {
-  return state.penaltyEnabled ? totalActiveWeight * 0.125 : 0;
+  return stats;
 }
 
 function getEnabledBenchmarks() {
@@ -734,37 +919,96 @@ function getActiveBenchmarks(enabledBenchmarks) {
   return enabledBenchmarks.filter((b) => (Number(state.weights[b.id]) || 0) > 0);
 }
 
-function compositeFromScores(scoresByBench, activeBenchmarks, stats, lambda, minmaxPrior = 50) {
-  const method = state.method;
+function compositeFromScores(
+  scoresByBench,
+  activeBenchmarks,
+  stats,
+  totalActiveWeight
+) {
+  const isMinmax = state.method === "minmax";
+  const totalW = totalActiveWeight > 0 ? totalActiveWeight : 0;
+  if (totalW <= 0) return { composite: null, coverage: 0 };
+
+  const tauRef =
+    stats && stats.tauRef
+      ? isMinmax
+        ? stats.tauRef.minmax
+        : stats.tauRef.zscore
+      : isMinmax
+        ? 10
+        : 0.4;
+
   let weightedSum = 0;
   let weightTotal = 0;
   let coverage = 0;
-  for (const b of activeBenchmarks) {
-    const raw = scoresByBench[b.id];
-    if (raw === undefined) continue;
-    const w = Number(state.weights[b.id]) || 0;
+  let obsPriorSum = 0;
+  let obsNoiseNum = 0;
+  let missNoiseSumSq = 0;
+
+  for (let i = 0; i < activeBenchmarks.length; i += 1) {
+    const b = activeBenchmarks[i];
+    const id = b.id;
+    const w = Number(state.weights[id]) || 0;
     if (w <= 0) continue;
-    const s = stats[b.id];
-    let z;
-    if (method === "minmax") {
-      z = s.max > s.min ? clamp(((raw - s.min) / (s.max - s.min)) * 100, 0, 100) : 50;
-    } else {
-      const rawZ = s.sigma > 0 ? (raw - s.med) / s.sigma : 0;
-      const alignA = Number.isFinite(s.alignA) ? s.alignA : 1;
-      const alignB = Number.isFinite(s.alignB) ? s.alignB : 0;
-      z = clamp(alignA * rawZ + alignB, -3, 3);
+    const s = stats[id];
+    const tau = isMinmax
+      ? s && Number.isFinite(s.minmaxTauLOO)
+        ? s.minmaxTauLOO
+        : 10
+      : s && Number.isFinite(s.tauLOO)
+        ? s.tauLOO
+        : 0.4;
+    const w2t2 = w * w * tau * tau;
+    const raw = scoresByBench[id];
+    if (raw === undefined || !Number.isFinite(raw)) {
+      missNoiseSumSq += w2t2;
+      continue;
     }
-    weightedSum += z * w;
+    const score = isMinmax ? minmaxScore(raw, s) : calibratedZScore(raw, s);
+    weightedSum += score * w;
     weightTotal += w;
+    obsNoiseNum += w2t2;
+    if (isMinmax) obsPriorSum += w * (s && Number.isFinite(s.minmaxMed) ? s.minmaxMed : 50);
     coverage += 1;
   }
+
   if (weightTotal <= 0) return { composite: null, coverage: 0 };
-  const prior = Number.isFinite(minmaxPrior) ? minmaxPrior : 50;
-  const composite =
-    method === "minmax"
-      ? clamp((weightedSum + lambda * prior) / (weightTotal + lambda), 0, 100)
-      : clamp(50 + 15 * (weightedSum / (weightTotal + lambda)), 0, 100);
-  return { composite, coverage };
+  const meanScore = weightedSum / weightTotal;
+  const wMiss = Math.max(0, totalW - weightTotal);
+
+  if (!state.penaltyEnabled || wMiss <= 1e-12) {
+    const composite = isMinmax
+      ? clamp(meanScore, 0, 100)
+      : clamp(50 + 15 * meanScore, 0, 100);
+    return { composite, coverage };
+  }
+
+  // Provably monotone in every missing weight w_k: missA = sqrt(Σ_{j∉O} w_j² τ_j²)
+  // increases strictly with w_k while weightTotal, tauRef, and obsNoiseNum stay constant.
+  const fMiss = wMiss / totalW;
+  const missA = Math.sqrt(missNoiseSumSq);
+  const missTerm = missA / (weightTotal + missA / (tauRef > 1e-6 ? tauRef : 0.4));
+  const seMiss = Math.sqrt(
+    missTerm * missTerm + fMiss * fMiss * (obsNoiseNum / (weightTotal * weightTotal))
+  );
+  const ebRatio = (MISSING_EB_GAMMA * wMiss) / (weightTotal + MISSING_EB_GAMMA * wMiss);
+  const lcbPenalty = MISSING_LCB_KAPPA * seMiss;
+
+  if (isMinmax) {
+    const obsPrior = obsPriorSum / weightTotal;
+    const ebShrink = ebRatio * Math.max(meanScore - obsPrior, 0);
+    return {
+      composite: clamp(meanScore - ebShrink - lcbPenalty, 0, 100),
+      coverage,
+    };
+  }
+
+  const ebShrink = ebRatio * Math.max(meanScore, 0);
+  const effZ = meanScore - ebShrink - lcbPenalty;
+  return {
+    composite: clamp(50 + 15 * effZ, 0, 100),
+    coverage,
+  };
 }
 
 function compareTiers(a, b) {
@@ -784,14 +1028,9 @@ function computeRows(registry, stats) {
   if (!activeBenchmarks.length) return [];
   const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
   let totalActiveWeight = 0;
-  let minmaxPriorWeightedSum = 0;
-  for (const b of activeBenchmarks) {
-    const w = Number(state.weights[b.id]) || 0;
-    totalActiveWeight += w;
-    minmaxPriorWeightedSum += w * (stats[b.id] && Number.isFinite(stats[b.id].minmaxMed) ? stats[b.id].minmaxMed : 50);
+  for (let i = 0; i < activeBenchmarks.length; i += 1) {
+    totalActiveWeight += Number(state.weights[activeBenchmarks[i].id]) || 0;
   }
-  const lambda = currentLambda(totalActiveWeight);
-  const minmaxPrior = totalActiveWeight > 0 ? minmaxPriorWeightedSum / totalActiveWeight : 50;
 
   const rows = [];
   for (const [key, entry] of registry.entries()) {
@@ -801,8 +1040,7 @@ function computeRows(registry, stats) {
         scoresByBench,
         activeBenchmarks,
         stats,
-        lambda,
-        minmaxPrior
+        totalActiveWeight
       );
       if (coverage <= 0 || coverage < effectiveMinCoverage) continue;
       qualifyingTiers.push({
@@ -1464,6 +1702,10 @@ function renderTable() {
   renderColgroup(enabledBenchmarks);
 
   const methodSub = state.method === "minmax" ? "Min-Max" : "Z-Score";
+  const compositeTitle =
+    state.method === "minmax"
+      ? "Min-Max 百分制（缺考惩罚开启时施加单侧缺失质量收缩 + LOO 不确定性下界扣分，满覆盖零惩罚）"
+      : "C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准（50 = 主流池均值，±1σ = ±15 分；缺考惩罚开启时施加单侧缺失质量收缩 + LOO 下界扣分，满覆盖零惩罚）";
   const benchIndexMap = new Map(BENCHMARKS.map((b, i) => [b.id, i]));
 
   const thead = document.getElementById("thead-row");
@@ -1475,7 +1717,7 @@ function renderTable() {
         <span class="th-sub">档位 · 厂商</span>
       </div>
     </th>
-    <th class="col-composite is-sortable" data-sort="composite" scope="col">
+    <th class="col-composite is-sortable" data-sort="composite" scope="col" title="${escapeHTML(compositeTitle)}">
       <div class="th-stack">
         <span class="th-title-row"><span class="th-label">综合分</span>${sortArrowMarkup("composite")}</span>
         <span class="th-sub">${methodSub}</span>
