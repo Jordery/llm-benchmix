@@ -1,13 +1,9 @@
-"""ModelDial Coding 榜单抓取脚本（服务端渲染页面，解析 HTML 表格）。"""
+"""ModelDial Coding 榜单抓取脚本（解析页面内嵌的 modeldial-publication JSON，保留全部推理档位）。"""
+import json
+
 from bs4 import BeautifulSoup
 
-from scripts.common import (
-    extract_effort_from_name,
-    fetch_text,
-    find_table_near_text,
-    parse_html_table,
-    to_float,
-)
+from scripts.common import fetch_text, normalize_effort, to_float
 
 PAGE_URL = "https://modeldial.com/leaderboard/coding?axis=overall"
 
@@ -16,35 +12,47 @@ def fetch() -> list[dict]:
     html = fetch_text(PAGE_URL)
     soup = BeautifulSoup(html, "lxml")
 
-    table = find_table_near_text(soup, "综合分", "排名") or soup.find("table")
-    if table is None:
-        raise RuntimeError("页面结构变化，没找到榜单表格")
+    script = soup.find("script", id="modeldial-publication")
+    if script is None or not script.string:
+        raise RuntimeError("页面结构变化，没找到 modeldial-publication JSON 数据块")
 
-    rows = parse_html_table(table)
+    pub = json.loads(script.string)
+    snapshot = pub.get("snapshot") or {}
+    entries = snapshot.get("entries")
+    if not isinstance(entries, list):
+        raise RuntimeError("modeldial-publication 缺少 snapshot.entries 列表")
+
+    hidden = set(pub.get("hiddenModelIds") or [])
+    display_names = pub.get("displayNames") or {}
+    effort_names = pub.get("effortDisplayNames") or {}
+
     out = []
-    for row in rows[1:]:
-        if len(row) < 2:
+    for entry in entries:
+        if not isinstance(entry, dict):
             continue
-        rank_text, model_text = row[0], row[1]
-        score = None
-        for cell in row[2:]:
-            score = to_float(cell)
-            if score is not None:
-                break
+        model_id = entry.get("model_id")
+        candidate_id = entry.get("candidate_id")
+        if not model_id or model_id in hidden or candidate_id in hidden:
+            continue
+        score = to_float(entry.get("overall_score"))
         if score is None:
             continue
-        raw_name = model_text.split("新")[0].strip()
-        base, effort = extract_effort_from_name(raw_name)
+        raw_effort = str(entry.get("reasoning_effort") or "").strip()
+        effort_display = (effort_names.get(model_id) or {}).get(raw_effort) or raw_effort
+        effort = normalize_effort(effort_display)
         extra = {}
         if effort:
             extra["effort"] = effort
         out.append({
-            "model": base,
+            "model": display_names.get(model_id) or model_id,
             "vendor": "",
-            "score": score,
-            "rank": int(to_float(rank_text)) if to_float(rank_text) else None,
+            "score": round(score, 2),
+            "rank": None,
             "extra": extra,
         })
     if not out:
-        raise RuntimeError("解析到 0 条记录，可能是页面结构变化")
+        raise RuntimeError("解析到 0 条记录，可能是页面数据结构变化")
+    out.sort(key=lambda r: r["score"], reverse=True)
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
     return out

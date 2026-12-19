@@ -2,7 +2,7 @@
   "id": "agent_arena",
   "name": "Agent Arena Index",
   "source_url": "https://arena.ai/leaderboard/agent",
-  "fetched_at": "2026-12-19T16:49:20Z",
+  "fetched_at": "2026-12-19T17:24:15Z",
   "status": "ok",
   "models": [
     {
@@ -996,7 +996,7 @@
     {
       "model": "Inkling",
       "vendor": "Thinking Machines Lab",
-      "score": 798.72,
+      "score": 798.73,
       "rank": 77,
       "extra": {
         "effort": null,

@@ -5,11 +5,13 @@
 // - minmax：传统线性拉伸，仅供对照。
 //
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
-// 再查 config/model_aliases.json。主行只显示干净模型名，分数取该模型全部推理档位中的最高分。
-// 展开后用与主表相同列的档位子行展示各档位原始分；只有该档位覆盖了模型全部已测榜单时才显示综合分。
-// 主行档位徽标仅在所有已测榜单的最高分都来自同一档位时显示。
+// 再查 config/model_aliases.json。严格按 (model, effort) 独立计分，绝不跨档位混分；
+// 未标注档位的成绩仅归入「未标注」档位。默认最低覆盖为 5 个榜单，同时过滤档位和模型。
+// 主行直接展示该模型得分最高的达标档位（及其真实档位徽标、综合分、各榜分、覆盖数），
+// 仅当同一模型有 >= 2 个达标档位时才显示展开箭头，展开首行与主行 100% 一致。
 
-const STORAGE_KEY = "benchmix_state_v2";
+const STORAGE_KEY = "benchmix_state_v3";
+const DEFAULT_MIN_COVERAGE = 5;
 
 const EFFORT_CANON = {
   none: "none",
@@ -19,10 +21,12 @@ const EFFORT_CANON = {
   medium: "medium",
   med: "medium",
   high: "high",
+  "高": "high",
   xhigh: "xhigh",
   "x-high": "xhigh",
   extrahigh: "xhigh",
   extra: "xhigh",
+  "极高": "xhigh",
   max: "max",
   ultra: "ultra",
   persistent: "persistent",
@@ -119,7 +123,7 @@ let state = {
   expanded: {},
   weightsPanelOpen: false,
   penaltyEnabled: true,
-  minCoverage: 0,
+  minCoverage: DEFAULT_MIN_COVERAGE,
   preset: "balanced",
 };
 
@@ -166,6 +170,13 @@ function defaultWeight(bench) {
   return PRESETS.balanced.weights[bench.id] ?? bench.default_weight ?? 10;
 }
 
+function parseMinCoverage(value) {
+  if (value === undefined || value === null || value === "") return DEFAULT_MIN_COVERAGE;
+  const num = Number(value);
+  if (!Number.isFinite(num)) return DEFAULT_MIN_COVERAGE;
+  return clamp(Math.round(num), 0, BENCHMARKS.length);
+}
+
 function applyDefaultState() {
   state.weights = {};
   state.enabled = {};
@@ -175,7 +186,7 @@ function applyDefaultState() {
   state.expanded = {};
   state.weightsPanelOpen = false;
   state.penaltyEnabled = true;
-  state.minCoverage = 0;
+  state.minCoverage = DEFAULT_MIN_COVERAGE;
   state.preset = "balanced";
   for (const b of BENCHMARKS) {
     state.weights[b.id] = defaultWeight(b);
@@ -192,7 +203,7 @@ function initState() {
   state.method = base.method || "zscore";
   state.expanded = { ...(base.expanded || {}) };
   state.penaltyEnabled = base.penaltyEnabled !== false;
-  state.minCoverage = Number(base.minCoverage) || 0;
+  state.minCoverage = parseMinCoverage(base.minCoverage);
   state.preset = base.preset || "balanced";
   state.weightsPanelOpen = Boolean(base.weightsPanelOpen);
   state.sortKey = base.sortKey || "composite";
@@ -312,6 +323,8 @@ function effortRank(effort) {
   return idx === -1 ? -1 : idx;
 }
 
+const UNLABELED_EFFORT = "__unlabeled__";
+
 function buildUnifiedTable() {
   const registry = new Map();
   for (const b of BENCHMARKS) {
@@ -322,33 +335,21 @@ function buildUnifiedTable() {
       const canonicalDisplay = resolveCanonicalName(row.model, row.vendor);
       const key = normalizeKey(canonicalDisplay);
       if (!key) continue;
+      const effort = extractEffortFromRow(row) || UNLABELED_EFFORT;
       if (!registry.has(key)) {
         registry.set(key, {
           displayName: canonicalDisplay,
           vendor: row.vendor || "",
-          perBenchmark: {},
-          perBenchmarkEffort: {},
-          perBenchmarkDetail: {},
+          tiers: new Map(), // effort -> { [benchId]: maxScoreWithinThatEffort }
         });
       }
       const entry = registry.get(key);
       if (!entry.vendor && row.vendor) entry.vendor = row.vendor;
-      const effort = extractEffortFromRow(row);
-      if (!(b.id in entry.perBenchmark) || row.score > entry.perBenchmark[b.id]) {
-        entry.perBenchmark[b.id] = row.score;
-        entry.perBenchmarkEffort[b.id] = effort;
+      if (!entry.tiers.has(effort)) entry.tiers.set(effort, {});
+      const scoresByBench = entry.tiers.get(effort);
+      if (!(b.id in scoresByBench) || row.score > scoresByBench[b.id]) {
+        scoresByBench[b.id] = row.score;
       }
-      if (!entry.perBenchmarkDetail[b.id]) entry.perBenchmarkDetail[b.id] = [];
-      entry.perBenchmarkDetail[b.id].push({
-        raw: row.model,
-        score: row.score,
-        effort,
-      });
-    }
-  }
-  for (const entry of registry.values()) {
-    for (const bid of Object.keys(entry.perBenchmarkDetail)) {
-      entry.perBenchmarkDetail[bid].sort((a, c) => c.score - a.score);
     }
   }
   return registry;
@@ -362,12 +363,20 @@ function median(values) {
 }
 
 function computeStatsByBenchmark(registry) {
+  // Each model contributes at most one score (its best) to a benchmark's scale stats
+  // so multi-effort models don't skew median/MAD downward with low/medium runs.
   const stats = {};
   for (const b of BENCHMARKS) {
     const values = [];
     for (const entry of registry.values()) {
-      const v = entry.perBenchmark[b.id];
-      if (v !== undefined) values.push(v);
+      let best = undefined;
+      for (const scoresByBench of entry.tiers.values()) {
+        const v = scoresByBench[b.id];
+        if (v !== undefined && (best === undefined || v > best)) {
+          best = v;
+        }
+      }
+      if (best !== undefined) values.push(best);
     }
     if (!values.length) {
       stats[b.id] = { min: 0, max: 0, med: 0, sigma: 1 };
@@ -421,116 +430,56 @@ function compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda) {
   return { composite, coverage };
 }
 
-const UNLABELED_EFFORT = "__unlabeled__";
-const PARTIAL_EFFORT_COMPOSITE_HINT = "仅部分榜单测了该档位，不单独计算全榜综合分";
-
-function computeEffortGroups(entry, enabledBenchmarks, stats, lambda) {
-  const effortMap = new Map();
-  for (const b of enabledBenchmarks) {
-    const detail = entry.perBenchmarkDetail[b.id];
-    if (!detail) continue;
-    for (const d of detail) {
-      const label = d.effort || UNLABELED_EFFORT;
-      if (!effortMap.has(label)) effortMap.set(label, {});
-      const g = effortMap.get(label);
-      if (!(b.id in g) || d.score > g[b.id]) g[b.id] = d.score;
-    }
-  }
-  const activeBenchIds = enabledBenchmarks
-    .filter((b) => entry.perBenchmark[b.id] !== undefined)
-    .map((b) => b.id);
-  const groups = [];
-  for (const [label, scoresByBench] of effortMap.entries()) {
-    const coverage = Object.keys(scoresByBench).length;
-    const coversAll =
-      activeBenchIds.length > 0 && activeBenchIds.every((id) => scoresByBench[id] !== undefined);
-    const composite = coversAll
-      ? compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda).composite
-      : null;
-    groups.push({
-      label,
-      displayLabel: label === UNLABELED_EFFORT ? "未标注" : label,
-      scoresByBench,
-      composite,
-      coverage,
-      coversAll,
-    });
-  }
-  groups.sort((a, b) => {
-    if (a.label === UNLABELED_EFFORT) return 1;
-    if (b.label === UNLABELED_EFFORT) return -1;
-    return effortRank(b.label) - effortRank(a.label);
-  });
-  return groups;
+function compareTiers(a, b) {
+  const compDiff = (b.composite ?? -Infinity) - (a.composite ?? -Infinity);
+  if (compDiff !== 0) return compDiff;
+  if (b.coverage !== a.coverage) return b.coverage - a.coverage;
+  return effortRank(b.effort) - effortRank(a.effort);
 }
 
-function sharedEffortBadge(entry, enabledBenchmarks) {
-  const efforts = [];
-  for (const b of enabledBenchmarks) {
-    if (entry.perBenchmark[b.id] === undefined) continue;
-    efforts.push(entry.perBenchmarkEffort[b.id] || null);
-  }
-  if (!efforts.length) return null;
-  const first = efforts[0];
-  if (!first) return null;
-  return efforts.every((effort) => effort === first) ? first : null;
+function computeEffectiveMinCoverage(enabledBenchmarks) {
+  return Math.min(state.minCoverage, enabledBenchmarks.length);
 }
 
 function computeRows(registry, stats) {
-  const method = state.method;
   const enabledBenchmarks = BENCHMARKS.filter((b) => state.enabled[b.id]);
+  if (!enabledBenchmarks.length) return [];
+  const effectiveMinCoverage = computeEffectiveMinCoverage(enabledBenchmarks);
   let totalActiveWeight = 0;
   for (const b of enabledBenchmarks) totalActiveWeight += Number(state.weights[b.id]) || 0;
   const lambda = currentLambda(totalActiveWeight);
 
   const rows = [];
   for (const [key, entry] of registry.entries()) {
-    let weightedSum = 0;
-    let weightTotal = 0;
-    let coverage = 0;
-    const normalized = {};
-    for (const b of enabledBenchmarks) {
-      const raw = entry.perBenchmark[b.id];
-      if (raw === undefined) continue;
-      const w = Number(state.weights[b.id]) || 0;
-      const s = stats[b.id];
-      let z;
-      if (method === "minmax") {
-        z = s.max > s.min ? ((raw - s.min) / (s.max - s.min)) * 100 : 50;
-      } else {
-        z = s.sigma > 0 ? clamp((raw - s.med) / s.sigma, -3, 3) : 0;
-      }
-      normalized[b.id] = z;
-      weightedSum += z * w;
-      weightTotal += w;
-      coverage += 1;
+    const qualifyingTiers = [];
+    for (const [effort, scoresByBench] of entry.tiers.entries()) {
+      const { composite, coverage } = compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda);
+      if (coverage <= 0 || coverage < effectiveMinCoverage) continue;
+      qualifyingTiers.push({
+        effort,
+        displayLabel: effort === UNLABELED_EFFORT ? "未标注" : effort,
+        scoresByBench,
+        composite,
+        coverage,
+      });
     }
-    let composite = null;
-    if (weightTotal > 0) {
-      if (method === "minmax") {
-        composite = weightedSum / weightTotal;
-      } else {
-        const shrunk = weightedSum / (weightTotal + lambda);
-        composite = clamp(50 + 15 * shrunk, 0, 100);
-      }
-    }
-    const effortGroups = computeEffortGroups(entry, enabledBenchmarks, stats, lambda);
+    if (!qualifyingTiers.length) continue;
+    qualifyingTiers.sort(compareTiers);
+    const winner = qualifyingTiers[0];
     rows.push({
       key,
       displayName: entry.displayName,
       vendor: entry.vendor,
-      perBenchmark: entry.perBenchmark,
-      perBenchmarkDetail: entry.perBenchmarkDetail,
-      normalized,
-      coverage,
-      composite,
-      effortGroups,
-      perBenchmarkEffort: entry.perBenchmarkEffort,
-      topEffort: sharedEffortBadge(entry, enabledBenchmarks),
-      hasMultipleEfforts: effortGroups.length >= 2,
+      winningEffort: winner.effort,
+      winningEffortLabel: winner.displayLabel,
+      scoresByBench: winner.scoresByBench,
+      composite: winner.composite,
+      coverage: winner.coverage,
+      qualifyingTiers,
+      hasMultipleEfforts: qualifyingTiers.length >= 2,
     });
   }
-  return rows.filter((r) => r.coverage >= (Number(state.minCoverage) || 0));
+  return rows;
 }
 
 function sortRows(rows) {
@@ -546,8 +495,11 @@ function sortRows(rows) {
     } else if (state.sortKey === "name") {
       return dir * a.displayName.localeCompare(b.displayName);
     } else {
-      av = a.perBenchmark[state.sortKey] ?? -Infinity;
-      bv = b.perBenchmark[state.sortKey] ?? -Infinity;
+      av = a.scoresByBench[state.sortKey] ?? -Infinity;
+      bv = b.scoresByBench[state.sortKey] ?? -Infinity;
+    }
+    if (av === bv) {
+      return (b.composite ?? -Infinity) - (a.composite ?? -Infinity);
     }
     return dir * (av - bv);
   });
@@ -665,8 +617,8 @@ function renderPanel() {
   const coverageValue = document.getElementById("coverage-val");
   if (coverageSlider) {
     coverageSlider.max = String(BENCHMARKS.length);
-    coverageSlider.value = String(state.minCoverage || 0);
-    if (coverageValue) coverageValue.textContent = String(state.minCoverage || 0);
+    coverageSlider.value = String(state.minCoverage);
+    if (coverageValue) coverageValue.textContent = String(state.minCoverage);
     coverageSlider.oninput = (e) => {
       state.minCoverage = Number(e.target.value);
       if (coverageValue) coverageValue.textContent = String(state.minCoverage);
@@ -695,28 +647,27 @@ function setupWeightsToggle() {
 }
 
 function renderEffortSubRows(row, enabledBenchmarks) {
-  if (!row.hasMultipleEfforts || !row.effortGroups || row.effortGroups.length < 2) return "";
-  return row.effortGroups
-    .map((g) => {
+  if (!row.hasMultipleEfforts || !row.qualifyingTiers || row.qualifyingTiers.length < 2) return "";
+  return row.qualifyingTiers
+    .map((tier, idx) => {
       const cells = enabledBenchmarks
         .map((b) => {
-          const raw = g.scoresByBench[b.id];
-          const winning = raw !== undefined && row.perBenchmark[b.id] === raw;
-          const classes = ["cell-score"];
-          if (raw === undefined) classes.push("missing");
-          if (winning) classes.push("winning");
-          return `<td class="${classes.join(" ")}">${raw === undefined ? "—" : fmt(raw)}</td>`;
+          const raw = tier.scoresByBench[b.id];
+          const cls = raw === undefined ? "cell-score missing" : "cell-score";
+          return `<td class="${cls}">${raw === undefined ? "—" : fmt(raw)}</td>`;
         })
         .join("");
-      const compositeCell = g.coversAll
-        ? `<td class="composite-cell effort-composite">${fmt(g.composite)}</td>`
-        : `<td class="composite-cell effort-composite missing" title="${PARTIAL_EFFORT_COMPOSITE_HINT}">—</td>`;
+      const compositeClass =
+        tier.composite === null
+          ? "composite-cell effort-composite missing"
+          : "composite-cell effort-composite";
+      const rowClass = idx === 0 ? "effort-subrow is-winner" : "effort-subrow";
       return `
-        <tr class="effort-subrow">
-          <td class="model-name effort-label">↳ ${g.displayLabel}</td>
-          ${compositeCell}
+        <tr class="${rowClass}" data-parent-key="${row.key}" data-effort="${tier.effort}">
+          <td class="model-name effort-label">↳ ${tier.displayLabel}</td>
+          <td class="${compositeClass}">${fmt(tier.composite)}</td>
           ${cells}
-          <td class="coverage-tag">${g.coverage} / ${enabledBenchmarks.length}</td>
+          <td class="coverage-tag">${tier.coverage} / ${enabledBenchmarks.length}</td>
         </tr>
       `;
     })
@@ -728,6 +679,14 @@ function renderTable() {
   const stats = computeStatsByBenchmark(registry);
   const rows = sortRows(computeRows(registry, stats));
   const enabledBenchmarks = BENCHMARKS.filter((b) => state.enabled[b.id]);
+  const effectiveMinCoverage = computeEffectiveMinCoverage(enabledBenchmarks);
+  const coverageValue = document.getElementById("coverage-val");
+  if (coverageValue) {
+    coverageValue.title =
+      state.minCoverage > enabledBenchmarks.length
+        ? `当前仅启用 ${enabledBenchmarks.length} 个榜单，实际按最低覆盖 ${effectiveMinCoverage} 计算`
+        : "";
+  }
   const compositeLabel = state.method === "minmax" ? "综合分（Min-Max）" : "综合分（Z-Score）";
   const colCount = 3 + enabledBenchmarks.length;
 
@@ -754,13 +713,13 @@ function renderTable() {
 
   const tbody = document.getElementById("tbody");
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="${colCount}">没有符合当前过滤条件的模型。</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${colCount}">没有符合当前过滤条件的模型（当前最低覆盖 ${effectiveMinCoverage} 个榜单）。</td></tr>`;
   } else {
     tbody.innerHTML = rows
       .map((r) => {
         const cells = enabledBenchmarks
           .map((b) => {
-            const raw = r.perBenchmark[b.id];
+            const raw = r.scoresByBench[b.id];
             const cls = raw === undefined ? "missing" : "";
             return `<td class="cell-score ${cls}">${raw === undefined ? "—" : fmt(raw)}</td>`;
           })
@@ -769,9 +728,13 @@ function renderTable() {
           ? `<span class="expand-toggle" data-key="${r.key}">${state.expanded[r.key] ? "▾" : "▸"}</span>`
           : `<span class="expand-toggle placeholder"></span>`;
         const compositePct = r.composite === null ? 0 : clamp(r.composite, 0, 100);
-        const effortBadge = r.topEffort ? `<span class="effort-badge">${r.topEffort}</span>` : "";
+        const badgeCls =
+          r.winningEffort === UNLABELED_EFFORT
+            ? "effort-badge effort-badge-unlabeled"
+            : "effort-badge";
+        const effortBadge = `<span class="${badgeCls}">${r.winningEffortLabel}</span>`;
         const mainRow = `
-          <tr>
+          <tr class="model-main-row" data-key="${r.key}" data-effort="${r.winningEffort}">
             <td class="model-name">${expandToggle}${r.displayName}${effortBadge}<span class="vendor-tag">${r.vendor}</span></td>
             <td class="composite-cell">
               <span class="score-bar"><span class="score-bar-fill" style="width:${compositePct}%"></span></span>
