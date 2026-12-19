@@ -222,6 +222,10 @@ tbody tr:hover td.model-name { background: #faf9fd; }
   letter-spacing: 0.02em;
   vertical-align: middle;
 }
+.effort-badge.effort-badge-unlabeled {
+  background: var(--panel-2);
+  color: var(--muted);
+}
 .coverage-tag { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .cell-score { font-variant-numeric: tabular-nums; }
 .cell-score.missing { color: #c9c6d4; }
@@ -274,12 +278,14 @@ tbody tr.effort-subrow:hover td.model-name {
   font-weight: 700;
   color: var(--muted);
 }
-.effort-subrow .composite-cell.effort-composite.missing { color: #c9c6d4; }
-.effort-subrow .cell-score.winning {
+.effort-subrow.is-winner .composite-cell.effort-composite {
   font-weight: 800;
   color: var(--accent);
-  background: var(--accent-soft);
 }
+.effort-subrow.is-winner .effort-label {
+  color: var(--accent);
+}
+.effort-subrow .composite-cell.effort-composite.missing { color: #c9c6d4; }
 
 footer {
   max-width: 1280px;
