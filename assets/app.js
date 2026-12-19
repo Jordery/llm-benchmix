@@ -48,22 +48,22 @@ const BENCH_COLOR_FALLBACK = [
 ];
 
 const BENCH_UI_META = {
-  terminal_bench_41: { shortName: "TB 4.1", colWeight: 0.92, categoryLabel: "编程 Agent" },
-  frontiercode_2_0: { shortName: "FrontierCode", colWeight: 1.15, categoryLabel: "编程 Agent" },
-  swesweep: { shortName: "SWE-sweep", colWeight: 1.06, categoryLabel: "编程 Agent" },
-  modeldial_coding: { shortName: "ModelDial", colWeight: 1.02, categoryLabel: "编程 Agent" },
-  hle_diamond: { shortName: "HLE-D", colWeight: 0.88, categoryLabel: "硬核推理" },
-  terminal_bench_science_01: { shortName: "TB-Sci", colWeight: 0.88, categoryLabel: "科学 Agent" },
-  zhizhi: { shortName: "致知", colWeight: 0.84, categoryLabel: "硬核推理" },
+  terminal_bench_41: { shortName: "TB 4.1", colWeight: 0.92, categoryLabel: "编程开发" },
+  frontiercode_2_0: { shortName: "FrontierCode", colWeight: 1.15, categoryLabel: "编程开发" },
+  swesweep: { shortName: "SWE-sweep", colWeight: 1.06, categoryLabel: "编程开发" },
+  modeldial_coding: { shortName: "ModelDial", colWeight: 1.02, categoryLabel: "编程开发" },
+  hle_diamond: { shortName: "HLE-D", colWeight: 0.88, categoryLabel: "知识推理" },
+  terminal_bench_science_01: { shortName: "TB-Sci", colWeight: 0.88, categoryLabel: "科学研究" },
+  zhizhi: { shortName: "致知", colWeight: 0.84, categoryLabel: "综合实践" },
   octathlon: { shortName: "十项全能", colWeight: 0.98, categoryLabel: "综合实践" },
   agent_arena: { shortName: "Agent Arena", colWeight: 1.25, categoryLabel: "人类盲评" },
   arenaofbias_curated: { shortName: "亿模亿样", colWeight: 1.02, categoryLabel: "前端盲评" },
 };
 
 const CATEGORY_LABELS = {
-  "coding-agent": "编程 Agent",
-  "knowledge-reasoning": "硬核推理",
-  "science-agent": "科学 Agent",
+  "coding-agent": "编程开发",
+  "knowledge-reasoning": "知识推理",
+  "science-agent": "科学研究",
   "general-agent": "综合实践",
   "human-arena": "人类盲评",
   "frontend-arena": "前端盲评",
