@@ -33,7 +33,7 @@
     "official_url": "https://lastexam.ai/blog/hle-diamond",
     "scrape_url": "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/hle_diamond.js",
     "fetcher": "hle_diamond",
-    "notes": "直接复用 781316853/llm-benchmark 每日刷新的聚合数据（主源 benchlm.ai HLE-Diamond 专属页 + datalearner 转录 + AA 复测补缺，约120+模型）"
+    "notes": "直接复用 781316853/llm-benchmark 每日刷新的聚合数据（主源 benchlm.ai HLE-Diamond 专属页 + datalearner 转录 + AA 复测补缺，约120+模型，待确认是否改为单一口径）"
   },
   {
     "id": "llm2014_code_v3",
@@ -55,9 +55,9 @@
     "scale_hint": [0, 100],
     "default_weight": 10,
     "official_url": "https://www.cognition.ai/",
-    "scrape_url": "https://llm-stats.com/benchmarks/frontiercode-2.0",
+    "scrape_url": "https://cognition.com/data/frontier-code-2.0/data.json",
     "fetcher": "frontiercode_2_0",
-    "notes": "通过 llm-stats.com 聚合页抓取（Cognition 私有基准，含 AA 独立复测数据）"
+    "notes": "直接读取 Cognition 官方自己的 JSON（按模型取各推理档位 main 子集最优分）"
   },
   {
     "id": "terminal_bench_science_01",
@@ -69,7 +69,7 @@
     "official_url": "https://snorkel.ai/leaderboard/terminal-bench-science/",
     "scrape_url": "https://llm-stats.com/benchmarks/terminal-bench-science-0.1",
     "fetcher": "terminal_bench_science_01",
-    "notes": "按用户要求采用 Artificial Analysis 独立复测结果，经由 llm-stats.com 聚合页抓取"
+    "notes": "经由 llm-stats.com 聚合页抓取；是否真的来自 Artificial Analysis 待进一步确认（数值与 AA 官方标注不完全匹配）"
   },
   {
     "id": "shishan_bilibili",
@@ -92,9 +92,9 @@
     "scale_hint": null,
     "default_weight": 10,
     "official_url": "https://gallery.arenaofbias.icu/#/leaderboard/curated",
-    "scrape_url": "https://api.arenaofbias.icu/api/leaderboard?by=config",
+    "scrape_url": "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/arenaofbias.js",
     "fetcher": "arenaofbias_curated",
-    "notes": "站点公开 JSON API，直接抓取 by=config 聚合榜单"
+    "notes": "同一官方 API 的数据，复用 781316853/llm-benchmark 已做好「同模型取最高分档位」去重的总榜"
   },
   {
     "id": "modeldial_coding",
