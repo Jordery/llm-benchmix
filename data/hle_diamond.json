@@ -2,106 +2,117 @@
   "id": "hle_diamond",
   "name": "HLE-Diamond",
   "source_url": "https://lastexam.ai/blog/hle-diamond",
-  "fetched_at": "2026-12-19T15:11:11Z",
+  "fetched_at": "2026-12-19T16:49:20Z",
   "status": "ok",
   "models": [
     {
-      "model": "Claude Fable 5.2 (Max, Default Fallback)",
+      "model": "Claude Fable 5.2",
       "vendor": "Anthropic",
       "score": 80.2,
       "rank": 1,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "GPT-6.3 Astra (Max)",
+      "model": "GPT-6.3 Astra",
       "vendor": "OpenAI",
       "score": 73.9,
       "rank": 2,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "GPT-6.2 Astra (Max)",
+      "model": "GPT-6.2 Astra",
       "vendor": "OpenAI",
       "score": 72.2,
       "rank": 3,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "Gemini 4 Neon (Xhigh)",
+      "model": "Gemini 4 Neon",
       "vendor": "Google",
       "score": 71.3,
       "rank": 4,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "Gemini 4 Carbon (High)",
+      "model": "Gemini 4 Carbon",
       "vendor": "Google",
       "score": 69.1,
       "rank": 5,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "high"
       }
     },
     {
-      "model": "Claude Opus 5.5 (Max, Default Fallback)",
+      "model": "Claude Opus 5.5",
       "vendor": "Anthropic",
       "score": 67.9,
       "rank": 6,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "Gemini Helium (Xhigh)",
+      "model": "Gemini 4 Helium",
       "vendor": "Google",
       "score": 64.7,
       "rank": 7,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "GPT-6.2 Sol (Max)",
+      "model": "GPT-6.2 Sol",
       "vendor": "OpenAI",
       "score": 64.0,
       "rank": 8,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "Claude Sonnet 5.5 (Max, Default Fallback)",
+      "model": "Claude Sonnet 5.5",
       "vendor": "Anthropic",
       "score": 53.3,
       "rank": 9,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "Muse Wonder Full (Max)",
+      "model": "Muse Wonder Full",
       "vendor": "Meta",
       "score": 48.5,
       "rank": 10,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "GPT-6.1 Terra (Max)",
+      "model": "GPT-6.1 Terra",
       "vendor": "OpenAI",
       "score": 47.3,
       "rank": 11,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
@@ -110,25 +121,28 @@
       "score": 44.9,
       "rank": 12,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "MiniMax-M4 (Max)",
+      "model": "MiniMax M4",
       "vendor": "MiniMax",
       "score": 43.7,
       "rank": 13,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "Muse Wonder (Max)",
+      "model": "Muse Wonder 1.0",
       "vendor": "Meta",
       "score": 39.0,
       "rank": 14,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
@@ -137,38 +151,42 @@
       "score": 37.3,
       "rank": 15,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "GLM-5.4 (Max)",
+      "model": "GLM 5.4",
       "vendor": "Z.ai",
       "score": 36.9,
       "rank": 16,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "DeepSeek V4.1 Flash 1214 (Max)",
+      "model": "DeepSeek V4.1 Flash 1214",
       "vendor": "DeepSeek",
       "score": 33.1,
       "rank": 17,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "Mistral 5 Flash (Max)",
+      "model": "Mistral 5 Flash",
       "vendor": "Mistral",
       "score": 32.7,
       "rank": 18,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "Tencent Hy4",
+      "model": "Hy4",
       "vendor": "Tencent",
       "score": 32.7,
       "rank": 19,
@@ -177,21 +195,23 @@
       }
     },
     {
-      "model": "Claude Haiku 5.5 (Max)",
+      "model": "Claude Haiku 5.5",
       "vendor": "Anthropic",
       "score": 29.6,
       "rank": 20,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "Muse Ember 1.1 (Max)",
+      "model": "Muse Ember 1.1",
       "vendor": "Meta",
       "score": 29.0,
       "rank": 21,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
@@ -204,34 +224,37 @@
       }
     },
     {
-      "model": "Muse Glimmer 1.5 (Xhigh)",
+      "model": "Muse Glimmer 1.5",
       "vendor": "Meta",
       "score": 24.7,
       "rank": 23,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "Grok 4.7 (Xhigh)",
+      "model": "Grok 4.7",
       "vendor": "SpaceXAI",
       "score": 23.2,
       "rank": 24,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "xhigh"
       }
     },
     {
-      "model": "GPT-6 Luna (Max)",
+      "model": "GPT-6 Luna",
       "vendor": "OpenAI",
       "score": 22.2,
       "rank": 25,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {
-      "model": "Amazon Ergo",
+      "model": "Amazon Ergo 1.0",
       "vendor": "Amazon",
       "score": 20.5,
       "rank": 26,
@@ -258,12 +281,13 @@
       }
     },
     {
-      "model": "Qwen4 35B A3B (Xhigh)",
+      "model": "Qwen4 35B A3B",
       "vendor": "Alibaba",
       "score": 11.1,
       "rank": 29,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "xhigh"
       }
     },
     {
@@ -272,7 +296,8 @@
       "score": 10.2,
       "rank": 30,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "high"
       }
     },
     {
@@ -281,7 +306,8 @@
       "score": 8.8,
       "rank": 31,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "high"
       }
     }
   ]

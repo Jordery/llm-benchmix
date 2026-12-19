@@ -2,16 +2,15 @@
 
 POST https://api.harborframework.com/functions/v1/leaderboard-read
 body {"package": "terminal-bench/terminal-bench", "name": "4-1-0", "page": 1, "page_size": 100}
-"4-1-0" 对应 Terminal-Bench 4.1（4.0 是 "4-0-0"）。
 
-⚠️ 这个接口没法在没有网络的开发环境里验证返回的真实字段名，下面按常见命名做了
-防御性的多候选字段尝试；线上跑出来如果解析不到，把 run_all.py 的报错贴回来，
-对照真实响应调整 _pick 里的候选字段名即可。暂不实现兜底通道——先看官方接口能不能
-直接跑通，跑不通再根据实际报错决定怎么加兜底。
+Harbor 的 metrics.accuracy 已经是百分制（例如 Inkling Small = 0.91），
+不能对单行做 `if score <= 1.0: score *= 100`。
+推理档位取 metadata.reasoning_effort，写入 extra.effort；模型名保持干净，
+不再把 Codex / Claude Code 这类 harness 拼进 model。
 """
 from __future__ import annotations
 
-from scripts.common import fetch_json_post, to_float
+from scripts.common import fetch_json_post, normalize_effort, to_float
 
 API_URL = "https://api.harborframework.com/functions/v1/leaderboard-read"
 PACKAGE = "terminal-bench/terminal-bench"
@@ -58,18 +57,20 @@ def fetch() -> list[dict]:
         name = _label(_pick(meta, "model_display", "model", "model_name", "name", "modelName"))
         agent = _label(_pick(meta, "agent_display", "agent", "agent_name", "harness"))
         vendor = _label(_pick(meta, "model_org", "org", "vendor"))
+        effort = normalize_effort(_pick(meta, "reasoning_effort", "effort", "reasoningEffort"))
         score_raw = _pick(metrics, "accuracy", "score", "resolution_rate", "resolve_rate")
         score = to_float(score_raw)
         if not name or score is None:
             continue
-        if score <= 1.0:
-            score *= 100
+        extra = {"agent": agent}
+        if effort:
+            extra["effort"] = effort
         out.append({
-            "model": f"{name} ({agent})" if agent else name,
+            "model": name,
             "vendor": vendor,
             "score": round(score, 2),
             "rank": None,
-            "extra": {"agent": agent},
+            "extra": extra,
         })
     if not out:
         raise RuntimeError("解析到 0 条记录：接口返回的字段名可能和预期不一致，"

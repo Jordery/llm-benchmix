@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重与自定义榜单组合">
-<link rel="stylesheet" href="assets/style.css?v=6">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css?v=7">
 </head>
 <body>
 <header class="topbar">
@@ -32,12 +33,24 @@
         <option value="minmax">Min-Max（仅供对照）</option>
       </select>
     </div>
+    <div class="toolbar-group">
+      <label class="toolbar-label" for="penalty-toggle">
+        <input type="checkbox" id="penalty-toggle" checked />
+        缺考惩罚
+      </label>
+    </div>
+    <div class="toolbar-group coverage-filter">
+      <label class="toolbar-label" for="coverage-slider">最低覆盖</label>
+      <input type="range" id="coverage-slider" min="0" max="10" step="1" value="0" />
+      <span class="weight-value" id="coverage-val">0</span>
+    </div>
     <div class="toolbar-spacer"></div>
     <div class="toolbar-actions">
       <button id="share-btn" class="pill-btn">复制分享链接</button>
       <button id="reset-btn" class="pill-btn">恢复默认</button>
     </div>
   </div>
+  <div id="preset-bar" class="preset-bar"></div>
   <div id="weights-panel" class="weights-panel hidden">
     <div id="bench-list" class="bench-grid"></div>
   </div>
@@ -56,6 +69,6 @@
   数据来源见各榜单右上角「来源」链接；综合分默认用稳健 Z-Score 归一化（50 分 = 全池中位，分数越高越优秀）加权并带贝叶斯收缩（防偏科刷榜），仅供相对参考。
   源码：<a href="https://github.com/Jordery/llm-benchmix" target="_blank" rel="noopener">GitHub</a>
 </footer>
-<script src="assets/app.js?v=6"></script>
+<script src="assets/app.js?v=7"></script>
 </body>
 </html>

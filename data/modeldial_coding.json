@@ -2,7 +2,7 @@
   "id": "modeldial_coding",
   "name": "ModelDial Coding",
   "source_url": "https://modeldial.com/leaderboard/coding?axis=overall",
-  "fetched_at": "2026-12-19T15:11:13Z",
+  "fetched_at": "2026-12-19T16:49:20Z",
   "status": "ok",
   "models": [
     {
@@ -62,7 +62,7 @@
       "extra": {}
     },
     {
-      "model": "Gemini Helium",
+      "model": "Gemini 4 Helium",
       "vendor": "",
       "score": 63.5,
       "rank": 9,
@@ -146,7 +146,7 @@
       "extra": {}
     },
     {
-      "model": "Kuka-T",
+      "model": "Kuka T",
       "vendor": "",
       "score": 55.9,
       "rank": 21,
@@ -167,21 +167,21 @@
       "extra": {}
     },
     {
-      "model": "Step-5",
+      "model": "Step 5",
       "vendor": "",
       "score": 55.1,
       "rank": 24,
       "extra": {}
     },
     {
-      "model": "DeepSeek V4.1 Flash (1214)",
+      "model": "DeepSeek V4.1 Flash 1214",
       "vendor": "",
       "score": 54.5,
       "rank": 25,
       "extra": {}
     },
     {
-      "model": "Amazon Ergo",
+      "model": "Amazon Ergo 1.0",
       "vendor": "",
       "score": 53.9,
       "rank": 26,
@@ -202,7 +202,7 @@
       "extra": {}
     },
     {
-      "model": "HY4",
+      "model": "Hy4",
       "vendor": "",
       "score": 53.0,
       "rank": 29,
@@ -230,7 +230,7 @@
       "extra": {}
     },
     {
-      "model": "Qwen-4-Max",
+      "model": "Qwen4 Max",
       "vendor": "",
       "score": 50.4,
       "rank": 33,
@@ -244,7 +244,7 @@
       "extra": {}
     },
     {
-      "model": "GLM-5.4",
+      "model": "GLM 5.4",
       "vendor": "",
       "score": 48.0,
       "rank": 35,
@@ -258,7 +258,7 @@
       "extra": {}
     },
     {
-      "model": "GLM-5.3",
+      "model": "GLM 5.3",
       "vendor": "",
       "score": 47.2,
       "rank": 37,
@@ -272,14 +272,14 @@
       "extra": {}
     },
     {
-      "model": "MiMo-V2.6-Pro",
+      "model": "MiMo V2.6 Pro",
       "vendor": "",
       "score": 45.6,
       "rank": 39,
       "extra": {}
     },
     {
-      "model": "DeepSeek V4.1 Flash (1017)",
+      "model": "DeepSeek V4.1 Flash 1017",
       "vendor": "",
       "score": 45.4,
       "rank": 40,
@@ -293,14 +293,14 @@
       "extra": {}
     },
     {
-      "model": "Muse Wonder",
+      "model": "Muse Wonder 1.0",
       "vendor": "",
       "score": 44.6,
       "rank": 42,
       "extra": {}
     },
     {
-      "model": "Qwen4-35B-A3B",
+      "model": "Qwen4 35B A3B",
       "vendor": "",
       "score": 44.2,
       "rank": 43,
@@ -321,7 +321,7 @@
       "extra": {}
     },
     {
-      "model": "DeepSeek V4.1 Flash (0910)",
+      "model": "DeepSeek V4.1 Flash 0910",
       "vendor": "",
       "score": 43.9,
       "rank": 46,
@@ -363,28 +363,28 @@
       "extra": {}
     },
     {
-      "model": "Qwen3.8-Max",
+      "model": "Qwen3.8 Max",
       "vendor": "",
       "score": 41.9,
       "rank": 52,
       "extra": {}
     },
     {
-      "model": "HY4-flash",
+      "model": "HY4 flash",
       "vendor": "",
       "score": 41.8,
       "rank": 53,
       "extra": {}
     },
     {
-      "model": "Step-5 Preview",
+      "model": "Step 5 Preview",
       "vendor": "",
       "score": 41.1,
       "rank": 54,
       "extra": {}
     },
     {
-      "model": "Doubao Seed 2.1 Pro (260915)",
+      "model": "Seed 2.1 Pro 0915",
       "vendor": "",
       "score": 40.9,
       "rank": 55,
@@ -398,28 +398,28 @@
       "extra": {}
     },
     {
-      "model": "GLM-5.3-Flash",
+      "model": "GLM 5.3 Flash",
       "vendor": "",
       "score": 39.7,
       "rank": 57,
       "extra": {}
     },
     {
-      "model": "Qwen3.8-Flash",
+      "model": "Qwen3.8 Flash",
       "vendor": "",
       "score": 39.7,
       "rank": 57,
       "extra": {}
     },
     {
-      "model": "MiMo-V2.6-Flash",
+      "model": "MiMo V2.6 Flash",
       "vendor": "",
       "score": 39.0,
       "rank": 59,
       "extra": {}
     },
     {
-      "model": "Kimi K2.8 (Coding)",
+      "model": "Kimi K2.8 Coding",
       "vendor": "",
       "score": 38.3,
       "rank": 60,
@@ -433,14 +433,14 @@
       "extra": {}
     },
     {
-      "model": "LongCat-2.5",
+      "model": "LongCat 2.5",
       "vendor": "",
       "score": 36.7,
       "rank": 62,
       "extra": {}
     },
     {
-      "model": "Ling-3.2-Flash",
+      "model": "Ling 3.2 Flash",
       "vendor": "",
       "score": 36.4,
       "rank": 63,
@@ -468,7 +468,7 @@
       "extra": {}
     },
     {
-      "model": "NVIDIA Nemotron 3 Ultra (550B-A55B)",
+      "model": "Nemotron 3 Ultra",
       "vendor": "",
       "score": 21.0,
       "rank": 67,

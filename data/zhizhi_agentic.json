@@ -1,9 +1,0 @@
-{
-  "id": "zhizhi_agentic",
-  "name": "致知·Agentic",
-  "source_url": "https://llm2014.github.io/llm_benchmark/#category=code_v3&dataset=code_v3",
-  "fetched_at": "2026-12-19T13:00:00Z",
-  "status": "pending",
-  "models": [],
-  "note": "尚未运行过抓取脚本，先手动触发一次 GitHub Actions 的 Refresh benchmark data workflow"
-}

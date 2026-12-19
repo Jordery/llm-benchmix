@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from scripts.common import save_result  # noqa: E402
+from scripts.common import normalize_model_row, save_result  # noqa: E402
 
 CONFIG_PATH = os.path.join(ROOT, "config", "benchmarks.json")
 
@@ -36,6 +36,7 @@ def run_one(bench: dict) -> None:
             save_result(bench_id, bench["name"], bench.get("official_url", ""), [],
                         status="empty")
             return
+        models = [normalize_model_row(m) for m in models]
         save_result(bench_id, bench["name"], bench.get("official_url", ""), models,
                     status="ok")
     except Exception as exc:  # noqa: BLE001

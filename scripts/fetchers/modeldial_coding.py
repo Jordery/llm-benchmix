@@ -1,7 +1,13 @@
 """ModelDial Coding 榜单抓取脚本（服务端渲染页面，解析 HTML 表格）。"""
 from bs4 import BeautifulSoup
 
-from scripts.common import fetch_text, find_table_near_text, parse_html_table, to_float
+from scripts.common import (
+    extract_effort_from_name,
+    fetch_text,
+    find_table_near_text,
+    parse_html_table,
+    to_float,
+)
 
 PAGE_URL = "https://modeldial.com/leaderboard/coding?axis=overall"
 
@@ -27,12 +33,17 @@ def fetch() -> list[dict]:
                 break
         if score is None:
             continue
+        raw_name = model_text.split("新")[0].strip()
+        base, effort = extract_effort_from_name(raw_name)
+        extra = {}
+        if effort:
+            extra["effort"] = effort
         out.append({
-            "model": model_text.split("新")[0].strip(),
+            "model": base,
             "vendor": "",
             "score": score,
             "rank": int(to_float(rank_text)) if to_float(rank_text) else None,
-            "extra": {},
+            "extra": extra,
         })
     if not out:
         raise RuntimeError("解析到 0 条记录，可能是页面结构变化")

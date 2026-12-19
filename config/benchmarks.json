@@ -5,47 +5,11 @@
     "category": "coding-agent",
     "unit": "percent",
     "scale_hint": [0, 100],
-    "default_weight": 10,
+    "default_weight": 12,
     "official_url": "https://www.tbench.ai/",
     "scrape_url": "https://api.harborframework.com/functions/v1/leaderboard-read",
     "fetcher": "terminal_bench_41",
-    "notes": "直连 Harbor 官方免鉴权榜单接口（POST，package=terminal-bench/terminal-bench, name=4-1-0），待线上验证字段名"
-  },
-  {
-    "id": "octathlon",
-    "name": "AI十项全能挑战赛",
-    "category": "general-agent",
-    "unit": "score",
-    "scale_hint": null,
-    "default_weight": 10,
-    "official_url": "https://octathlon.wendystars.com/decathlon/leaderboard/",
-    "scrape_url": "https://octathlon.wendystars.com/decathlon/data/scores.json",
-    "fetcher": "octathlon",
-    "notes": "官方公开 JSON 接口，direct fetch"
-  },
-  {
-    "id": "hle_diamond",
-    "name": "HLE-Diamond",
-    "category": "knowledge-reasoning",
-    "unit": "percent",
-    "scale_hint": [0, 100],
-    "default_weight": 10,
-    "official_url": "https://lastexam.ai/blog/hle-diamond",
-    "scrape_url": "https://artificialanalysis.ai/evaluations/hle-diamond",
-    "fetcher": "hle_diamond",
-    "notes": "直连 Artificial Analysis 官网解析页面内嵌的 Next.js RSC 数据流（单一口径，不混 benchlm/datalearner）"
-  },
-  {
-    "id": "zhizhi",
-    "name": "致知｜llm2014 智力长期追踪",
-    "category": "knowledge-reasoning",
-    "unit": "percent",
-    "scale_hint": [0, 100],
-    "default_weight": 10,
-    "official_url": "https://llm2014.github.io/llm_benchmark/",
-    "scrape_url": "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/",
-    "fetcher": "zhizhi",
-    "notes": "内部合成榜：推理(logic中位分)50% + Agentic(code_v3档位量化+两向加性难度校正)50%，仅对两边都有成绩的模型计算综合分"
+    "notes": "直连 Harbor 官方免鉴权榜单接口；accuracy 已是百分制，推理档位取 metadata.reasoning_effort"
   },
   {
     "id": "frontiercode_2_0",
@@ -53,59 +17,11 @@
     "category": "coding-agent",
     "unit": "percent",
     "scale_hint": [0, 100],
-    "default_weight": 10,
+    "default_weight": 12,
     "official_url": "https://www.cognition.ai/",
     "scrape_url": "https://cognition.com/data/frontier-code-2.0/data.json",
     "fetcher": "frontiercode_2_0",
-    "notes": "直接读取 Cognition 官方自己的 JSON（按模型取各推理档位 main 子集最优分）"
-  },
-  {
-    "id": "terminal_bench_science_01",
-    "name": "Terminal-Bench-Science 0.1",
-    "category": "science-agent",
-    "unit": "percent",
-    "scale_hint": [0, 100],
-    "default_weight": 10,
-    "official_url": "https://snorkel.ai/leaderboard/terminal-bench-science/",
-    "scrape_url": "https://artificialanalysis.ai/evaluations/terminal-bench-science",
-    "fetcher": "terminal_bench_science_01",
-    "notes": "直连 Artificial Analysis 官网解析页面内嵌的 Next.js RSC 数据流（单一口径）"
-  },
-  {
-    "id": "shishan_bilibili",
-    "name": "屎山代码测评",
-    "category": "coding",
-    "unit": "score",
-    "scale_hint": null,
-    "default_weight": 10,
-    "official_url": "https://shishan.hellomeng.com/",
-    "scrape_url": "https://shishan.hellomeng.com/",
-    "fetcher": "shishan_bilibili",
-    "notes": "原 bilibili 页面只是壳子，真实数据在赛事官方主站 shishan.hellomeng.com，直接解析 HTML 表格（小组赛+淘汰赛两套榜合并取高分）"
-  },
-  {
-    "id": "arenaofbias_curated",
-    "name": "亿模亿样·精选总榜",
-    "category": "frontend-arena",
-    "unit": "elo",
-    "scale_hint": null,
-    "default_weight": 10,
-    "official_url": "https://gallery.arenaofbias.icu/#/leaderboard/curated",
-    "scrape_url": "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/arenaofbias.js",
-    "fetcher": "arenaofbias_curated",
-    "notes": "同一官方 API 的数据，复用 781316853/llm-benchmark 已做好「同模型取最高分档位」去重的总榜，并过滤掉灰度/A-B测试版本"
-  },
-  {
-    "id": "modeldial_coding",
-    "name": "ModelDial Coding",
-    "category": "coding-agent",
-    "unit": "score",
-    "scale_hint": [0, 100],
-    "default_weight": 10,
-    "official_url": "https://modeldial.com/leaderboard/coding?axis=overall",
-    "scrape_url": "https://modeldial.com/leaderboard/coding?axis=overall",
-    "fetcher": "modeldial_coding",
-    "notes": "服务端渲染页面，直接解析榜单表格"
+    "notes": "读取 Cognition 官方 JSON，保留每个模型全部推理档位"
   },
   {
     "id": "swesweep",
@@ -118,5 +34,89 @@
     "scrape_url": "https://swesweep.com/",
     "fetcher": "swesweep",
     "notes": "服务端渲染页面，直接解析榜单表格"
+  },
+  {
+    "id": "modeldial_coding",
+    "name": "ModelDial Coding",
+    "category": "coding-agent",
+    "unit": "score",
+    "scale_hint": [0, 100],
+    "default_weight": 11,
+    "official_url": "https://modeldial.com/leaderboard/coding?axis=overall",
+    "scrape_url": "https://modeldial.com/leaderboard/coding?axis=overall",
+    "fetcher": "modeldial_coding",
+    "notes": "服务端渲染页面，直接解析榜单表格"
+  },
+  {
+    "id": "hle_diamond",
+    "name": "HLE-Diamond",
+    "category": "knowledge-reasoning",
+    "unit": "percent",
+    "scale_hint": [0, 100],
+    "default_weight": 13,
+    "official_url": "https://lastexam.ai/blog/hle-diamond",
+    "scrape_url": "https://artificialanalysis.ai/evaluations/hle-diamond",
+    "fetcher": "hle_diamond",
+    "notes": "直连 Artificial Analysis 官网解析页面内嵌的 Next.js RSC 数据流"
+  },
+  {
+    "id": "terminal_bench_science_01",
+    "name": "Terminal-Bench-Science 0.1",
+    "category": "science-agent",
+    "unit": "percent",
+    "scale_hint": [0, 100],
+    "default_weight": 11,
+    "official_url": "https://snorkel.ai/leaderboard/terminal-bench-science/",
+    "scrape_url": "https://artificialanalysis.ai/evaluations/terminal-bench-science",
+    "fetcher": "terminal_bench_science_01",
+    "notes": "直连 Artificial Analysis 官网解析页面内嵌的 Next.js RSC 数据流"
+  },
+  {
+    "id": "zhizhi",
+    "name": "致知｜llm2014 智力长期追踪",
+    "category": "knowledge-reasoning",
+    "unit": "percent",
+    "scale_hint": [0, 100],
+    "default_weight": 10,
+    "official_url": "https://llm2014.github.io/llm_benchmark/",
+    "scrape_url": "https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/",
+    "fetcher": "zhizhi",
+    "notes": "内部合成榜：推理 50% + Agentic 50%，仅对两边都有成绩的模型计算综合分"
+  },
+  {
+    "id": "octathlon",
+    "name": "AI十项全能挑战赛",
+    "category": "general-agent",
+    "unit": "score",
+    "scale_hint": null,
+    "default_weight": 14,
+    "official_url": "https://octathlon.wendystars.com/decathlon/leaderboard/",
+    "scrape_url": "https://octathlon.wendystars.com/decathlon/data/scores.json",
+    "fetcher": "octathlon",
+    "notes": "官方公开 JSON 接口，direct fetch"
+  },
+  {
+    "id": "agent_arena",
+    "name": "Agent Arena Index",
+    "category": "human-arena",
+    "unit": "index",
+    "scale_hint": null,
+    "default_weight": 13,
+    "official_url": "https://arena.ai/leaderboard/agent",
+    "scrape_url": "https://arena.ai/leaderboard/agent",
+    "fetcher": "agent_arena",
+    "notes": "默认抓 Arena.ai 总榜 Agent Arena Index；Cloudflare 拦截时回退 Hugging Face lmarena-ai/leaderboard-dataset 的 agent/latest"
+  },
+  {
+    "id": "arenaofbias_curated",
+    "name": "亿模亿样·精选总榜",
+    "category": "frontend-arena",
+    "unit": "elo",
+    "scale_hint": null,
+    "default_weight": 11,
+    "official_url": "https://gallery.arenaofbias.icu/#/leaderboard/curated",
+    "scrape_url": "https://raw.githubusercontent.com/781316853/llm-benchmark/main/data/arenaofbias.js",
+    "fetcher": "arenaofbias_curated",
+    "notes": "复用 781316853/llm-benchmark 已做好同模型取最高分档位的总榜，并过滤灰度/A-B 测试版本"
   }
 ]
