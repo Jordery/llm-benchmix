@@ -12,10 +12,9 @@
 // 查不到再退回内置的自动归一化规则（小写化 + 去括号 + 去标点）。
 // 主表格里模型名一律显示「干净」的名字（不带档位/Agent 后缀），同一个模型在某个榜单下
 // 测过多个档位/Agent（比如 low/high/max，或 Codex/Claude Code）时，主表格那一格显示
-// 测到的最高分，点模型名左边的展开箭头才能看到全部测过的档位。展开明细里展示的是换算
-// 成跟主列「综合分」同一把尺子（50=中位）的标准化分数，不是各榜单自己原始单位的数字
-// （HLE-Diamond 百分比、ModelDial 自己内部的大数字、AI十项全能又是另一套，直接堆在一起
-// 看没有意义），原始分弱化成小字带出来参考（参考 ModelDial 的「档位对比」交互）。
+// 测到的最高分。点模型名左边的展开箭头，看到的是参考 ModelDial「实测档位」表的结构：
+// 按档位分组（跨所有榜单，取每个档位下各榜单的最高分），一个档位一行、一个综合分
+// （跟主列同一把 Z-Score 尺子），不是摊开成一堆各榜单自己单位不同的原始分堆在一起看。
 //
 // 列顺序参考 781316853/llm-benchmark 的布局：综合分紧跟在模型名后面（一眼就看到谁强），
 // 各榜单明细排中间，覆盖榜单数放最后——越靠前的信息越重要，覆盖率不是最重要的。
@@ -184,12 +183,76 @@ function computeStatsByBenchmark(registry) {
   return stats;
 }
 
+// 把一组 {benchmarkId: rawScore} 按跟主综合分完全相同的公式（Z-Score 归一化 +
+// 贝叶斯收缩 / Min-Max）折算成一个综合分，用于效果展开面板。
+function compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda) {
+  const method = state.method;
+  let weightedSum = 0;
+  let weightTotal = 0;
+  let coverage = 0;
+  for (const b of enabledBenchmarks) {
+    const raw = scoresByBench[b.id];
+    if (raw === undefined) continue;
+    const w = Number(state.weights[b.id]) || 0;
+    const s = stats[b.id];
+    let z;
+    if (method === "minmax") {
+      z = s.max > s.min ? ((raw - s.min) / (s.max - s.min)) * 100 : 50;
+    } else {
+      z = s.sigma > 0 ? clamp((raw - s.med) / s.sigma, -3, 3) : 0;
+    }
+    weightedSum += z * w;
+    weightTotal += w;
+    coverage += 1;
+  }
+  if (weightTotal <= 0) return { composite: null, coverage: 0 };
+  const composite =
+    method === "minmax"
+      ? weightedSum / weightTotal
+      : clamp(50 + 15 * (weightedSum / (weightTotal + lambda)), 0, 100);
+  return { composite, coverage };
+}
+
+// 从一条原始记录名字里把"档位"摘出来（取最后一个括号里的内容，比如
+// "GPT-6.2 Astra (Codex)" -> "Codex"，"Astra 6.2 (max)" -> "max"）。
+// 不同榜单的"档位"其实可能是思考强度（max/high/xhigh）也可能是 Agent/Harness
+// （Codex/Claude Code），但站在"这个模型用这一种配置能打多少分"的角度，统一按
+// 这个标签分组是合理的——跟 ModelDial 的"实测档位"概念对应。
+function extractEffortLabel(raw) {
+  const matches = [...String(raw || "").matchAll(/\(([^)]*)\)/g)];
+  if (!matches.length) return "默认";
+  return matches[matches.length - 1][1].trim() || "默认";
+}
+
+// 按档位分组，对每个档位（跨所有榜单取该档位下各榜单的最高分）算一个综合分，
+// 效果等同于 ModelDial 的"实测档位"表：一个档位一行、一个综合分，不是摊开成
+// 一堆各榜单原始分。
+function computeEffortGroups(entry, enabledBenchmarks, stats, lambda) {
+  const effortMap = new Map(); // label -> { bid: score }
+  for (const b of enabledBenchmarks) {
+    const detail = entry.perBenchmarkDetail[b.id];
+    if (!detail) continue;
+    for (const d of detail) {
+      const label = extractEffortLabel(d.raw);
+      if (!effortMap.has(label)) effortMap.set(label, {});
+      const g = effortMap.get(label);
+      if (!(b.id in g) || d.score > g[b.id]) g[b.id] = d.score;
+    }
+  }
+  const groups = [];
+  for (const [label, scoresByBench] of effortMap.entries()) {
+    const { composite, coverage } = compositeFromScores(scoresByBench, enabledBenchmarks, stats, lambda);
+    groups.push({ label, composite, coverage });
+  }
+  groups.sort((a, b) => (b.composite ?? -Infinity) - (a.composite ?? -Infinity));
+  return groups;
+}
+
 function computeRows(registry, stats) {
   const method = state.method;
+  const enabledBenchmarks = BENCHMARKS.filter((b) => state.enabled[b.id]);
   let totalActiveWeight = 0;
-  for (const b of BENCHMARKS) {
-    if (state.enabled[b.id]) totalActiveWeight += Number(state.weights[b.id]) || 0;
-  }
+  for (const b of enabledBenchmarks) totalActiveWeight += Number(state.weights[b.id]) || 0;
   const lambda = totalActiveWeight * 0.125;
 
   const rows = [];
@@ -198,8 +261,7 @@ function computeRows(registry, stats) {
     let weightTotal = 0;
     let coverage = 0;
     const normalized = {};
-    for (const b of BENCHMARKS) {
-      if (!state.enabled[b.id]) continue;
+    for (const b of enabledBenchmarks) {
       const raw = entry.perBenchmark[b.id];
       if (raw === undefined) continue;
       const w = Number(state.weights[b.id]) || 0;
@@ -224,7 +286,7 @@ function computeRows(registry, stats) {
         composite = clamp(50 + 15 * shrunk, 0, 100);
       }
     }
-    const hasMultipleEfforts = Object.values(entry.perBenchmarkDetail).some((arr) => arr.length > 1);
+    const effortGroups = computeEffortGroups(entry, enabledBenchmarks, stats, lambda);
     rows.push({
       key,
       displayName: entry.displayName,
@@ -234,7 +296,8 @@ function computeRows(registry, stats) {
       normalized,
       coverage,
       composite,
-      hasMultipleEfforts,
+      effortGroups,
+      hasMultipleEfforts: effortGroups.length > 1,
     });
   }
   return rows;
@@ -341,35 +404,34 @@ function setupWeightsToggle() {
   });
 }
 
-// 把某个榜单下的一个原始分数，换算成跟主列"综合分"同一把尺子（50=全池中位，
-// 0~100）的标准化分数——展开明细里优先看的应该是这个"总分口径"下的数字，不是
-// 各榜单自己原始单位的数字（HLE-Diamond 是百分比，ModelDial 是自己内部的大数字，
-// AI十项全能又是另一套，堆在一起看毫无意义）。原始分还是带出来，但弱化成小字参考。
-function normalizedDisplayScore(rawScore, benchStats, method) {
-  if (!benchStats) return null;
-  if (method === "minmax") {
-    return benchStats.max > benchStats.min
-      ? ((rawScore - benchStats.min) / (benchStats.max - benchStats.min)) * 100
-      : 50;
+// 展开面板：参考 ModelDial 的「实测档位」表——按档位分组，一个档位一行、
+// 一个综合分，不是摊开成一堆各榜单自己单位不同的原始分。
+function renderDetailRow(row, colCount) {
+  if (!row.effortGroups || !row.effortGroups.length) {
+    return `<tr class="detail-row"><td colspan="${colCount}">（只测过一个档位，主行已经是最高分）</td></tr>`;
   }
-  const z = benchStats.sigma > 0 ? clamp((rawScore - benchStats.med) / benchStats.sigma, -3, 3) : 0;
-  return clamp(50 + 15 * z, 0, 100);
-}
-
-function renderDetailRow(row, enabledBenchmarks, colCount, stats) {
-  const lines = [];
-  for (const b of enabledBenchmarks) {
-    const detail = row.perBenchmarkDetail[b.id];
-    if (!detail || !detail.length) continue;
-    const parts = detail
-      .map((d) => {
-        const norm = normalizedDisplayScore(d.score, stats[b.id], state.method);
-        return `${d.raw}：<b>${fmt(norm)}</b> <span class="detail-raw">(原始 ${fmt(d.score)})</span>`;
-      })
-      .join(" · ");
-    lines.push(`<div class="detail-line"><span class="detail-bench-name">${b.name}</span>${parts}</div>`);
-  }
-  return `<tr class="detail-row"><td colspan="${colCount}">${lines.join("") || "（只测过一个档位）"}</td></tr>`;
+  const rowsHtml = row.effortGroups
+    .map(
+      (g) => `
+      <tr>
+        <td>${g.label}</td>
+        <td class="detail-composite">${fmt(g.composite)}</td>
+        <td class="detail-coverage">${g.coverage} 个榜单</td>
+      </tr>
+    `
+    )
+    .join("");
+  return `
+    <tr class="detail-row">
+      <td colspan="${colCount}">
+        <div class="detail-title">${row.displayName} · 实测档位</div>
+        <table class="detail-table">
+          <thead><tr><th>档位</th><th>综合分</th><th>覆盖</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </td>
+    </tr>
+  `;
 }
 
 function renderTable() {
@@ -431,7 +493,7 @@ function renderTable() {
             <td class="coverage-tag">${r.coverage} / ${enabledBenchmarks.length}</td>
           </tr>
         `;
-        const detailRow = state.expanded[r.key] ? renderDetailRow(r, enabledBenchmarks, colCount, stats) : "";
+        const detailRow = state.expanded[r.key] ? renderDetailRow(r, colCount) : "";
         return mainRow + detailRow;
       })
       .join("");
