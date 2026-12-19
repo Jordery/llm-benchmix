@@ -20,6 +20,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
 
 
+def _fix_response_encoding(resp: requests.Response) -> None:
+    """requests 在响应头没声明 charset 时会默认猜成 ISO-8859-1，如果网页实际是 UTF-8
+    （绝大多数中文站都是），会把中文字节错误解码成乱码。这里碰到这种情况就改用
+    requests 自己基于内容猜的编码（chardet/charset-normalizer），通常更准。"""
+    if resp.encoding and resp.encoding.lower() not in ("iso-8859-1", "latin-1"):
+        return
+    guessed = resp.apparent_encoding
+    if guessed:
+        resp.encoding = guessed
+
+
 def http_get(url: str, **kwargs) -> requests.Response:
     """带重试的 GET 请求。"""
     last_exc = None
@@ -27,6 +38,7 @@ def http_get(url: str, **kwargs) -> requests.Response:
         try:
             resp = requests.get(url, headers=HEADERS, timeout=30, **kwargs)
             resp.raise_for_status()
+            _fix_response_encoding(resp)
             return resp
         except Exception as exc:  # noqa: BLE001
             last_exc = exc

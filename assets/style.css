@@ -43,6 +43,10 @@ main {
   main { grid-template-columns: 1fr; }
 }
 
+/* 左侧权重面板：自己独立滚动，不依赖整页滚动高度——
+   之前用 sticky 但没设上限，面板内容一旦比视口高，就会出现“滑到一半卡死、
+   既跟不上整页滚动也没有自己的滚动条”的情况。现在给它一个基于视口高度的
+   上限 + 自己的滚动条，内容再多也能滑到底。*/
 #panel {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -51,6 +55,8 @@ main {
   align-self: start;
   position: sticky;
   top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
 #panel h2 {
   font-size: 15px;
@@ -80,7 +86,16 @@ main {
 .status-error { background: var(--error); }
 .status-empty { background: var(--warn); }
 
-#panel .actions { margin-top: 14px; display: flex; gap: 8px; }
+/* actions 按钮固定在面板底部可见区域内，滚动完权重列表也始终找得到 */
+#panel .actions {
+  margin-top: 14px;
+  display: flex;
+  gap: 8px;
+  position: sticky;
+  bottom: -16px;
+  background: var(--panel);
+  padding: 10px 0 2px;
+}
 button, .btn {
   background: var(--panel-2);
   color: var(--text);
