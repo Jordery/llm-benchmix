@@ -6,7 +6,7 @@
 - 严格按 (canonical_model, effort) 独立保留两张表的真实推理档位，绝不跨档位混拼
   （如 Opus 5.5 / GPT-6 Astra 在 Agentic 测 max、在推理测 xhigh，会分别独立输出）。
 - 只要某 (model, effort) 至少测了一张子表即输出；extra 中分别保存 agentic 与 logic 原分
-  （缺项为 null），由前端 Candidate C / Min-Max 引擎按 60% Agentic + 40% 推理独立校准。
+  （缺项为 null），由前端隐式虚位配平（Z-Score / Min-Max）引擎按 60% Agentic + 40% 推理独立校准。
 """
 from __future__ import annotations
 

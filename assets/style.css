@@ -1659,11 +1659,16 @@ tbody tr.effort-subrow td.composite-cell.effort-composite.missing {
   padding: 10px 12px;
 }
 
-.method-item strong {
+.method-item > strong {
   display: block;
   font-size: 12px;
   color: var(--text);
   margin-bottom: 5px;
+}
+
+.method-item p strong {
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .method-item p {

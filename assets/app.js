@@ -1,9 +1,9 @@
-// BenchMix 前端：加载各榜单数据，支持自定义权重、预设、缺考惩罚开关和最低覆盖过滤。
+// BenchMix 前端：加载各榜单数据，支持自定义权重、预设和最低覆盖过滤。
 //
 // 计分方法：
 // - zscore：C¹ 平移 Box-Cox 偏态矫正（主流池 p05–p95，λ_j ∈ [0, 1]）+ Huber-IRLS 联合潜因子
-//   跨榜校准 + 实证留一法噪声 τ_j^LOO + 单侧缺测惩罚（缺失质量 EB 收缩 γ=0.20 + LOO 不确定性下界 LCB κ=0.75）。
-// - minmax：传统线性拉伸（每档截断到 [0, 100]）+ 同构单侧缺测惩罚（先验为各有效榜主流池经验中位加权均值），仅供对照。
+//   跨榜校准 + 实证留一法噪声 τ_j^LOO + 隐式虚位配平（单因子校准 EAP + 同模型跨档残差迁移）。
+// - minmax：传统线性拉伸（每档截断到 [0, 100]），缺测项经逆平移 Box-Cox 映射至虚拟原始分后再 Min-Max 归一，仅供对照。
 // - 双路独立校准：致知在 UI 保持单列单滑块，内部自动按 60% Agentic + 40% 推理拆分为双路独立校准并按比例计入覆盖（0.6 / 0.4）。
 //
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
@@ -29,10 +29,13 @@ const FACTOR_Z_CLAMP = 3.5;
 const FACTOR_TAU_MIN = 0.15;
 const FACTOR_TAU_MAX = 1.5;
 const FACTOR_PREC_TAU_FLOOR = 0.25;
-const MINMAX_TAU_MIN = 3.0;
-const MINMAX_TAU_MAX = 30.0;
-const MISSING_EB_GAMMA = 0.2;
-const MISSING_LCB_KAPPA = 0.75;
+const IMPUTE_DONOR_MIN_OBS = 2;
+const IMPUTE_DONOR_LAMBDA = 2.0;
+const IMPUTE_RHO_MIN_OBS = 4;
+const IMPUTE_RHO_MIN_PAIRS = 10;
+const IMPUTE_RHO_RIDGE = 20 * 0.12;
+const IMPUTE_RHO_MAX = 0.85;
+const IMPUTE_RESID_CLAMP = 1.5;
 
 // 双路独立校准配置：UI 保持单列与单滑块，内部将权重与覆盖按固定比例拆分为双路独立校准。
 const BENCH_SUBCHANNELS = {
@@ -235,6 +238,7 @@ let DATA = {};
 let MODEL_ALIASES = {};
 let REGISTRY = null;
 let STATS = null;
+let IMPUTATION_CACHE = { registry: null, stats: null, byKey: new Map() };
 
 let state = {
   weights: {},
@@ -244,7 +248,6 @@ let state = {
   method: "zscore",
   expanded: {},
   weightsPanelOpen: false,
-  penaltyEnabled: true,
   minCoverage: DEFAULT_MIN_COVERAGE,
   preset: "balanced",
 };
@@ -329,7 +332,6 @@ function applyDefaultState() {
   state.method = "zscore";
   state.expanded = {};
   state.weightsPanelOpen = false;
-  state.penaltyEnabled = true;
   state.minCoverage = DEFAULT_MIN_COVERAGE;
   state.preset = "balanced";
   for (const b of BENCHMARKS) {
@@ -346,7 +348,6 @@ function initState() {
   state.enabled = { ...(base.enabled || {}) };
   state.method = base.method === "minmax" ? "minmax" : "zscore";
   state.expanded = { ...(base.expanded || {}) };
-  state.penaltyEnabled = base.penaltyEnabled !== false;
   state.minCoverage = parseMinCoverage(base.minCoverage);
   state.preset = base.preset || "balanced";
   state.weightsPanelOpen = Boolean(base.weightsPanelOpen);
@@ -684,6 +685,20 @@ function shiftedBoxCox(u, lam) {
   return (Math.pow(1 + u, lam) - 1) / lam;
 }
 
+function invShiftedBoxCox(y, bcLo, bcScale, bcLam) {
+  const scale = bcScale > 0 ? bcScale : 1;
+  if (!Number.isFinite(y)) return bcLo;
+  if (y < 0) return bcLo + y * scale;
+  if (Math.abs(bcLam) < 1e-6) {
+    const u = Math.expm1(y);
+    return Number.isFinite(u) ? bcLo + u * scale : Number.POSITIVE_INFINITY;
+  }
+  const base = bcLam * y + 1;
+  if (base <= 0) return bcLo;
+  const u = Math.pow(base, 1 / bcLam) - 1;
+  return Number.isFinite(u) ? bcLo + u * scale : Number.POSITIVE_INFINITY;
+}
+
 function fitShiftedBoxCox(values) {
   if (!values.length) return { lo: 0, scale: 1, lam: 1 };
   const sorted = values.slice().sort((a, b) => a - b);
@@ -780,8 +795,6 @@ function computeStatsByBenchmark(registry) {
         factorB: 0,
         tau: 0.4,
         tauLOO: 0.4,
-        minmaxMed: 50,
-        minmaxTauLOO: 10,
         overlapCount: 0,
       };
       continue;
@@ -792,11 +805,6 @@ function computeStatsByBenchmark(registry) {
     const bc = fitShiftedBoxCox(scaleValues);
     const transformed = scaleValues.map((v) => shiftedBoxCox((v - bc.lo) / (bc.scale || 1), bc.lam));
     const { mean: tMean, sd: tSd } = meanStd(transformed);
-    const minmaxScaleValues =
-      max > min
-        ? scaleValues.map((v) => clamp(((v - min) / (max - min)) * 100, 0, 100))
-        : [50];
-    const minmaxMed = median(minmaxScaleValues) ?? 50;
 
     stats[ch.id] = {
       min,
@@ -808,8 +816,6 @@ function computeStatsByBenchmark(registry) {
       factorB: tMean,
       tau: 0.4,
       tauLOO: 0.4,
-      minmaxMed,
-      minmaxTauLOO: 10,
       overlapCount: mainstreamValues.length,
     };
   }
@@ -957,27 +963,20 @@ function computeStatsByBenchmark(registry) {
       stats[j].tau = tau[j];
     }
 
-    // Stage 3: Empirical leave-one-benchmark-out RMSE (τ_j^LOO) for both Z-Score & Min-Max.
+    // Stage 3: Empirical leave-one-benchmark-out RMSE (τ_j^LOO) for calibrated Z-Score channels.
     const zLooSumSq = {};
     const zLooCnt = {};
-    const mmLooSumSq = {};
-    const mmLooCnt = {};
     for (const j of benchIds) {
       zLooSumSq[j] = 0;
       zLooCnt[j] = 0;
-      mmLooSumSq[j] = 0;
-      mmLooCnt[j] = 0;
     }
     for (const m of anchorPool) {
       const obs = benchIds.filter((j) => j in m.best && stats[j] && stats[j].max > stats[j].min);
       if (obs.length < 3) continue;
       const zVals = obs.map((j) => calibratedZScore(m.best[j], stats[j]));
-      const mmVals = obs.map((j) => minmaxScore(m.best[j], stats[j]));
       let zSum = 0;
-      let mmSum = 0;
       for (let idx = 0; idx < obs.length; idx += 1) {
         zSum += zVals[idx];
-        mmSum += mmVals[idx];
       }
       const denom = obs.length - 1;
       for (let idx = 0; idx < obs.length; idx += 1) {
@@ -985,9 +984,6 @@ function computeStatsByBenchmark(registry) {
         const zDiff = zVals[idx] - (zSum - zVals[idx]) / denom;
         zLooSumSq[j] += zDiff * zDiff;
         zLooCnt[j] += 1;
-        const mmDiff = mmVals[idx] - (mmSum - mmVals[idx]) / denom;
-        mmLooSumSq[j] += mmDiff * mmDiff;
-        mmLooCnt[j] += 1;
       }
     }
     for (const j of benchIds) {
@@ -995,30 +991,8 @@ function computeStatsByBenchmark(registry) {
         zLooCnt[j] > 0
           ? clamp(Math.sqrt(zLooSumSq[j] / zLooCnt[j]), FACTOR_TAU_MIN, FACTOR_TAU_MAX)
           : stats[j].tau;
-      stats[j].minmaxTauLOO =
-        mmLooCnt[j] > 0
-          ? clamp(Math.sqrt(mmLooSumSq[j] / mmLooCnt[j]), MINMAX_TAU_MIN, MINMAX_TAU_MAX)
-          : 10;
     }
   }
-
-  let zTauSqSum = 0;
-  let mmTauSqSum = 0;
-  let validBenchCount = 0;
-  for (const j of benchIds) {
-    const s = stats[j];
-    if (!s || s.max <= s.min) continue;
-    zTauSqSum += s.tauLOO * s.tauLOO;
-    mmTauSqSum += s.minmaxTauLOO * s.minmaxTauLOO;
-    validBenchCount += 1;
-  }
-  Object.defineProperty(stats, "tauRef", {
-    value: {
-      zscore: validBenchCount > 0 ? Math.sqrt(zTauSqSum / validBenchCount) : 0.4,
-      minmax: validBenchCount > 0 ? Math.sqrt(mmTauSqSum / validBenchCount) : 10,
-    },
-    enumerable: false,
-  });
 
   return stats;
 }
@@ -1031,116 +1005,379 @@ function getActiveBenchmarks(enabledBenchmarks) {
   return enabledBenchmarks.filter((b) => (Number(state.weights[b.id]) || 0) > 0);
 }
 
+function resolveChannelRawScore(scoresByBench, ch) {
+  let raw = scoresByBench[ch.id];
+  if (raw === undefined && ch.parentId !== ch.id) {
+    const subs = getSubchannels(ch.parentId);
+    let anySubPresent = false;
+    if (subs) {
+      for (let sIdx = 0; sIdx < subs.length; sIdx += 1) {
+        const sv = scoresByBench[subs[sIdx].id];
+        if (sv !== undefined && Number.isFinite(sv)) {
+          anySubPresent = true;
+          break;
+        }
+      }
+    }
+    if (!anySubPresent) raw = scoresByBench[ch.parentId];
+  }
+  return raw !== undefined && Number.isFinite(raw) ? raw : null;
+}
+
+function computeEapFromArrays(obsFlags, zArr, precArr, excludeIdx) {
+  let num = 0;
+  let precSum = 0;
+  for (let k = 0; k < obsFlags.length; k += 1) {
+    if (k === excludeIdx || !obsFlags[k]) continue;
+    const p = precArr[k];
+    if (p <= 0) continue;
+    num += p * zArr[k];
+    precSum += p;
+  }
+  if (precSum === 0) return { theta: 0, precSum: 0 };
+  return { theta: num / (1 + precSum), precSum };
+}
+
+function computeDonorResidualForTier(modelTiers, targetEffort, targetRank, jIdx, precArr, tauSqArr) {
+  const tauSqJ = tauSqArr[jIdx];
+  if (tauSqJ <= 0) return null;
+  let wNum = 0;
+  let wDen = 0;
+  for (let i = 0; i < modelTiers.length; i += 1) {
+    const s = modelTiers[i];
+    if (s.effort === targetEffort) continue;
+    if (!s.obs[jIdx]) continue;
+    // Guard #1: donor must have at least 2 other observed variance channels in E.
+    if (s.varObsCount - 1 < IMPUTE_DONOR_MIN_OBS) continue;
+    // Guard #2: leave-j-out donor EAP (never includes channel j).
+    const { theta: thetaSJ, precSum: pSJ } = computeEapFromArrays(s.obs, s.z, precArr, jIdx);
+    const w =
+      Math.exp(-Math.abs(s.rank - targetRank) / IMPUTE_DONOR_LAMBDA) /
+      (tauSqJ + 1 / (1 + pSJ));
+    wNum += w * (s.z[jIdx] - thetaSJ);
+    wDen += w;
+  }
+  return wDen > 0 ? wNum / wDen : null;
+}
+
+function buildImputationModel(registry, stats, enabledChannels) {
+  const nCh = enabledChannels.length;
+  const channelIds = new Array(nCh);
+  const channelIndex = new Map();
+  const ratios = new Float64Array(nCh);
+  const tauSq = new Float64Array(nCh);
+  const prec = new Float64Array(nCh);
+  const hasVariance = new Uint8Array(nCh);
+  const chStats = new Array(nCh);
+
+  for (let c = 0; c < nCh; c += 1) {
+    const ch = enabledChannels[c];
+    channelIds[c] = ch.id;
+    channelIndex.set(ch.id, c);
+    ratios[c] = ch.ratio;
+    const s = stats && stats[ch.id];
+    chStats[c] = s || null;
+    if (s && s.max > s.min && Number.isFinite(s.tauLOO) && s.tauLOO > 0) {
+      hasVariance[c] = 1;
+      tauSq[c] = s.tauLOO * s.tauLOO;
+      prec[c] = 1 / tauSq[c];
+    }
+  }
+
+  const key = channelIds.join("|");
+  const modelTiersByKey = new Map();
+  const models = [];
+
+  if (registry) {
+    for (const [modelKey, entry] of registry.entries()) {
+      const tiers = [];
+      for (const [effort, scoresByBench] of entry.tiers.entries()) {
+        const obs = new Uint8Array(nCh);
+        const z = new Float64Array(nCh);
+        const mm = new Float64Array(nCh);
+        let varObsCount = 0;
+        for (let c = 0; c < nCh; c += 1) {
+          const raw = resolveChannelRawScore(scoresByBench, enabledChannels[c]);
+          if (raw === null) {
+            z[c] = NaN;
+            mm[c] = NaN;
+            continue;
+          }
+          obs[c] = 1;
+          z[c] = calibratedZScore(raw, chStats[c]);
+          mm[c] = minmaxScore(raw, chStats[c]);
+          if (hasVariance[c]) varObsCount += 1;
+        }
+        tiers.push({
+          modelKey,
+          effort,
+          displayLabel: effort === UNLABELED_EFFORT ? "未标注" : effort,
+          rank: effortRank(effort),
+          scoresByBench,
+          tierMeta: (entry.tierMeta && entry.tierMeta.get(effort)) || {},
+          obs,
+          z,
+          mm,
+          varObsCount,
+          eap: 0,
+          virtualZ: new Float64Array(nCh),
+          virtualMM: new Float64Array(nCh),
+          donorResiduals: new Float64Array(nCh),
+          hasDonor: new Uint8Array(nCh),
+        });
+      }
+      modelTiersByKey.set(modelKey, tiers);
+      models.push({
+        key: modelKey,
+        displayName: entry.displayName,
+        vendor: entry.vendor,
+        tiers,
+      });
+    }
+  }
+
+  // Guard #3: Fit data-adaptive rho over observed cells where |(O_t ∩ E) \ {j}| >= 4 and a valid donor exists.
+  let rhoNum = 0;
+  let rhoDen = 0;
+  let nPairs = 0;
+  for (let mIdx = 0; mIdx < models.length; mIdx += 1) {
+    const tiers = models[mIdx].tiers;
+    for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
+      const t = tiers[tIdx];
+      if (t.varObsCount - 1 < IMPUTE_RHO_MIN_OBS) continue;
+      for (let j = 0; j < nCh; j += 1) {
+        if (!t.obs[j] || !hasVariance[j]) continue;
+        const rDonor = computeDonorResidualForTier(tiers, t.effort, t.rank, j, prec, tauSq);
+        if (rDonor === null) continue;
+        const { theta: thetaTJ } = computeEapFromArrays(t.obs, t.z, prec, j);
+        rhoNum += rDonor * (t.z[j] - thetaTJ);
+        rhoDen += rDonor * rDonor;
+        nPairs += 1;
+      }
+    }
+  }
+  const rho =
+    nPairs >= IMPUTE_RHO_MIN_PAIRS
+      ? clamp(rhoNum / (rhoDen + IMPUTE_RHO_RIDGE), 0, IMPUTE_RHO_MAX)
+      : 0;
+
+  // Guard #4: Precompute hidden virtual imputations for every tier and missing enabled channel.
+  const tierMap = new Map();
+  for (let mIdx = 0; mIdx < models.length; mIdx += 1) {
+    const tiers = models[mIdx].tiers;
+    for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
+      const t = tiers[tIdx];
+      const { theta: thetaT } = computeEapFromArrays(t.obs, t.z, prec, -1);
+      t.eap = thetaT;
+      for (let c = 0; c < nCh; c += 1) {
+        if (t.obs[c]) {
+          t.virtualZ[c] = t.z[c];
+          t.virtualMM[c] = t.mm[c];
+          t.donorResiduals[c] = NaN;
+          continue;
+        }
+        const rDonor = hasVariance[c]
+          ? computeDonorResidualForTier(tiers, t.effort, t.rank, c, prec, tauSq)
+          : null;
+        if (rDonor !== null) {
+          t.donorResiduals[c] = rDonor;
+          t.hasDonor[c] = 1;
+        } else {
+          t.donorResiduals[c] = NaN;
+        }
+        const zHat =
+          rDonor !== null
+            ? clamp(
+                thetaT + rho * clamp(rDonor, -IMPUTE_RESID_CLAMP, IMPUTE_RESID_CLAMP),
+                -FACTOR_Z_CLAMP,
+                FACTOR_Z_CLAMP
+              )
+            : clamp(thetaT, -FACTOR_Z_CLAMP, FACTOR_Z_CLAMP);
+        t.virtualZ[c] = zHat;
+        const s = chStats[c];
+        if (hasVariance[c] && s) {
+          const xHat = invShiftedBoxCox(s.factorA * zHat + s.factorB, s.bcLo, s.bcScale, s.bcLam);
+          t.virtualMM[c] = minmaxScore(xHat, s);
+        } else {
+          t.virtualMM[c] = 50;
+        }
+      }
+      tierMap.set(`${t.modelKey}\0${t.effort}`, t);
+    }
+  }
+
+  return {
+    key,
+    channels: enabledChannels,
+    channelIds,
+    channelIndex,
+    ratios,
+    tauSq,
+    prec,
+    hasVariance,
+    chStats,
+    rho,
+    nPairs,
+    rhoNum,
+    rhoDen,
+    models,
+    modelTiersByKey,
+    tierMap,
+  };
+}
+
+function getImputationModel(registry, stats, enabledChannels) {
+  if (IMPUTATION_CACHE.registry !== registry || IMPUTATION_CACHE.stats !== stats) {
+    IMPUTATION_CACHE = { registry, stats, byKey: new Map() };
+  }
+  const key = enabledChannels.map((c) => c.id).join("|");
+  let model = IMPUTATION_CACHE.byKey.get(key);
+  if (!model) {
+    model = buildImputationModel(registry, stats, enabledChannels);
+    IMPUTATION_CACHE.byKey.set(key, model);
+  }
+  return model;
+}
+
 function compositeFromScores(
   scoresByBench,
   activeBenchmarks,
   stats,
   totalActiveWeight,
-  activeChannelsOverride = null
+  activeChannelsOverride = null,
+  modelKey = null,
+  effort = null,
+  imputationModelOverride = null
 ) {
   const isMinmax = state.method === "minmax";
   const totalW = totalActiveWeight > 0 ? totalActiveWeight : 0;
   if (totalW <= 0) return { composite: null, coverage: 0 };
 
-  const tauRef =
-    stats && stats.tauRef
-      ? isMinmax
-        ? stats.tauRef.minmax
-        : stats.tauRef.zscore
-      : isMinmax
-        ? 10
-        : 0.4;
+  const activeChannels = activeChannelsOverride || getScoringChannels(activeBenchmarks);
+  if (!activeChannels.length) return { composite: null, coverage: 0 };
 
-  const channels = activeChannelsOverride || getScoringChannels(activeBenchmarks);
+  let model = imputationModelOverride;
+  if (!model && REGISTRY && stats === STATS) {
+    const enabledChannels = getScoringChannels(getEnabledBenchmarks());
+    model = getImputationModel(REGISTRY, stats, enabledChannels);
+  }
+
+  const cachedTier =
+    model && modelKey !== null && effort !== null
+      ? model.tierMap.get(`${modelKey}\0${effort}`)
+      : null;
+
+  if (cachedTier && cachedTier.scoresByBench === scoresByBench) {
+    let weightedSum = 0;
+    let weightTotal = 0;
+    let coverage = 0;
+    const vals = isMinmax ? cachedTier.virtualMM : cachedTier.virtualZ;
+    let allInModel = true;
+    for (let i = 0; i < activeChannels.length; i += 1) {
+      const ch = activeChannels[i];
+      const w = (Number(state.weights[ch.parentId]) || 0) * ch.ratio;
+      if (w <= 0) continue;
+      const cIdx = model.channelIndex.get(ch.id);
+      if (cIdx === undefined) {
+        allInModel = false;
+        break;
+      }
+      weightedSum += vals[cIdx] * w;
+      weightTotal += w;
+      if (cachedTier.obs[cIdx]) coverage += ch.ratio;
+    }
+    if (allInModel) {
+      coverage = roundCoverage(coverage);
+      if (coverage <= 0 || weightTotal <= 0) return { composite: null, coverage: 0 };
+      const mean = weightedSum / weightTotal;
+      const composite = isMinmax ? clamp(mean, 0, 100) : clamp(50 + 15 * mean, 0, 100);
+      return { composite, coverage };
+    }
+  }
+
+  // Fallback for modified/synthetic score objects: compute EAP fresh while keeping model rho & donors.
+  const eapChannels = model && model.channels.length ? model.channels : activeChannels;
+  const nE = eapChannels.length;
+  const obsE = new Uint8Array(nE);
+  const zE = new Float64Array(nE);
+  const precE = new Float64Array(nE);
+  const tauSqE = new Float64Array(nE);
+  for (let c = 0; c < nE; c += 1) {
+    const ch = eapChannels[c];
+    const s = stats && stats[ch.id];
+    if (s && s.max > s.min && Number.isFinite(s.tauLOO) && s.tauLOO > 0) {
+      tauSqE[c] = s.tauLOO * s.tauLOO;
+      precE[c] = 1 / tauSqE[c];
+    }
+    const raw = resolveChannelRawScore(scoresByBench, ch);
+    if (raw !== null) {
+      obsE[c] = 1;
+      zE[c] = calibratedZScore(raw, s);
+    } else {
+      zE[c] = NaN;
+    }
+  }
+  const { theta: thetaT } = computeEapFromArrays(obsE, zE, precE, -1);
+  const rho = model ? model.rho : 0;
+  const donorTiers =
+    model && modelKey !== null ? model.modelTiersByKey.get(modelKey) || null : null;
+  const targetRank = effort !== null ? effortRank(effort) : -1;
 
   let weightedSum = 0;
   let weightTotal = 0;
   let coverage = 0;
-  let obsPriorSum = 0;
-  let obsNoiseNum = 0;
-  let missNoiseSumSq = 0;
 
-  for (let i = 0; i < channels.length; i += 1) {
-    const ch = channels[i];
-    const id = ch.id;
+  for (let i = 0; i < activeChannels.length; i += 1) {
+    const ch = activeChannels[i];
     const w = (Number(state.weights[ch.parentId]) || 0) * ch.ratio;
     if (w <= 0) continue;
-    const s = stats[id];
-    const tau = isMinmax
-      ? s && Number.isFinite(s.minmaxTauLOO)
-        ? s.minmaxTauLOO
-        : 10
-      : s && Number.isFinite(s.tauLOO)
-        ? s.tauLOO
-        : 0.4;
-    const w2t2 = w * w * tau * tau;
-
-    let raw = scoresByBench[id];
-    if (raw === undefined && ch.parentId !== id) {
-      const subs = getSubchannels(ch.parentId);
-      let anySubPresent = false;
-      if (subs) {
-        for (let sIdx = 0; sIdx < subs.length; sIdx += 1) {
-          const sv = scoresByBench[subs[sIdx].id];
-          if (sv !== undefined && Number.isFinite(sv)) {
-            anySubPresent = true;
-            break;
-          }
-        }
+    const s = stats && stats[ch.id];
+    const raw = resolveChannelRawScore(scoresByBench, ch);
+    let val;
+    if (raw !== null) {
+      val = isMinmax ? minmaxScore(raw, s) : calibratedZScore(raw, s);
+      coverage += ch.ratio;
+    } else {
+      let rDonor = null;
+      const cIdx = model ? model.channelIndex.get(ch.id) : undefined;
+      if (donorTiers && cIdx !== undefined && model.hasVariance[cIdx]) {
+        rDonor = computeDonorResidualForTier(
+          donorTiers,
+          effort,
+          targetRank,
+          cIdx,
+          model.prec,
+          model.tauSq
+        );
       }
-      if (!anySubPresent) raw = scoresByBench[ch.parentId];
+      const zHat =
+        rDonor !== null
+          ? clamp(
+              thetaT + rho * clamp(rDonor, -IMPUTE_RESID_CLAMP, IMPUTE_RESID_CLAMP),
+              -FACTOR_Z_CLAMP,
+              FACTOR_Z_CLAMP
+            )
+          : clamp(thetaT, -FACTOR_Z_CLAMP, FACTOR_Z_CLAMP);
+      if (isMinmax) {
+        if (s && s.max > s.min) {
+          const xHat = invShiftedBoxCox(s.factorA * zHat + s.factorB, s.bcLo, s.bcScale, s.bcLam);
+          val = minmaxScore(xHat, s);
+        } else {
+          val = 50;
+        }
+      } else {
+        val = zHat;
+      }
     }
-
-    if (raw === undefined || !Number.isFinite(raw)) {
-      missNoiseSumSq += w2t2;
-      continue;
-    }
-    const score = isMinmax ? minmaxScore(raw, s) : calibratedZScore(raw, s);
-    weightedSum += score * w;
+    weightedSum += val * w;
     weightTotal += w;
-    obsNoiseNum += w2t2;
-    if (isMinmax) obsPriorSum += w * (s && Number.isFinite(s.minmaxMed) ? s.minmaxMed : 50);
-    coverage += ch.ratio;
   }
 
   coverage = roundCoverage(coverage);
-  if (weightTotal <= 0) return { composite: null, coverage: 0 };
-  const meanScore = weightedSum / weightTotal;
-  const wMiss = Math.max(0, totalW - weightTotal);
-
-  if (!state.penaltyEnabled || wMiss <= 1e-12) {
-    const composite = isMinmax
-      ? clamp(meanScore, 0, 100)
-      : clamp(50 + 15 * meanScore, 0, 100);
-    return { composite, coverage };
-  }
-
-  // Provably monotone in every missing weight w_k: missA = sqrt(Σ_{j∉O} w_j² τ_j²)
-  // increases strictly with w_k while weightTotal, tauRef, and obsNoiseNum stay constant.
-  const fMiss = wMiss / totalW;
-  const missA = Math.sqrt(missNoiseSumSq);
-  const missTerm = missA / (weightTotal + missA / (tauRef > 1e-6 ? tauRef : 0.4));
-  const seMiss = Math.sqrt(
-    missTerm * missTerm + fMiss * fMiss * (obsNoiseNum / (weightTotal * weightTotal))
-  );
-  const ebRatio = (MISSING_EB_GAMMA * wMiss) / (weightTotal + MISSING_EB_GAMMA * wMiss);
-  const lcbPenalty = MISSING_LCB_KAPPA * seMiss;
-
-  if (isMinmax) {
-    const obsPrior = obsPriorSum / weightTotal;
-    const ebShrink = ebRatio * Math.max(meanScore - obsPrior, 0);
-    return {
-      composite: clamp(meanScore - ebShrink - lcbPenalty, 0, 100),
-      coverage,
-    };
-  }
-
-  const ebShrink = ebRatio * Math.max(meanScore, 0);
-  const effZ = meanScore - ebShrink - lcbPenalty;
-  return {
-    composite: clamp(50 + 15 * effZ, 0, 100),
-    coverage,
-  };
+  if (coverage <= 0 || weightTotal <= 0) return { composite: null, coverage: 0 };
+  const mean = weightedSum / weightTotal;
+  const composite = isMinmax ? clamp(mean, 0, 100) : clamp(50 + 15 * mean, 0, 100);
+  return { composite, coverage };
 }
 
 function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS) {
@@ -1211,30 +1448,54 @@ function computeRows(registry, stats) {
   const enabledBenchmarks = getEnabledBenchmarks();
   const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
   if (!activeBenchmarks.length) return [];
-  const activeChannels = getScoringChannels(activeBenchmarks);
+  const enabledChannels = getScoringChannels(enabledBenchmarks);
+  const imputationModel = getImputationModel(registry, stats, enabledChannels);
   const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
-  let totalActiveWeight = 0;
-  for (let i = 0; i < activeBenchmarks.length; i += 1) {
-    totalActiveWeight += Number(state.weights[activeBenchmarks[i].id]) || 0;
+  const isMinmax = state.method === "minmax";
+  const nCh = enabledChannels.length;
+
+  const activeIndices = [];
+  const activeWeights = [];
+  const activeRatios = [];
+  let weightTotal = 0;
+  for (let c = 0; c < nCh; c += 1) {
+    const ch = enabledChannels[c];
+    const w = (Number(state.weights[ch.parentId]) || 0) * ch.ratio;
+    if (w <= 0) continue;
+    activeIndices.push(c);
+    activeWeights.push(w);
+    activeRatios.push(ch.ratio);
+    weightTotal += w;
   }
+  if (weightTotal <= 0) return [];
+  const nAct = activeIndices.length;
 
   const rows = [];
-  for (const [key, entry] of registry.entries()) {
+  const models = imputationModel.models;
+  for (let mIdx = 0; mIdx < models.length; mIdx += 1) {
+    const model = models[mIdx];
+    const tiers = model.tiers;
     const qualifyingTiers = [];
-    for (const [effort, scoresByBench] of entry.tiers.entries()) {
-      const { composite, coverage } = compositeFromScores(
-        scoresByBench,
-        activeBenchmarks,
-        stats,
-        totalActiveWeight,
-        activeChannels
-      );
+    for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
+      const t = tiers[tIdx];
+      const vals = isMinmax ? t.virtualMM : t.virtualZ;
+      const obs = t.obs;
+      let weightedSum = 0;
+      let cov = 0;
+      for (let a = 0; a < nAct; a += 1) {
+        const c = activeIndices[a];
+        weightedSum += vals[c] * activeWeights[a];
+        if (obs[c]) cov += activeRatios[a];
+      }
+      const coverage = roundCoverage(cov);
       if (coverage <= 0 || coverage < effectiveMinCoverage - 1e-9) continue;
+      const mean = weightedSum / weightTotal;
+      const composite = isMinmax ? clamp(mean, 0, 100) : clamp(50 + 15 * mean, 0, 100);
       qualifyingTiers.push({
-        effort,
-        displayLabel: effort === UNLABELED_EFFORT ? "未标注" : effort,
-        scoresByBench,
-        tierMeta: (entry.tierMeta && entry.tierMeta.get(effort)) || {},
+        effort: t.effort,
+        displayLabel: t.displayLabel,
+        scoresByBench: t.scoresByBench,
+        tierMeta: t.tierMeta,
         composite,
         coverage,
       });
@@ -1243,9 +1504,9 @@ function computeRows(registry, stats) {
     qualifyingTiers.sort(compareTiers);
     const winner = qualifyingTiers[0];
     rows.push({
-      key,
-      displayName: entry.displayName,
-      vendor: entry.vendor,
+      key: model.key,
+      displayName: model.displayName,
+      vendor: model.vendor,
       winningEffort: winner.effort,
       winningEffortLabel: winner.displayLabel,
       scoresByBench: winner.scoresByBench,
@@ -1574,16 +1835,6 @@ function renderPanel() {
     methodSelect.value = state.method;
     methodSelect.onchange = (e) => {
       state.method = e.target.value;
-      persistState();
-      renderTable();
-    };
-  }
-
-  const penaltyToggle = document.getElementById("penalty-toggle");
-  if (penaltyToggle) {
-    penaltyToggle.checked = state.penaltyEnabled;
-    penaltyToggle.onchange = (e) => {
-      state.penaltyEnabled = e.target.checked;
       persistState();
       renderTable();
     };
@@ -2008,8 +2259,8 @@ function renderTable() {
   const methodSub = state.method === "minmax" ? "Min-Max" : "Z-Score";
   const compositeTitle =
     state.method === "minmax"
-      ? "Min-Max 百分制（缺考惩罚开启时施加单侧缺失质量收缩 + LOO 不确定性下界扣分，满覆盖零惩罚）"
-      : "C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准（50 = 主流池均值，±1σ = ±15 分；缺考惩罚开启时施加单侧缺失质量收缩 + LOO 下界扣分，满覆盖零惩罚）";
+      ? "Min-Max 百分制（缺测通道内部经逆平移 Box-Cox 映射隐式补位，表内仍显示 —，覆盖仅计真实已测项）"
+      : "C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准（50 = 主流池均值，±1σ = ±15 分；缺测通道通过隐式虚位配平参与汇总，表内仍显示 —）";
   const benchIndexMap = new Map(BENCHMARKS.map((b, i) => [b.id, i]));
 
   const thead = document.getElementById("thead-row");

@@ -6,7 +6,7 @@
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重、跨榜潜因子校准与推理档位展开对比">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=14">
+<link rel="stylesheet" href="assets/style.css?v=15">
 </head>
 <body>
 <header class="topbar">
@@ -108,18 +108,13 @@
       <div class="scoring-controls">
         <div class="control-item">
           <label class="control-label" for="method-select">计分</label>
-          <select id="method-select" class="compact-select" title="默认使用 C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准 Z-Score，也可切换传统 Min-Max 百分制对照">
+          <select id="method-select" class="compact-select" title="默认使用 C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准 Z-Score，并启用隐式虚位配平（单因子校准 EAP + 同模型跨档残差迁移）；也可切换 Min-Max 百分制（缺测项经逆 Box-Cox 映射）对照">
             <option value="zscore">校准 Z-Score (推荐)</option>
             <option value="minmax">Min-Max 百分制</option>
           </select>
         </div>
 
-        <label class="control-check" for="penalty-toggle" title="开启后仅对缺测榜单施加单侧缺测惩罚（缺失质量经验贝叶斯收缩 γ=0.20 + 留一法不确定性下界 LCB κ=0.75）：满覆盖零惩罚、绝不奖励低分缺考">
-          <input type="checkbox" id="penalty-toggle" checked />
-          <span>缺考惩罚</span>
-        </label>
-
-        <div class="control-item coverage-filter" title="模型（及其单个推理档位）至少需覆盖的有效榜单数量">
+        <div class="control-item coverage-filter" title="模型（及其单个推理档位）至少需覆盖的真实已测有效榜单数量">
           <label class="control-label" for="coverage-slider">最低覆盖</label>
           <input type="range" id="coverage-slider" min="0" max="10" step="1" value="5" />
           <span class="coverage-val" id="coverage-val">5</span>
@@ -193,12 +188,12 @@
             <p>以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单榜取最高分一次，避免多档位拉偏分布）：先按主流池 <code>p05–p95</code> 拟合单调平滑的平移 Box-Cox 变换（<code>λ_j ∈ [0, 1]</code>），消除强右偏与零底压缩榜单的尺度失真；随后在重叠主流模型上运行带小样本岭收缩的 Huber-IRLS 联合潜因子校准（<code>T_{λ_j}(x_{ij}) ≈ a_j θ_i + b_j</code>），将各榜对齐到统一标准尺度（<code>50 分 = 主流池均值</code>，<code>±1σ = ±15 分</code>，截断于 <code>±3.5σ</code>），并估计各榜实证留一法噪声 <code>τ_j^LOO</code>。</p>
           </div>
           <div class="method-item">
-            <strong>2. 单侧缺测惩罚（缺失质量收缩 + LOO 不确定性下界）与 Min-Max 对照</strong>
-            <p>仅统计已勾选且权重 <code>&gt; 0%</code> 的有效榜单并按比例自动归一化。开启「缺考惩罚」时，仅针对缺测权重施加两项单侧下界修正：① 缺失质量经验贝叶斯收缩（<code>γ = 0.20</code>，仅将高于先验的均分温和拉回，绝不抬高低于先验的弱档位）；② 基于各榜实证 <code>τ_j^LOO</code> 的不确定性下界扣分（<code>κ = 0.75</code>）。<strong>满覆盖（无缺考）零惩罚</strong>，且调高任意缺测榜单权重只会使综合分单调不增。Min-Max 模式同样采用该单侧缺测惩罚框架（先验为已测有效榜的主流池经验中位加权均值），仅供百分制对照。</p>
+            <strong>2. 隐式虚位配平（单因子校准 EAP + 同模型跨档残差迁移）</strong>
+            <p>「没测到」不等于「考差了」，因此不再对缺测榜单直接扣分。计算综合分时，系统会在内部为每个已启用但未实测的通道生成<strong>不展示的虚拟补位分</strong>：先以已测通道的留一法精度（<code>τ_k⁻²</code>）计算单因子校准 EAP 潜能力 <code>θ̂_t^EAP</code>；若同一模型的其他推理档位测过该榜且满足护栏（供体至少另有 2 个已测通道、使用留该榜外的供体 EAP），则按档位距离（<code>exp(−|Δrank|/2)</code>）与精度加权提取跨档残差 <code>r_donor</code>，并以全榜在线拟合的收缩系数 <code>ρ̂ ∈ [0, 0.85]</code>（仅使用目标档位另有 ≥ 4 个已测通道的观测对，配对数 &lt; 10 时自动退回 0）迁移：<code>ẑ_{t,j} = clamp(θ̂_t^EAP + ρ̂ · clamp(r_donor, −1.5, 1.5), −3.5, 3.5)</code>；无有效供体时直接取 <code>clamp(θ̂_t^EAP, −3.5, 3.5)</code>。Min-Max 模式会先通过逆平移 Box-Cox 变换将 <code>ẑ_{t,j}</code> 映射回虚拟原始分，再做 Min-Max 归一后加权汇总。虚拟补位分<strong>绝不写入表格单元格</strong>（缺测格始终显示 <code>—</code>），且 <code>覆盖 ≥ 5</code> 仍严格按真实已测榜单数过滤。</p>
           </div>
           <div class="method-item">
             <strong>3. 严格按 (模型, 推理档位) 独立计分 &amp; 致知双路独立校准</strong>
-            <p>不同显式推理档位（<code>low / medium / high / xhigh / max / ultracode</code> 等）严格独立计分，绝不跨档位混分；仅当某榜单对某模型只有单一未标注配置时才归并至其主旗舰高推理档位。主行展示最高分达标档位，展开首行与主行完全一致。<strong>致知</strong>在界面保持单列与单滑块，内部将权重与覆盖按 <code>60% Agentic（0.6）+ 40% 推理（0.4）</code> 拆分为双路独立校准（格内无标注=双项均有，上标 <code>A</code>=仅 Agentic，<code>R</code>=仅推理），确保满覆盖 <code>10/10</code> 严格零缺测惩罚。</p>
+            <p>不同显式推理档位（<code>low / medium / high / xhigh / max / ultracode</code> 等）严格独立计分，绝不跨档位混分；仅当某榜单对某模型只有单一未标注配置时才归并至其主旗舰高推理档位。主行展示最高分达标档位，展开首行与主行完全一致。<strong>致知</strong>在界面保持单列与单滑块，内部将权重与覆盖按 <code>60% Agentic（0.6）+ 40% 推理（0.4）</code> 拆分为双路独立校准（格内无标注=双项均有，上标 <code>A</code>=仅 Agentic，<code>R</code>=仅推理），缺失子路各自独立参与隐式虚位配平。</p>
           </div>
         </div>
       </details>
@@ -208,6 +203,6 @@
 
 <div id="bench-tooltip" class="bench-tooltip hidden" role="tooltip"></div>
 
-<script src="assets/app.js?v=18"></script>
+<script src="assets/app.js?v=19"></script>
 </body>
 </html>
