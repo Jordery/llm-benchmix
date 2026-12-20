@@ -1,15 +1,8 @@
 // BenchMix 前端：加载各榜单数据，支持自定义权重、预设和最低覆盖过滤。
 //
-// 计分方法：
-// - zscore：C¹ 平移 Box-Cox 偏态矫正（主流池 p05–p95，λ_j ∈ [0, 1]）+ Huber-IRLS 联合潜因子
-//   跨榜校准 + 实证留一法噪声 τ_j^LOO + 实测权重重分配（按已测榜稳定度分摊）+ 同模型跨档校准。
-// - minmax：传统线性拉伸（每档截断到 [0, 100]），缺测项经逆平移 Box-Cox 映射后按跨档校准参数汇总，仅供对照。
-// - 单元格展示：绝不在表格内填预测分；缺测格若有满足护栏的同模型他档实测分，按共同已测榜强弱对比
-//   展示最紧实测下界（>他档分）或上界（<他档分），悬停可查看参考档位与后台校准参考值；无供体则显示 —。
-// - 双路独立校准：致知在 UI 保持单列单滑块，内部自动按 60% Agentic + 40% 推理拆分为双路独立校准并按比例计入覆盖（0.6 / 0.4）。
-//
+// 固定标尺 + M3 本档基准 + 同模型邻档同榜实测；表内仅显示本档实测。
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
-// 再查 config/model_aliases.json。严格按 (model, effort) 独立计分，绝不跨显式档位混分；
+// 再查 config/model_aliases.json。按 (model, effort) 分开保留实测和覆盖；
 // 若某榜单对某模型仅测了单一未标注配置（该榜单无任何显式档位行），则归并到该模型覆盖最广的
 // 旗舰高推理档位（high/xhigh/max，平局取更高档），并存显式档位时的未标注行保持独立不覆盖。
 // 默认最低覆盖为 5 个榜单，同时过滤档位和模型。
@@ -31,14 +24,6 @@ const FACTOR_Z_CLAMP = 3.5;
 const FACTOR_TAU_MIN = 0.15;
 const FACTOR_TAU_MAX = 1.5;
 const FACTOR_PREC_TAU_FLOOR = 0.25;
-const IMPUTE_DONOR_MIN_OBS = 2;
-const IMPUTE_DONOR_LAMBDA = 2.0;
-const IMPUTE_RHO_MIN_OBS = 4;
-const IMPUTE_RHO_MIN_PAIRS = 10;
-const IMPUTE_RHO_RIDGE = 20 * 0.12;
-const IMPUTE_RHO_MAX = 0.85;
-const IMPUTE_RESID_CLAMP = 1.5;
-
 // 双路独立校准配置：UI 保持单列与单滑块，内部将权重与覆盖按固定比例拆分为双路独立校准。
 const BENCH_SUBCHANNELS = {
   zhizhi: [
@@ -240,6 +225,7 @@ let DATA = {};
 let MODEL_ALIASES = {};
 let REGISTRY = null;
 let STATS = null;
+let calibrationVersion = null;
 let IMPUTATION_CACHE = { registry: null, stats: null, byKey: new Map() };
 
 let state = {
@@ -559,7 +545,9 @@ function buildUnifiedTable() {
     if (!d || !Array.isArray(d.models)) continue;
     const subs = getSubchannels(b.id);
     for (const row of d.models) {
-      if (row.score === null || row.score === undefined) continue;
+      if (!Number.isFinite(row.score)) continue;
+      // A combined score alone is not evidence that either individual route ran.
+      if (subs && !subs.some((sub) => Number.isFinite(row.extra?.[sub.key]))) continue;
       const canonicalDisplay = resolveCanonicalName(row.model, row.vendor);
       const key = normalizeKey(canonicalDisplay);
       if (!key) continue;
@@ -581,12 +569,10 @@ function buildUnifiedTable() {
 
       if (subs) {
         const extra = row.extra || {};
-        let foundSubScore = false;
         for (let sIdx = 0; sIdx < subs.length; sIdx += 1) {
           const sub = subs[sIdx];
           const val = extra[sub.key];
           if (typeof val === "number" && Number.isFinite(val)) {
-            foundSubScore = true;
             if (!(sub.id in scoresByBench) || val > scoresByBench[sub.id]) {
               scoresByBench[sub.id] = val;
               if (sub.key === "agentic") {
@@ -595,14 +581,6 @@ function buildUnifiedTable() {
                   totalTasks: typeof extra.total_tasks === "number" && Number.isFinite(extra.total_tasks) ? extra.total_tasks : null,
                 };
               }
-            }
-          }
-        }
-        if (!foundSubScore && typeof row.score === "number" && Number.isFinite(row.score)) {
-          for (let sIdx = 0; sIdx < subs.length; sIdx += 1) {
-            const sub = subs[sIdx];
-            if (!(sub.id in scoresByBench) || row.score > scoresByBench[sub.id]) {
-              scoresByBench[sub.id] = row.score;
             }
           }
         }
@@ -757,6 +735,7 @@ function minmaxScore(raw, stat) {
   return clamp(((raw - stat.min) / (stat.max - stat.min)) * 100, 0, 100);
 }
 
+// Only used by the explicit offline rebuild. Never fit a scale to a live score update.
 function computeStatsByBenchmark(registry) {
   // Build one best raw score per (model, scoring channel) so multi-effort models don't skew scale stats.
   const channels = getScoringChannels(BENCHMARKS);
@@ -999,6 +978,23 @@ function computeStatsByBenchmark(registry) {
   return stats;
 }
 
+function validateCalibration(snapshot, benchmarks = BENCHMARKS) {
+  if (!Number.isSafeInteger(snapshot?.version) || snapshot.version < 1) {
+    throw new Error("校准标尺版本无效");
+  }
+  const fields = ["min", "max", "bcLo", "bcScale", "bcLam", "factorA", "factorB", "tauLOO"];
+  for (const { id } of getScoringChannels(benchmarks)) {
+    const s = snapshot.channels?.[id];
+    if (!s || !fields.every((k) => Number.isFinite(s[k])) || s.max <= s.min ||
+        s.bcScale <= 0 || s.bcLam < 0 || s.bcLam > 1 || s.factorA <= 1e-9 ||
+        s.tauLOO < FACTOR_TAU_MIN || s.tauLOO > FACTOR_TAU_MAX) {
+      throw new Error(`校准标尺缺失或无效：${id}，请重建标尺`);
+    }
+    Object.freeze(s);
+  }
+  return Object.freeze(snapshot.channels);
+}
+
 function getEnabledBenchmarks() {
   return BENCHMARKS.filter((b) => state.enabled[b.id]);
 }
@@ -1008,22 +1004,8 @@ function getActiveBenchmarks(enabledBenchmarks) {
 }
 
 function resolveChannelRawScore(scoresByBench, ch) {
-  let raw = scoresByBench[ch.id];
-  if (raw === undefined && ch.parentId !== ch.id) {
-    const subs = getSubchannels(ch.parentId);
-    let anySubPresent = false;
-    if (subs) {
-      for (let sIdx = 0; sIdx < subs.length; sIdx += 1) {
-        const sv = scoresByBench[subs[sIdx].id];
-        if (sv !== undefined && Number.isFinite(sv)) {
-          anySubPresent = true;
-          break;
-        }
-      }
-    }
-    if (!anySubPresent) raw = scoresByBench[ch.parentId];
-  }
-  return raw !== undefined && Number.isFinite(raw) ? raw : null;
+  const raw = scoresByBench[ch.id];
+  return Number.isFinite(raw) ? raw : null;
 }
 
 function computeMleFromArrays(obsFlags, zArr, precArr, excludeIdx) {
@@ -1040,353 +1022,146 @@ function computeMleFromArrays(obsFlags, zArr, precArr, excludeIdx) {
   return { theta: num / precSum, precSum };
 }
 
-function computeDonorResidualForTier(modelTiers, targetEffort, targetRank, jIdx, precArr, tauSqArr) {
-  const tauSqJ = tauSqArr[jIdx];
-  if (tauSqJ <= 0) return null;
-  let wNum = 0;
-  let wDen = 0;
-  for (let i = 0; i < modelTiers.length; i += 1) {
-    const s = modelTiers[i];
-    if (s.effort === targetEffort) continue;
-    if (!s.obs[jIdx]) continue;
-    // Guard #1: donor must have at least 2 other observed variance channels in E (no cov >= 5 requirement).
-    if (s.varObsCount - 1 < IMPUTE_DONOR_MIN_OBS) continue;
-    // Guard #2: leave-j-out unshrunk donor MLE (never includes channel j).
-    const { theta: thetaSJ, precSum: pSJ } = computeMleFromArrays(s.obs, s.z, precArr, jIdx);
-    if (pSJ <= 0) continue;
-    const w =
-      Math.exp(-Math.abs(s.rank - targetRank) / IMPUTE_DONOR_LAMBDA) /
-      (tauSqJ + 1 / pSJ);
-    wNum += w * (s.z[jIdx] - thetaSJ);
-    wDen += w;
-  }
-  return wDen > 0 ? wNum / wDen : null;
-}
-
-function buildImputationModel(registry, stats, enabledChannels) {
-  const nCh = enabledChannels.length;
-  const channelIds = new Array(nCh);
-  const channelIndex = new Map();
-  const ratios = new Float64Array(nCh);
-  const tauSq = new Float64Array(nCh);
-  const prec = new Float64Array(nCh);
-  const hasVariance = new Uint8Array(nCh);
-  const chStats = new Array(nCh);
-
-  for (let c = 0; c < nCh; c += 1) {
-    const ch = enabledChannels[c];
-    channelIds[c] = ch.id;
-    channelIndex.set(ch.id, c);
-    ratios[c] = ch.ratio;
-    const s = stats && stats[ch.id];
-    chStats[c] = s || null;
-    if (s && s.max > s.min && Number.isFinite(s.tauLOO) && s.tauLOO > 0) {
-      hasVariance[c] = 1;
-      tauSq[c] = s.tauLOO * s.tauLOO;
-      prec[c] = 1 / tauSq[c];
-    }
-  }
-
-  const key = channelIds.join("|");
-  const modelTiersByKey = new Map();
-  const models = [];
-
-  if (registry) {
-    for (const [modelKey, entry] of registry.entries()) {
-      const tiers = [];
-      for (const [effort, scoresByBench] of entry.tiers.entries()) {
-        const obs = new Uint8Array(nCh);
-        const z = new Float64Array(nCh);
-        const mm = new Float64Array(nCh);
-        let varObsCount = 0;
-        for (let c = 0; c < nCh; c += 1) {
-          const raw = resolveChannelRawScore(scoresByBench, enabledChannels[c]);
-          if (raw === null) {
-            z[c] = NaN;
-            mm[c] = NaN;
-            continue;
-          }
-          obs[c] = 1;
-          z[c] = calibratedZScore(raw, chStats[c]);
-          mm[c] = minmaxScore(raw, chStats[c]);
-          if (hasVariance[c]) varObsCount += 1;
-        }
-        tiers.push({
-          modelKey,
-          effort,
-          displayLabel: effort === UNLABELED_EFFORT ? "未标注" : effort,
-          rank: effortRank(effort),
-          scoresByBench,
-          tierMeta: (entry.tierMeta && entry.tierMeta.get(effort)) || {},
-          obs,
-          z,
-          mm,
-          varObsCount,
-          mle: 0,
-          precSum: 0,
-          virtualZ: new Float64Array(nCh),
-          virtualMM: new Float64Array(nCh),
-          predictedRaw: new Float64Array(nCh),
-          donorResiduals: new Float64Array(nCh),
-          hasDonor: new Uint8Array(nCh),
-        });
-      }
-      modelTiersByKey.set(modelKey, tiers);
-      models.push({
-        key: modelKey,
-        displayName: entry.displayName,
-        vendor: entry.vendor,
-        tiers,
-      });
-    }
-  }
-
-  // Guard #3: Fit data-adaptive rho over observed cells where |(O_t ∩ E) \ {j}| >= 4 and a valid donor exists.
-  let rhoNum = 0;
-  let rhoDen = 0;
-  let nPairs = 0;
-  for (let mIdx = 0; mIdx < models.length; mIdx += 1) {
-    const tiers = models[mIdx].tiers;
-    for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
-      const t = tiers[tIdx];
-      if (t.varObsCount - 1 < IMPUTE_RHO_MIN_OBS) continue;
-      for (let j = 0; j < nCh; j += 1) {
-        if (!t.obs[j] || !hasVariance[j]) continue;
-        const rDonor = computeDonorResidualForTier(tiers, t.effort, t.rank, j, prec, tauSq);
-        if (rDonor === null) continue;
-        const { theta: thetaTJ } = computeMleFromArrays(t.obs, t.z, prec, j);
-        rhoNum += rDonor * (t.z[j] - thetaTJ);
-        rhoDen += rDonor * rDonor;
-        nPairs += 1;
-      }
-    }
-  }
-  const rho =
-    nPairs >= IMPUTE_RHO_MIN_PAIRS
-      ? clamp(rhoNum / (rhoDen + IMPUTE_RHO_RIDGE), 0, IMPUTE_RHO_MAX)
-      : 0;
-
-  // Guard #4: Precompute fused M3 unshrunk precision-weighted redistribution + cross-tier calibration terms.
-  const tierMap = new Map();
-  for (let mIdx = 0; mIdx < models.length; mIdx += 1) {
-    const tiers = models[mIdx].tiers;
-    for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
-      const t = tiers[tIdx];
-      const { theta: thetaT, precSum: precSumT } = computeMleFromArrays(t.obs, t.z, prec, -1);
-      t.mle = thetaT;
-      t.precSum = precSumT;
-      for (let c = 0; c < nCh; c += 1) {
-        if (t.obs[c]) {
-          t.virtualZ[c] = t.z[c];
-          t.virtualMM[c] = t.mm[c];
-          t.predictedRaw[c] = NaN;
-          t.donorResiduals[c] = NaN;
-          continue;
-        }
-        const rDonor = hasVariance[c]
-          ? computeDonorResidualForTier(tiers, t.effort, t.rank, c, prec, tauSq)
-          : null;
-        if (rDonor !== null) {
-          t.donorResiduals[c] = rDonor;
-          t.hasDonor[c] = 1;
-        } else {
-          t.donorResiduals[c] = NaN;
-        }
-        const zHat =
-          rDonor !== null
-            ? clamp(
-                thetaT + rho * clamp(rDonor, -IMPUTE_RESID_CLAMP, IMPUTE_RESID_CLAMP),
-                -FACTOR_Z_CLAMP,
-                FACTOR_Z_CLAMP
-              )
-            : clamp(thetaT, -FACTOR_Z_CLAMP, FACTOR_Z_CLAMP);
-        t.virtualZ[c] = zHat;
-        const s = chStats[c];
-        if (hasVariance[c] && s) {
-          const xHat = invShiftedBoxCox(s.factorA * zHat + s.factorB, s.bcLo, s.bcScale, s.bcLam);
-          t.virtualMM[c] = minmaxScore(xHat, s);
-          t.predictedRaw[c] = xHat;
-        } else {
-          t.virtualMM[c] = 50;
-          t.predictedRaw[c] = NaN;
-        }
-      }
-      tierMap.set(`${t.modelKey}\0${t.effort}`, t);
-    }
-  }
-
+function measuredTier(effort, scoresByBench, tierMeta, model) {
+  const { channels, stats, prec } = model;
+  const n = channels.length;
+  const obs = new Uint8Array(n);
+  const z = new Float64Array(n);
+  const mm = new Float64Array(n);
+  let coverage = 0;
+  channels.forEach((ch, j) => {
+    const raw = resolveChannelRawScore(scoresByBench, ch);
+    if (raw === null) return;
+    obs[j] = 1;
+    coverage += ch.ratio;
+    z[j] = calibratedZScore(raw, stats[ch.id]);
+    mm[j] = minmaxScore(raw, stats[ch.id]);
+  });
+  const { theta: mle, precSum } = computeMleFromArrays(obs, z, prec, -1);
   return {
-    key,
-    channels: enabledChannels,
-    channelIds,
-    channelIndex,
-    ratios,
-    tauSq,
-    prec,
-    hasVariance,
-    chStats,
-    rho,
-    nPairs,
-    rhoNum,
-    rhoDen,
-    models,
-    modelTiersByKey,
-    tierMap,
+    effort, rank: effortRank(effort), displayLabel: effort === UNLABELED_EFFORT ? "未标注" : effort,
+    scoresByBench, tierMeta, obs, z, mm, mle, precSum, coverage: roundCoverage(coverage),
+    virtualZ: z.slice(), virtualMM: mm.slice(), donors: new Array(n),
   };
 }
 
-function getImputationModel(registry, stats, enabledChannels) {
-  if (IMPUTATION_CACHE.registry !== registry || IMPUTATION_CACHE.stats !== stats) {
-    IMPUTATION_CACHE = { registry, stats, byKey: new Map() };
+// Eligibility and weights depend only on the measurement mask and the fixed scale.
+// In particular, improving a donor's unrelated score cannot reduce the target.
+function channelDonors(target, tiers, j, model) {
+  const { channels, prec } = model;
+  if (target.rank < 0 || !prec[j]) return [];
+  const donors = [];
+  let total = 0;
+  for (const s of tiers) {
+    const distance = Math.abs(target.rank - s.rank);
+    if (s.rank < 0 || distance < 1 || distance > 2 || !s.obs[j]) continue;
+    const shared = new Set();
+    for (let k = 0; k < channels.length; k++) {
+      if (prec[k] && target.obs[k] && s.obs[k] && channels[k].parentId !== channels[j].parentId) {
+        shared.add(channels[k].parentId);
+      }
+    }
+    if (shared.size < 2) continue;
+    const otherPrecision = s.precSum - prec[j];
+    const weight = Math.exp(-distance / 2) / (1 / prec[j] + 1 / otherPrecision);
+    total += weight;
+    donors.push({
+      effort: s.effort, weight, raw: resolveChannelRawScore(s.scoresByBench, channels[j]),
+      z: s.z[j], mm: s.mm[j],
+    });
   }
-  const key = enabledChannels.map((c) => c.id).join("|");
-  let model = IMPUTATION_CACHE.byKey.get(key);
-  if (!model) {
-    model = buildImputationModel(registry, stats, enabledChannels);
-    IMPUTATION_CACHE.byKey.set(key, model);
+  for (const donor of donors) donor.weight /= total;
+  return donors;
+}
+
+function baselineMM(mle, stat) {
+  if (!stat || stat.max <= stat.min) return 50;
+  return minmaxScore(invShiftedBoxCox(
+    stat.factorA * mle + stat.factorB, stat.bcLo, stat.bcScale, stat.bcLam
+  ), stat);
+}
+
+function completeTier(t, tiers, model) {
+  model.channels.forEach((ch, j) => {
+    if (t.obs[j]) return;
+    const donors = channelDonors(t, tiers, j, model);
+    t.donors[j] = donors;
+    const ownShare = donors.length ? 0.5 : 1;
+    t.virtualZ[j] = ownShare * t.mle;
+    // Map the baseline first: inverse Box-Cox is nonlinear and does not commute with mixing.
+    t.virtualMM[j] = ownShare * baselineMM(t.mle, model.stats[ch.id]);
+    for (const donor of donors) {
+      t.virtualZ[j] += 0.5 * donor.weight * donor.z;
+      t.virtualMM[j] += 0.5 * donor.weight * donor.mm;
+    }
+  });
+  return t;
+}
+
+function buildImputationModel(registry, stats, channels) {
+  const prec = channels.map(({ id }) => {
+    const s = stats[id];
+    return s && s.max > s.min && s.tauLOO > 0 ? 1 / (s.tauLOO ** 2) : 0;
+  });
+  const model = {
+    key: channels.map((ch) => ch.id).join("|"), channels, registry, stats, prec,
+    tierMap: new Map(), modelTiersByKey: new Map(), models: [],
+  };
+  for (const [key, entry] of registry) {
+    const tiers = Array.from(entry.tiers, ([effort, scores]) =>
+      measuredTier(effort, scores, entry.tierMeta?.get(effort) || {}, model)
+    );
+    for (const t of tiers) {
+      completeTier(t, tiers, model);
+      model.tierMap.set(`${key}\0${t.effort}`, t);
+    }
+    model.modelTiersByKey.set(key, tiers);
+    model.models.push({ key, displayName: entry.displayName, vendor: entry.vendor, tiers });
   }
   return model;
 }
 
-function compositeFromScores(
-  scoresByBench,
-  activeBenchmarks,
-  stats,
-  totalActiveWeight,
-  activeChannelsOverride = null,
-  modelKey = null,
-  effort = null,
-  imputationModelOverride = null
-) {
-  const isMinmax = state.method === "minmax";
-  const totalW = totalActiveWeight > 0 ? totalActiveWeight : 0;
-  if (totalW <= 0) return { composite: null, coverage: 0 };
-
-  const activeChannels = activeChannelsOverride || getScoringChannels(activeBenchmarks);
-  if (!activeChannels.length) return { composite: null, coverage: 0 };
-
-  let model = imputationModelOverride;
-  if (!model && REGISTRY && stats === STATS) {
-    const enabledChannels = getScoringChannels(getEnabledBenchmarks());
-    model = getImputationModel(REGISTRY, stats, enabledChannels);
+function getImputationModel(registry, stats, channels) {
+  if (IMPUTATION_CACHE.registry !== registry || IMPUTATION_CACHE.stats !== stats) {
+    IMPUTATION_CACHE = { registry, stats, byKey: new Map() };
   }
-
-  const cachedTier =
-    model && modelKey !== null && effort !== null
-      ? model.tierMap.get(`${modelKey}\0${effort}`)
-      : null;
-
-  if (cachedTier && cachedTier.scoresByBench === scoresByBench) {
-    let weightedSum = 0;
-    let weightTotal = 0;
-    let coverage = 0;
-    const vals = isMinmax ? cachedTier.virtualMM : cachedTier.virtualZ;
-    let allInModel = true;
-    for (let i = 0; i < activeChannels.length; i += 1) {
-      const ch = activeChannels[i];
-      const w = (Number(state.weights[ch.parentId]) || 0) * ch.ratio;
-      if (w <= 0) continue;
-      const cIdx = model.channelIndex.get(ch.id);
-      if (cIdx === undefined) {
-        allInModel = false;
-        break;
-      }
-      weightedSum += vals[cIdx] * w;
-      weightTotal += w;
-      if (cachedTier.obs[cIdx]) coverage += ch.ratio;
-    }
-    if (allInModel) {
-      coverage = roundCoverage(coverage);
-      if (coverage <= 0 || weightTotal <= 0) return { composite: null, coverage: 0 };
-      const mean = weightedSum / weightTotal;
-      const composite = isMinmax ? clamp(mean, 0, 100) : clamp(50 + 15 * mean, 0, 100);
-      return { composite, coverage };
-    }
+  const active = channels.filter((ch) => state.enabled[ch.parentId] && state.weights[ch.parentId] > 0);
+  const key = active.map((ch) => ch.id).join("|");
+  const cache = IMPUTATION_CACHE.byKey;
+  if (!cache.has(key)) {
+    if (cache.size >= 8) cache.delete(cache.keys().next().value);
+    cache.set(key, buildImputationModel(registry, stats, active));
   }
+  return cache.get(key);
+}
 
-  // Fallback for modified/synthetic score objects: compute unshrunk M3 MLE fresh while keeping model rho & donors.
-  const mleChannels = model && model.channels.length ? model.channels : activeChannels;
-  const nE = mleChannels.length;
-  const obsE = new Uint8Array(nE);
-  const zE = new Float64Array(nE);
-  const precE = new Float64Array(nE);
-  const tauSqE = new Float64Array(nE);
-  for (let c = 0; c < nE; c += 1) {
-    const ch = mleChannels[c];
-    const s = stats && stats[ch.id];
-    if (s && s.max > s.min && Number.isFinite(s.tauLOO) && s.tauLOO > 0) {
-      tauSqE[c] = s.tauLOO * s.tauLOO;
-      precE[c] = 1 / tauSqE[c];
-    }
-    const raw = resolveChannelRawScore(scoresByBench, ch);
-    if (raw !== null) {
-      obsE[c] = 1;
-      zE[c] = calibratedZScore(raw, s);
-    } else {
-      zE[c] = NaN;
-    }
+function scoringWeights(channels) {
+  const weights = channels.map((ch) => state.weights[ch.parentId] * ch.ratio);
+  return { weights, total: weights.reduce((a, b) => a + b, 0), minmax: state.method === "minmax" };
+}
+
+function scoreTier(t, { weights, total, minmax }) {
+  if (!total || !t.coverage || !t.precSum) return { composite: null, coverage: 0 };
+  const values = minmax ? t.virtualMM : t.virtualZ;
+  let sum = 0;
+  for (let j = 0; j < weights.length; j++) sum += weights[j] * values[j];
+  const mean = sum / total;
+  const unbounded = minmax ? mean : 50 + 15 * mean;
+  return { composite: clamp(unbounded, 0, 100), unbounded, coverage: t.coverage };
+}
+
+// Modified/synthetic scores follow the same completion and aggregation as the cached table.
+function compositeFromScores(scores, active, stats, total, channels = getScoringChannels(active),
+                             modelKey = null, effort = null, model = null) {
+  if (total <= 0) return { composite: null, coverage: 0 };
+  const valid = (channels || getScoringChannels(active))
+    .filter((ch) => state.enabled[ch.parentId] && state.weights[ch.parentId] > 0);
+  if (!model || model.stats !== stats || model.key !== valid.map((ch) => ch.id).join("|")) {
+    model = getImputationModel(model?.registry || (stats === STATS && REGISTRY) || new Map(), stats, valid);
   }
-  const { theta: thetaT } = computeMleFromArrays(obsE, zE, precE, -1);
-  const rho = model ? model.rho : 0;
-  const donorTiers =
-    model && modelKey !== null ? model.modelTiersByKey.get(modelKey) || null : null;
-  const targetRank = effort !== null ? effortRank(effort) : -1;
-
-  let weightedSum = 0;
-  let weightTotal = 0;
-  let coverage = 0;
-
-  for (let i = 0; i < activeChannels.length; i += 1) {
-    const ch = activeChannels[i];
-    const w = (Number(state.weights[ch.parentId]) || 0) * ch.ratio;
-    if (w <= 0) continue;
-    const s = stats && stats[ch.id];
-    const raw = resolveChannelRawScore(scoresByBench, ch);
-    let val;
-    if (raw !== null) {
-      val = isMinmax ? minmaxScore(raw, s) : calibratedZScore(raw, s);
-      coverage += ch.ratio;
-    } else {
-      let rDonor = null;
-      const cIdx = model ? model.channelIndex.get(ch.id) : undefined;
-      if (donorTiers && cIdx !== undefined && model.hasVariance[cIdx]) {
-        rDonor = computeDonorResidualForTier(
-          donorTiers,
-          effort,
-          targetRank,
-          cIdx,
-          model.prec,
-          model.tauSq
-        );
-      }
-      const zHat =
-        rDonor !== null
-          ? clamp(
-              thetaT + rho * clamp(rDonor, -IMPUTE_RESID_CLAMP, IMPUTE_RESID_CLAMP),
-              -FACTOR_Z_CLAMP,
-              FACTOR_Z_CLAMP
-            )
-          : clamp(thetaT, -FACTOR_Z_CLAMP, FACTOR_Z_CLAMP);
-      if (isMinmax) {
-        if (s && s.max > s.min) {
-          const xHat = invShiftedBoxCox(s.factorA * zHat + s.factorB, s.bcLo, s.bcScale, s.bcLam);
-          val = minmaxScore(xHat, s);
-        } else {
-          val = 50;
-        }
-      } else {
-        val = zHat;
-      }
-    }
-    weightedSum += val * w;
-    weightTotal += w;
-  }
-
-  coverage = roundCoverage(coverage);
-  if (coverage <= 0 || weightTotal <= 0) return { composite: null, coverage: 0 };
-  const mean = weightedSum / weightTotal;
-  const composite = isMinmax ? clamp(mean, 0, 100) : clamp(50 + 15 * mean, 0, 100);
-  return { composite, coverage };
+  const t = measuredTier(effort, scores, {}, model);
+  completeTier(t, model.modelTiersByKey.get(modelKey) || [], model);
+  return scoreTier(t, scoringWeights(model.channels));
 }
 
 function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS) {
@@ -1404,13 +1179,7 @@ function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS) {
       observedSubs.push({ sub, val });
     }
   }
-  if (!observedSubs.length) {
-    const fallback = scoresByBench[benchId];
-    if (fallback !== undefined && Number.isFinite(fallback)) {
-      return { raw: fallback, sortVal: fallback, tag: "", isSubchannel: false };
-    }
-    return null;
-  }
+  if (!observedSubs.length) return null;
   let raw = 0;
   let ratioSum = 0;
   let zSum = 0;
@@ -1443,7 +1212,7 @@ function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS) {
 }
 
 function compareTiers(a, b) {
-  const compDiff = (b.composite ?? -Infinity) - (a.composite ?? -Infinity);
+  const compDiff = b.unbounded - a.unbounded;
   if (compDiff !== 0) return compDiff;
   if (b.coverage !== a.coverage) return b.coverage - a.coverage;
   return effortRank(b.effort) - effortRank(a.effort);
@@ -1457,28 +1226,9 @@ function computeRows(registry, stats) {
   const enabledBenchmarks = getEnabledBenchmarks();
   const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
   if (!activeBenchmarks.length) return [];
-  const enabledChannels = getScoringChannels(enabledBenchmarks);
-  const imputationModel = getImputationModel(registry, stats, enabledChannels);
+  const imputationModel = getImputationModel(registry, stats, getScoringChannels(activeBenchmarks));
   const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
-  const isMinmax = state.method === "minmax";
-  const nCh = enabledChannels.length;
-
-  const activeIndices = [];
-  const activeWeights = [];
-  const activeRatios = [];
-  let weightTotal = 0;
-  for (let c = 0; c < nCh; c += 1) {
-    const ch = enabledChannels[c];
-    const w = (Number(state.weights[ch.parentId]) || 0) * ch.ratio;
-    if (w <= 0) continue;
-    activeIndices.push(c);
-    activeWeights.push(w);
-    activeRatios.push(ch.ratio);
-    weightTotal += w;
-  }
-  if (weightTotal <= 0) return [];
-  const nAct = activeIndices.length;
-
+  const scoring = scoringWeights(imputationModel.channels);
   const rows = [];
   const models = imputationModel.models;
   for (let mIdx = 0; mIdx < models.length; mIdx += 1) {
@@ -1487,26 +1237,16 @@ function computeRows(registry, stats) {
     const qualifyingTiers = [];
     for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
       const t = tiers[tIdx];
-      const vals = isMinmax ? t.virtualMM : t.virtualZ;
-      const obs = t.obs;
-      let weightedSum = 0;
-      let cov = 0;
-      for (let a = 0; a < nAct; a += 1) {
-        const c = activeIndices[a];
-        weightedSum += vals[c] * activeWeights[a];
-        if (obs[c]) cov += activeRatios[a];
-      }
-      const coverage = roundCoverage(cov);
-      if (coverage <= 0 || coverage < effectiveMinCoverage - 1e-9) continue;
-      const mean = weightedSum / weightTotal;
-      const composite = isMinmax ? clamp(mean, 0, 100) : clamp(50 + 15 * mean, 0, 100);
+      if (t.coverage < effectiveMinCoverage - 1e-9 || !t.precSum) continue;
+      const { composite, coverage, unbounded } = scoreTier(t, scoring);
       qualifyingTiers.push({
         effort: t.effort,
         displayLabel: t.displayLabel,
         scoresByBench: t.scoresByBench,
         tierMeta: t.tierMeta,
-        composite,
+        composite, unbounded,
         coverage,
+        source: t,
       });
     }
     if (!qualifyingTiers.length) continue;
@@ -1737,9 +1477,8 @@ function updateWeightSummary() {
   const total = computeActiveWeightTotal();
   const totalEl = document.getElementById("weight-total");
   if (totalEl) {
-    totalEl.textContent = `合计 ${total}%`;
+    totalEl.textContent = `权重合计 ${total}`;
     totalEl.classList.toggle("is-zero", total <= 0);
-    totalEl.classList.toggle("is-non100", total > 0 && total !== 100);
   }
 
   ensureWeightBarSegments();
@@ -1752,7 +1491,7 @@ function updateWeightSummary() {
     const shareText = formatSharePercent(share);
 
     const valEl = document.getElementById(`weight-val-${b.id}`);
-    if (valEl) valEl.textContent = `${w}%`;
+    if (valEl) valEl.textContent = String(w);
 
     const shareEl = document.getElementById(`weight-share-${b.id}`);
     if (shareEl) shareEl.textContent = `实际 ${shareText}`;
@@ -1799,7 +1538,7 @@ function renderPanel() {
       </div>
       <div class="bench-slider-row">
         <input type="range" class="weight-slider" data-id="${b.id}" min="0" max="${MAX_WEIGHT}" step="1" value="${w}" />
-        <span class="weight-value" id="weight-val-${b.id}">${w}%</span>
+        <span class="weight-value" id="weight-val-${b.id}">${w}</span>
       </div>
       <div class="bench-row-foot">
         <span class="weight-share" id="weight-share-${b.id}">实际 0%</span>
@@ -1815,12 +1554,13 @@ function renderPanel() {
     el.addEventListener("input", (e) => {
       const id = e.target.dataset.id;
       const w = parseWeight(e.target.value, state.weights[id] ?? 0);
+      const unchangedMask = (state.weights[id] > 0) === (w > 0);
       state.weights[id] = w;
+      if (state.preset !== "custom") document.querySelector(".preset-active")?.classList.remove("preset-active");
       state.preset = "custom";
       updateWeightSummary();
       persistState();
-      renderPresetBar();
-      renderTable();
+      if (!unchangedMask || !refreshWeightedRows?.()) renderTable();
     });
   });
   panel.querySelectorAll(".enable-toggle").forEach((el) => {
@@ -1949,7 +1689,7 @@ function setupSearchAndControls() {
   }
 }
 
-/* ---------- Floating Benchmark Header, Subchannel, Bound & Composite Tooltips ---------- */
+/* ---------- Floating Benchmark Header, Channel & Composite Tooltips ---------- */
 function hideBenchTooltip() {
   const tip = document.getElementById("bench-tooltip");
   if (tip) {
@@ -1992,12 +1732,12 @@ function showBenchTooltip(th, bench, idx) {
     </div>
     <div class="tt-meta">
       <span class="tt-pill">${escapeHTML(meta.categoryLabel)}</span>
-      <span class="tt-pill">权重 ${w}% · 实际 ${formatSharePercent(share)}</span>
+      <span class="tt-pill">权重 ${w} · 实际 ${formatSharePercent(share)}</span>
       <span class="tt-pill">${count} 条 · ${statusLabel}</span>
     </div>
     ${bench.notes ? `<p class="tt-notes">${escapeHTML(bench.notes)}</p>` : ""}
     <div class="tt-foot">
-      <span>点击表头按该榜排序</span>
+      <span>${getSubchannels(bench.id) ? "按实测分路的校准 Z 值排序，非原始分" : "点击表头按该榜排序"}</span>
       <span>来源见权重面板 / 页脚</span>
     </div>
   `;
@@ -2005,18 +1745,19 @@ function showBenchTooltip(th, bench, idx) {
   positionFloatingTooltip(th, tip);
 }
 
-function showSubchannelTooltip(td, payload) {
+function showCellTooltip(td, payload) {
   const tip = document.getElementById("bench-tooltip");
   if (!tip || !payload) return;
-  tip.classList.remove("is-wide");
-  const { bench, benchIdx, modelName, effortLabel, cellInfo } = payload;
-  const subs = getSubchannels(bench.id);
-  if (!subs) return;
+  tip.classList.add("is-wide");
+  const { bench, benchIdx, modelName, effortLabel, cellInfo, tier } = payload;
+  const channels = getScoringChannels(getActiveBenchmarks(getEnabledBenchmarks()));
+  const subs = getScoringChannels([bench]);
   const meta = benchMeta(bench);
   const rowsHtml = subs
     .map((sub) => {
-      const val = cellInfo.subValues ? cellInfo.subValues[sub.key] : null;
+      const val = cellInfo?.subValues?.[sub.key];
       const hasVal = typeof val === "number" && Number.isFinite(val);
+      const j = channels.findIndex((ch) => ch.id === sub.id);
       let taskNote = "";
       if (hasVal && sub.key === "agentic" && cellInfo.observed !== null) {
         taskNote =
@@ -2024,11 +1765,22 @@ function showSubchannelTooltip(td, payload) {
             ? ` <span class="tt-sub-meta">(${cellInfo.observed}/${cellInfo.totalTasks} 题)</span>`
             : ` <span class="tt-sub-meta">(${cellInfo.observed} 题)</span>`;
       }
+      let source = "";
+      if (!hasVal && j >= 0) {
+        const donors = tier.source.donors[j];
+        const references = donors.map((d) =>
+          `${escapeHTML(d.effort)} 实测 ${fmt(d.raw, bench)}（占该项 ${(50 * d.weight).toFixed(1)}%）`
+        ).join("、");
+        source = donors.length
+          ? `该项权重 50% 用本档基准，50% 参考同模型邻档：${references}。本档实际高低未知。`
+          : "无合格邻档，该项权重全部使用本档基准。";
+      }
       return `
         <div class="tt-sub-row">
-          <span class="tt-sub-label">${escapeHTML(sub.label)} <span class="tt-sub-ratio">${Math.round(sub.ratio * 100)}%</span></span>
-          <span class="tt-sub-val${hasVal ? "" : " is-missing"}">${hasVal ? `${fmt(val, bench)}${taskNote}` : "—"}</span>
+          <span class="tt-sub-label">${sub.tag ? `${escapeHTML(sub.label)} · ${sub.ratio * 100}%` : "本档"}</span>
+          <span class="tt-sub-val">${hasVal ? `实测 ${fmt(val, bench)}${taskNote}` : "未测 · 不计覆盖"}</span>
         </div>
+        ${source ? `<div>${source}</div>` : ""}
       `;
     })
     .join("");
@@ -2040,482 +1792,72 @@ function showSubchannelTooltip(td, payload) {
     </div>
     <div class="tt-sub-rows">${rowsHtml}</div>
     <div class="tt-foot">
-      <span>内部按 60% Agentic + 40% 推理独立校准</span>
+      <span>${state.weights[bench.id] > 0
+        ? `本档实测覆盖 ${formatCoverage(tier.coverage)} · 估计不参与单榜排名`
+        : "权重为 0，仅展示，不参与估计、计分或覆盖"}</span>
     </div>
   `;
 
   positionFloatingTooltip(td, tip);
 }
 
-function clampToScaleHint(raw, bench) {
-  if (!Number.isFinite(raw)) return null;
-  if (bench && Array.isArray(bench.scale_hint) && bench.scale_hint.length === 2) {
-    const [lo, hi] = bench.scale_hint;
-    if (Number.isFinite(lo) && Number.isFinite(hi)) {
-      return clamp(raw, lo, hi);
-    }
-  }
-  return raw;
+function registerCompositeTip(registry, modelName, tier) {
+  const id = registry.push({ modelName, tier }) - 1;
+  return ` data-comp-tip="${id}" tabindex="0"`;
 }
 
-function computeTierCompositeFromModel(tier, activeIndices, activeWeights, weightTotal, isMinmax) {
-  if (!tier || weightTotal <= 0) return null;
-  const vals = isMinmax ? tier.virtualMM : tier.virtualZ;
-  let weightedSum = 0;
-  for (let a = 0; a < activeIndices.length; a += 1) {
-    weightedSum += vals[activeIndices[a]] * activeWeights[a];
-  }
-  const mean = weightedSum / weightTotal;
-  return isMinmax ? clamp(mean, 0, 100) : clamp(50 + 15 * mean, 0, 100);
-}
-
-function compareTierPairOnShared(
-  tTier,
-  sTier,
-  activeIndices,
-  activeWeights,
-  model,
-  tComposite,
-  sComposite
-) {
-  let wtSum = 0;
-  let wsSum = 0;
-  let wTot = 0;
-  const sharedBenches = new Set();
-  for (let a = 0; a < activeIndices.length; a += 1) {
-    const cIdx = activeIndices[a];
-    if (!tTier.obs[cIdx] || !sTier.obs[cIdx]) continue;
-    const w = activeWeights[a];
-    wtSum += w * tTier.z[cIdx];
-    wsSum += w * sTier.z[cIdx];
-    wTot += w;
-    sharedBenches.add(model.channels[cIdx].parentId);
-  }
-  const nShared = sharedBenches.size;
-  if (wTot > 0) {
-    const diff = (wtSum - wsSum) / wTot;
-    if (Math.abs(diff) > 1e-12) {
-      return { diff, nShared, usedCompositeFallback: false };
-    }
-  }
-  const compDiff = (tComposite ?? 0) - (sComposite ?? 0);
-  return {
-    diff: Math.abs(compDiff) > 1e-12 ? compDiff : 0,
-    nShared,
-    usedCompositeFallback: true,
-  };
-}
-
-function resolveBenchBoundInfo(
-  tTier,
-  modelTiers,
-  bench,
-  activeIndices,
-  activeWeights,
-  weightTotal,
-  isMinmax,
-  stats,
-  imputationModel
-) {
-  if (!tTier || !modelTiers || !imputationModel) return null;
-  const subs = getSubchannels(bench.id);
-  const chIndices = subs
-    ? subs.map((s) => imputationModel.channelIndex.get(s.id)).filter((idx) => idx !== undefined)
-    : [imputationModel.channelIndex.get(bench.id)].filter((idx) => idx !== undefined);
-  if (!chIndices.length) return null;
-
-  const tComposite = computeTierCompositeFromModel(
-    tTier,
-    activeIndices,
-    activeWeights,
-    weightTotal,
-    isMinmax
-  );
-
-  const beaten = [];
-  const stronger = [];
-
-  for (let i = 0; i < modelTiers.length; i += 1) {
-    const s = modelTiers[i];
-    if (s.effort === tTier.effort) continue;
-    const sInfo = getBenchCellInfo(s.scoresByBench, s.tierMeta, bench.id, stats);
-    if (!sInfo) continue;
-
-    // Guard #1: donor must have >= 2 other observed variance channels in E (no cov >= 5 requirement).
-    let passesGuard1 = false;
-    for (let k = 0; k < chIndices.length; k += 1) {
-      const ci = chIndices[k];
-      if (!s.obs[ci]) continue;
-      const otherVarObs = s.varObsCount - (imputationModel.hasVariance[ci] ? 1 : 0);
-      if (otherVarObs >= IMPUTE_DONOR_MIN_OBS) {
-        passesGuard1 = true;
-        break;
-      }
-    }
-    if (!passesGuard1) continue;
-
-    const sComposite = computeTierCompositeFromModel(
-      s,
-      activeIndices,
-      activeWeights,
-      weightTotal,
-      isMinmax
-    );
-    const cmp = compareTierPairOnShared(
-      tTier,
-      s,
-      activeIndices,
-      activeWeights,
-      imputationModel,
-      tComposite,
-      sComposite
-    );
-    if (cmp.diff === 0) continue;
-
-    const candidate = {
-      donorEffort: s.effort,
-      donorLabel: s.displayLabel,
-      donorRank: s.rank,
-      donorRaw: sInfo.raw,
-      donorTag: sInfo.tag || "",
-      donorIsSubchannel: Boolean(sInfo.isSubchannel),
-      donorSubValues: sInfo.subValues || null,
-      nShared: cmp.nShared,
-      usedCompositeFallback: cmp.usedCompositeFallback,
-      rankDist: Math.abs(s.rank - tTier.rank),
-    };
-    if (cmp.diff > 0) beaten.push(candidate);
-    else stronger.push(candidate);
-  }
-
-  let direction = "";
-  let picked = null;
-  if (beaten.length) {
-    beaten.sort(
-      (a, b) =>
-        b.donorRaw - a.donorRaw ||
-        a.rankDist - b.rankDist ||
-        b.donorRank - a.donorRank
-    );
-    direction = ">";
-    picked = beaten[0];
-  } else if (stronger.length) {
-    stronger.sort(
-      (a, b) =>
-        a.donorRaw - b.donorRaw ||
-        a.rankDist - b.rankDist ||
-        b.donorRank - a.donorRank
-    );
-    direction = "<";
-    picked = stronger[0];
-  } else {
-    return null;
-  }
-
-  let predictedRaw = null;
-  let predictedTag = "";
-  let predictedCombo = null;
-  let predictedSubs = null;
-  if (subs && chIndices.length === subs.length) {
-    predictedSubs = {};
-    let comboSum = 0;
-    let comboRatio = 0;
-    for (let k = 0; k < subs.length; k += 1) {
-      const sub = subs[k];
-      const ci = chIndices[k];
-      const clamped = clampToScaleHint(tTier.predictedRaw[ci], bench);
-      predictedSubs[sub.key] = clamped;
-      if (clamped !== null) {
-        comboSum += sub.ratio * clamped;
-        comboRatio += sub.ratio;
-      }
-    }
-    predictedCombo = comboRatio > 0 ? comboSum / comboRatio : null;
-    if (picked.donorTag === "A") {
-      predictedRaw = predictedSubs.agentic ?? null;
-      predictedTag = "A";
-    } else if (picked.donorTag === "R") {
-      predictedRaw = predictedSubs.logic ?? null;
-      predictedTag = "R";
+// Derive the explanation from the same active mask and completed vectors, on demand.
+function buildCompositeTooltipData(tier) {
+  const t = tier.source;
+  const active = getActiveBenchmarks(getEnabledBenchmarks());
+  const channels = getScoringChannels(active);
+  const { weights, total, minmax } = scoringWeights(channels);
+  const values = minmax ? t.virtualMM : t.virtualZ;
+  let measured = 0;
+  let neighbor = 0;
+  let delta = 0;
+  const items = channels.map((ch, j) => {
+    const share = weights[j] / total;
+    const label = `${benchMeta(ch.bench).shortName}${ch.tag ? ` · ${ch.tag}` : ""}`;
+    let source = "实测";
+    if (t.obs[j]) {
+      measured += share;
+    } else if (t.donors[j].length) {
+      source = "本档 / 邻档各半";
+      neighbor += share / 2;
+      const base = minmax ? baselineMM(t.mle, STATS[ch.id]) : t.mle;
+      delta += share * (values[j] - base) * (minmax ? 1 : 15);
     } else {
-      predictedRaw = predictedCombo;
+      source = "本档基准";
     }
-  } else {
-    predictedRaw = clampToScaleHint(tTier.predictedRaw[chIndices[0]], bench);
-  }
-
+    return { label, share, source };
+  });
   return {
-    direction,
-    isLower: direction === ">",
-    donorEffort: picked.donorEffort,
-    donorLabel: picked.donorLabel,
-    donorRaw: picked.donorRaw,
-    donorTag: picked.donorTag,
-    donorIsSubchannel: picked.donorIsSubchannel,
-    donorSubValues: picked.donorSubValues,
-    nShared: picked.nShared,
-    usedCompositeFallback: picked.usedCompositeFallback,
-    predictedRaw,
-    predictedTag,
-    predictedCombo,
-    predictedSubs,
-    rho: imputationModel.rho,
+    items, measured, neighbor, own: Math.max(0, 1 - measured - neighbor),
+    baseline: tier.unbounded - delta, delta, activeCount: active.length, minmax,
   };
 }
 
-function buildCompositeTooltipData(
-  tTier,
-  modelName,
-  composite,
-  coverage,
-  activeCount,
-  activeIndices,
-  activeWeights,
-  weightTotal,
-  isMinmax,
-  stats,
-  imputationModel,
-  benchIndexMap
-) {
-  if (!tTier || !imputationModel || weightTotal <= 0) return null;
-  const nCh = imputationModel.channels.length;
-  const activeWeightByIdx = new Float64Array(nCh);
-  let missingActiveWeight = 0;
-  for (let a = 0; a < activeIndices.length; a += 1) {
-    const ci = activeIndices[a];
-    activeWeightByIdx[ci] = activeWeights[a];
-    if (!tTier.obs[ci]) missingActiveWeight += activeWeights[a];
-  }
-
-  let obsPrecSum = 0;
-  for (let c = 0; c < nCh; c += 1) {
-    if (tTier.obs[c] && imputationModel.hasVariance[c]) {
-      obsPrecSum += imputationModel.prec[c];
-    }
-  }
-
-  const channelRows = [];
-  for (let c = 0; c < nCh; c += 1) {
-    if (!tTier.obs[c]) continue;
-    const ch = imputationModel.channels[c];
-    const parentBench = ch.bench;
-    const meta = benchMeta(parentBench);
-    const label = ch.tag ? `${meta.shortName}·${ch.label}` : meta.shortName;
-    const baseW = activeWeightByIdx[c];
-    const baseShare = (baseW / weightTotal) * 100;
-    const redistW =
-      missingActiveWeight > 0 && obsPrecSum > 0 && imputationModel.hasVariance[c]
-        ? missingActiveWeight * (imputationModel.prec[c] / obsPrecSum)
-        : 0;
-    const redistShare = (redistW / weightTotal) * 100;
-    const effShare = baseShare + redistShare;
-    if (effShare <= 0 && baseShare <= 0) continue;
-    const bIdx = benchIndexMap ? benchIndexMap.get(ch.parentId) ?? 0 : 0;
-    channelRows.push({
-      channelId: ch.id,
-      parentId: ch.parentId,
-      label,
-      color: benchColor(parentBench, bIdx),
-      baseShare,
-      redistShare,
-      effShare,
-      raw: resolveChannelRawScore(tTier.scoresByBench, ch),
-      z: tTier.z[c],
-    });
-  }
-  channelRows.sort((a, b) => b.effShare - a.effShare || b.baseShare - a.baseShare);
-
-  const crossTierItems = [];
-  let totalDeltaComp = 0;
-  const zNoDonor = clamp(tTier.mle, -FACTOR_Z_CLAMP, FACTOR_Z_CLAMP);
-  for (let a = 0; a < activeIndices.length; a += 1) {
-    const ci = activeIndices[a];
-    if (tTier.obs[ci] || !tTier.hasDonor[ci]) continue;
-    const ch = imputationModel.channels[ci];
-    const parentBench = ch.bench;
-    const meta = benchMeta(parentBench);
-    const label = ch.tag ? `${meta.shortName}·${ch.label}` : meta.shortName;
-    const w = activeWeights[a];
-    const s = stats && stats[ch.id];
-    let deltaComp = 0;
-    const deltaZ = tTier.virtualZ[ci] - zNoDonor;
-    if (isMinmax) {
-      const mmNoDonor =
-        imputationModel.hasVariance[ci] && s
-          ? minmaxScore(
-              invShiftedBoxCox(s.factorA * zNoDonor + s.factorB, s.bcLo, s.bcScale, s.bcLam),
-              s
-            )
-          : 50;
-      deltaComp = ((tTier.virtualMM[ci] - mmNoDonor) * w) / weightTotal;
-    } else {
-      deltaComp = (15 * deltaZ * w) / weightTotal;
-    }
-    totalDeltaComp += deltaComp;
-    crossTierItems.push({
-      channelId: ch.id,
-      label,
-      bench: parentBench,
-      donorResidual: tTier.donorResiduals[ci],
-      deltaZ,
-      deltaComp,
-      predictedRaw: clampToScaleHint(tTier.predictedRaw[ci], parentBench),
-    });
-  }
-
-  return {
-    modelName,
-    effortLabel: tTier.displayLabel,
-    composite,
-    coverage,
-    activeCount,
-    isMinmax,
-    rho: imputationModel.rho,
-    missingActiveShare: (missingActiveWeight / weightTotal) * 100,
-    channelRows,
-    crossTierItems,
-    totalDeltaComp,
-  };
-}
-
-function showBoundTooltip(td, payload) {
+function showCompositeTooltip(td, { modelName, tier }) {
   const tip = document.getElementById("bench-tooltip");
-  if (!tip || !payload) return;
+  const data = buildCompositeTooltipData(tier);
+  const pct = (share) => `${(share * 100).toFixed(1)}%`;
   tip.classList.add("is-wide");
-  const { bench, benchIdx, modelName, effortLabel, boundInfo } = payload;
-  const meta = benchMeta(bench);
-  const boundWord = boundInfo.isLower ? "下界" : "上界";
-  const cmpWord = boundInfo.isLower ? "本档综合更高" : "本档综合更低";
-  const donorRawStr = fmt(boundInfo.donorRaw, bench);
-  const tagText = boundInfo.donorTag || "";
-  const subNote =
-    tagText === "A" ? "（仅 Agentic）" : tagText === "R" ? "（仅推理）" : "";
-  const fallbackNote = boundInfo.usedCompositeFallback
-    ? boundInfo.nShared === 0
-      ? "无共同权重项，按综合分对比"
-      : "共同项持平，按综合分对比"
-    : cmpWord;
-  const sharedPhrase =
-    boundInfo.usedCompositeFallback && boundInfo.nShared === 0
-      ? fallbackNote
-      : `共同已测 ${boundInfo.nShared} 项，${fallbackNote}`;
-
-  let predLine = "";
-  if (boundInfo.predictedRaw !== null && Number.isFinite(boundInfo.predictedRaw)) {
-    const predStr = `${fmt(boundInfo.predictedRaw, bench)}${boundInfo.predictedTag || ""}`;
-    let extraNote = "";
-    if (
-      boundInfo.predictedTag &&
-      boundInfo.predictedCombo !== null &&
-      Number.isFinite(boundInfo.predictedCombo)
-    ) {
-      extraNote = `（双路综合约 ${fmt(boundInfo.predictedCombo, bench)}）`;
-    } else if (
-      boundInfo.predictedSubs &&
-      boundInfo.predictedSubs.agentic !== null &&
-      boundInfo.predictedSubs.logic !== null
-    ) {
-      extraNote = `（A ${fmt(boundInfo.predictedSubs.agentic, bench)} / R ${fmt(boundInfo.predictedSubs.logic, bench)}）`;
-    }
-    predLine = `
-      <div class="tt-bound-row is-ref">
-        <span class="tt-bound-key">后台跨档校准参考值：</span>约 <strong>${escapeHTML(predStr)}</strong>${escapeHTML(extraNote)}（同模型跨档相关度 <code>ρ̂=${boundInfo.rho.toFixed(2)}</code>，仅用于后台综合分校准）
-      </div>
-    `;
-  }
-
   tip.innerHTML = `
-    <div class="tt-head">
-      <span class="tt-swatch" style="background:${benchColor(bench, benchIdx)}"></span>
-      <span class="tt-title">${escapeHTML(meta.shortName)} · ${escapeHTML(modelName)} (${escapeHTML(effortLabel)})</span>
-    </div>
-    <div class="tt-bound-body">
-      <div class="tt-bound-row">本档未测，表内仅展示同模型实测${boundWord}（不填预测分）</div>
-      <div class="tt-bound-row">
-        <span class="tt-bound-key">参考档位：</span><code>${escapeHTML(boundInfo.donorLabel)}</code> 档实测 <strong>${escapeHTML(donorRawStr)}</strong>${escapeHTML(subNote)}（${escapeHTML(sharedPhrase)} → 记作 <strong>${escapeHTML(boundInfo.direction + donorRawStr + tagText)}</strong>）
-      </div>
-      ${predLine}
-    </div>
-    <div class="tt-foot">
-      <span>不计入覆盖数、单榜最高分与热力分位</span>
-    </div>
-  `;
-
-  positionFloatingTooltip(td, tip);
-}
-
-function formatSigned(num, digits = 2) {
-  if (!Number.isFinite(num)) return "0.00";
-  const rounded = Number(num.toFixed(digits));
-  const clean = Object.is(rounded, -0) ? 0 : rounded;
-  return `${clean >= 0 ? "+" : ""}${clean.toFixed(digits)}`;
-}
-
-function showCompositeTooltip(td, payload) {
-  const tip = document.getElementById("bench-tooltip");
-  if (!tip || !payload) return;
-  tip.classList.add("is-wide");
-  const hasRedist = payload.missingActiveShare > 1e-6;
-  const weightRowsHtml = payload.channelRows
-    .map((row) => {
-      const shareText = hasRedist
-        ? `<span class="tt-comp-base">${row.baseShare.toFixed(1)}%</span> → <strong>${row.effShare.toFixed(1)}%</strong>`
-        : `<strong>${row.effShare.toFixed(1)}%</strong>`;
-      return `
-        <div class="tt-comp-row">
-          <span class="tt-comp-name"><span class="tt-dot-inline" style="background:${row.color}"></span>${escapeHTML(row.label)}</span>
-          <span class="tt-comp-val">${shareText}</span>
-        </div>
-      `;
-    })
-    .join("");
-
-  let crossTierHtml = "";
-  if (payload.crossTierItems.length > 0) {
-    const itemsHtml = payload.crossTierItems
-      .map((item) => {
-        const refText =
-          item.predictedRaw !== null && Number.isFinite(item.predictedRaw)
-            ? `参考 ${fmt(item.predictedRaw, item.bench)} · `
-            : "";
-        return `
-          <div class="tt-comp-row is-minor">
-            <span class="tt-comp-name">${escapeHTML(item.label)}</span>
-            <span class="tt-comp-val">${escapeHTML(refText)}${formatSigned(item.deltaComp, 2)} 分</span>
-          </div>
-        `;
-      })
-      .join("");
-    crossTierHtml = `
-      <div class="tt-section-label">同模型跨档校准微调（ρ̂=${payload.rho.toFixed(2)}，合计 ${formatSigned(payload.totalDeltaComp, 2)} 分）</div>
-      <div class="tt-sub-rows">${itemsHtml}</div>
-    `;
-  } else if (hasRedist) {
-    crossTierHtml = `<div class="tt-comp-note">缺测项暂无满足护栏的同模型供体，纯按已测榜稳定度重分配。</div>`;
-  } else {
-    crossTierHtml = `<div class="tt-comp-note">权重项已全部实测，无需重分配或跨档校准。</div>`;
-  }
-
-  const modeNote = payload.isMinmax
-    ? "Min-Max 对照：缺测项经逆 Box-Cox 映射汇总"
-    : "实测权重重分配（按已测榜稳定度分摊）+ 同模型跨档校准";
-
-  tip.innerHTML = `
-    <div class="tt-head">
-      <span class="tt-title">${escapeHTML(payload.modelName)} (${escapeHTML(payload.effortLabel)}) · 综合 ${fmt(payload.composite)}</span>
-    </div>
+    <div class="tt-head"><span class="tt-title">${escapeHTML(modelName)} (${escapeHTML(tier.displayLabel)}) · ${tier.composite.toFixed(2)}</span></div>
     <div class="tt-meta">
-      <span class="tt-pill">覆盖 ${formatCoverage(payload.coverage)}/${payload.activeCount}</span>
-      <span class="tt-pill">${hasRedist ? `重分配缺测权重 ${payload.missingActiveShare.toFixed(1)}%` : "全项实测"}</span>
+      <span class="tt-pill">实测覆盖 ${formatCoverage(tier.coverage)}/${data.activeCount}</span>
+      <span class="tt-pill">固定标尺 v${calibrationVersion} · ${data.minmax ? "Min-Max" : "Z-Score"}</span>
     </div>
-    <div class="tt-section-label">各已测榜有效权重${hasRedist ? "（原占比 → 实测重分配后）" : ""}</div>
-    <div class="tt-sub-rows tt-comp-list">${weightRowsHtml}</div>
-    ${crossTierHtml}
-    <div class="tt-foot">
-      <span>${escapeHTML(modeNote)}</span>
-    </div>
+    <div>实测 ${pct(data.measured)} · 本档基准 ${pct(data.own)} · 邻档 ${pct(data.neighbor)}</div>
+    <div class="tt-sub-rows tt-comp-list">${data.items.map((item) => `
+      <div class="tt-comp-row">
+        <span class="tt-comp-name">${escapeHTML(item.label)}</span>
+        <span class="tt-comp-val">${item.source} · ${pct(item.share)}</span>
+      </div>`).join("")}</div>
+    <div class="tt-comp-note">本档基准按实测稳定度加权${data.minmax ? "，先映射到各榜百分制再混合" : ""}。估计不计覆盖。</div>
+    <div class="tt-foot">仅本档 ${data.baseline.toFixed(3)} · 邻档调整 ${data.delta >= 0 ? "+" : ""}${data.delta.toFixed(3)}${tier.unbounded !== tier.composite ? " · 限至 0–100" : ""}</div>
   `;
-
   positionFloatingTooltip(td, tip);
 }
 
@@ -2563,14 +1905,12 @@ function renderBenchCell(
   quantilesByBench,
   includeHeat,
   subTipRegistry,
-  boundTipRegistry,
-  boundInfo,
+  tier,
   modelName,
   effortLabel
 ) {
   const isZeroWeight = (Number(state.weights[bench.id]) || 0) <= 0;
   const isMissing = !cellInfo;
-  const hasBound = isMissing && Boolean(boundInfo);
   const isBest =
     !isMissing &&
     bestByBench[bench.id] !== null &&
@@ -2579,8 +1919,7 @@ function renderBenchCell(
   const isSub = Boolean(!isMissing && cellInfo.isSubchannel);
   const cls = [
     "cell-score",
-    isMissing && !hasBound ? "missing" : "",
-    hasBound ? "cell-bound" : "",
+    isMissing ? "missing" : "",
     isZeroWeight ? "is-zero-weight" : "",
     isBest ? "is-best" : "",
     isSub ? "has-subchannel" : "",
@@ -2589,14 +1928,10 @@ function renderBenchCell(
     .join(" ");
   const heatAttr = heat ? ` data-heat="${heat}"` : "";
   let tipAttr = "";
-  if (isSub && subTipRegistry) {
+  if ((isSub || isMissing) && subTipRegistry) {
     const tipId = subTipRegistry.length;
-    subTipRegistry.push({ bench, benchIdx, modelName, effortLabel, cellInfo });
-    tipAttr = ` data-sub-tip="${tipId}"`;
-  } else if (hasBound && boundTipRegistry) {
-    const tipId = boundTipRegistry.length;
-    boundTipRegistry.push({ bench, benchIdx, modelName, effortLabel, boundInfo });
-    tipAttr = ` data-bound-tip="${tipId}"`;
+    subTipRegistry.push({ bench, benchIdx, modelName, effortLabel, cellInfo, tier });
+    tipAttr = ` data-cell-tip="${tipId}" tabindex="0"`;
   }
   let content = "—";
   if (!isMissing) {
@@ -2609,13 +1944,6 @@ function renderBenchCell(
     } else {
       content = numStr;
     }
-  } else if (hasBound) {
-    const numStr = fmt(boundInfo.donorRaw, bench);
-    const opHtml = `<span class="bound-op">${boundInfo.isLower ? "&gt;" : "&lt;"}</span>`;
-    const tagHtml = boundInfo.donorTag
-      ? `<sup class="subchannel-tag">${escapeHTML(boundInfo.donorTag)}</sup>`
-      : "";
-    content = `<span class="bound-wrap">${opHtml}<span>${numStr}${tagHtml}</span></span>`;
   }
   return `<td class="${cls}"${heatAttr}${tipAttr}>${content}</td>`;
 }
@@ -2678,38 +2006,16 @@ function renderEffortSubRows(
   bestByBench,
   stats,
   subTipRegistry,
-  boundTipRegistry,
-  compTipRegistry,
-  imputationModel,
-  activeIndices,
-  activeWeights,
-  weightTotal,
-  isMinmax
+  compTipRegistry
 ) {
   if (!row.hasMultipleEfforts || !row.qualifyingTiers || row.qualifyingTiers.length < 2) return "";
   const totalTiers = row.qualifyingTiers.length;
-  const modelTiers = imputationModel ? imputationModel.modelTiersByKey.get(row.key) || null : null;
   return row.qualifyingTiers
     .map((tier, idx) => {
-      const tTier = imputationModel ? imputationModel.tierMap.get(`${row.key}\0${tier.effort}`) || null : null;
       const cells = enabledBenchmarks
         .map((b) => {
           const bIdx = benchIndexMap.get(b.id) ?? 0;
           const cellInfo = getBenchCellInfo(tier.scoresByBench, tier.tierMeta, b.id, stats);
-          const boundInfo =
-            !cellInfo && tTier && modelTiers
-              ? resolveBenchBoundInfo(
-                  tTier,
-                  modelTiers,
-                  b,
-                  activeIndices,
-                  activeWeights,
-                  weightTotal,
-                  isMinmax,
-                  stats,
-                  imputationModel
-                )
-              : null;
           return renderBenchCell(
             b,
             bIdx,
@@ -2718,8 +2024,7 @@ function renderEffortSubRows(
             null,
             false,
             subTipRegistry,
-            boundTipRegistry,
-            boundInfo,
+            tier,
             row.displayName,
             tier.displayLabel
           );
@@ -2729,27 +2034,7 @@ function renderEffortSubRows(
         tier.composite === null
           ? "composite-cell effort-composite missing"
           : "composite-cell effort-composite has-comp-tip";
-      let compTipAttr = "";
-      if (tier.composite !== null && compTipRegistry && tTier) {
-        const compTipId = compTipRegistry.length;
-        compTipRegistry.push(
-          buildCompositeTooltipData(
-            tTier,
-            row.displayName,
-            tier.composite,
-            tier.coverage,
-            activeCount,
-            activeIndices,
-            activeWeights,
-            weightTotal,
-            isMinmax,
-            stats,
-            imputationModel,
-            benchIndexMap
-          )
-        );
-        compTipAttr = ` data-comp-tip="${compTipId}"`;
-      }
+      const compTipAttr = registerCompositeTip(compTipRegistry, row.displayName, tier);
       const rowClasses = [
         "effort-subrow",
         idx === 0 ? "is-winner" : "",
@@ -2781,35 +2066,51 @@ function renderEffortSubRows(
     .join("");
 }
 
+// When the same tiers win, changing positive weights cannot alter cells, coverage
+// or column distributions. Keep those DOM nodes and their measured-score tips.
+let refreshWeightedRows = null;
+
+function makeWeightRefresh(tbody, tips, rankedRows, defaultOrder) {
+  const rendered = new Map(rankedRows.map((row, i) => {
+    const tr = tbody.rows[i];
+    const cell = tr.querySelector(".composite-cell");
+    return [row.key, { tr, cell, rank: tr.querySelector(".rank-num"), tip: tips[cell.dataset.compTip] }];
+  }));
+  return () => {
+    const rows = sortRows(computeRows(REGISTRY, STATS), STATS);
+    if (rows.length !== rendered.size ||
+        rows.some((r) => rendered.get(r.key)?.tip.tier.source !== r.qualifyingTiers[0].source)) {
+      return false;
+    }
+    hideBenchTooltip();
+    rows.forEach((row, i) => {
+      const { tr, cell, rank, tip } = rendered.get(row.key);
+      tip.tier = row.qualifyingTiers[0];
+      const value = fmt(row.composite);
+      if (cell.textContent !== value) cell.textContent = value;
+      const n = i + 1;
+      if (rank.textContent !== formatRank(n)) {
+        rank.textContent = formatRank(n);
+        rank.className = defaultOrder && n <= 3 ? `rank-num rank-${n}` : "rank-num";
+        tr.classList.toggle("rank-1-row", defaultOrder && n === 1);
+      }
+      if (tr !== tbody.rows[i]) tbody.insertBefore(tr, tbody.rows[i]);
+    });
+    return true;
+  };
+}
+
 function renderTable() {
   hideBenchTooltip();
-  const registry = REGISTRY || buildUnifiedTable();
-  const stats = STATS || computeStatsByBenchmark(registry);
-  const allRows = sortRows(computeRows(registry, stats), stats);
+  refreshWeightedRows = null;
+  const stats = STATS;
+  const allRows = sortRows(computeRows(REGISTRY, stats), stats);
   const enabledBenchmarks = getEnabledBenchmarks();
   const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
-  const enabledChannels = getScoringChannels(enabledBenchmarks);
-  const imputationModel = enabledBenchmarks.length
-    ? getImputationModel(registry, stats, enabledChannels)
-    : null;
   const activeCount = activeBenchmarks.length;
   const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
   const totalWeight = computeActiveWeightTotal();
   const isMinmax = state.method === "minmax";
-  const activeIndices = [];
-  const activeWeights = [];
-  let activeChannelWeightTotal = 0;
-  if (imputationModel) {
-    for (let c = 0; c < enabledChannels.length; c += 1) {
-      const ch = enabledChannels[c];
-      const w = (Number(state.weights[ch.parentId]) || 0) * ch.ratio;
-      if (w <= 0) continue;
-      activeIndices.push(c);
-      activeWeights.push(w);
-      activeChannelWeightTotal += w;
-    }
-  }
-
   const coverageValue = document.getElementById("coverage-val");
   if (coverageValue) {
     coverageValue.title =
@@ -2822,9 +2123,7 @@ function renderTable() {
   renderColgroup(enabledBenchmarks);
 
   const methodSub = isMinmax ? "Min-Max" : "Z-Score";
-  const compositeTitle = isMinmax
-    ? "Min-Max 百分制对照（缺测项经逆平移 Box-Cox 映射汇总；悬停各行综合分可查看重分配权重与跨档校准明细）"
-    : "C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准（50 = 主流池均值，±1σ = ±15 分；实测权重重分配（按已测榜稳定度分摊）+ 同模型跨档校准，悬停各行综合分查看明细）";
+  const compositeTitle = `标尺 v${calibrationVersion} · ${methodSub} · M3 本档基准 + 邻档同榜实测。悬停综合分查看权重来源`;
   const benchIndexMap = new Map(BENCHMARKS.map((b, i) => [b.id, i]));
 
   const thead = document.getElementById("thead-row");
@@ -2901,7 +2200,6 @@ function renderTable() {
   );
   const isDefaultRankOrder = state.sortKey === "composite" && state.sortDir === "desc";
   const subTipRegistry = [];
-  const boundTipRegistry = [];
   const compTipRegistry = [];
 
   const tbody = document.getElementById("tbody");
@@ -2944,30 +2242,10 @@ function renderTable() {
     tbody.innerHTML = visibleRows
       .map((r) => {
         const isExpanded = Boolean(state.expanded[r.key]);
-        const tTier = imputationModel
-          ? imputationModel.tierMap.get(`${r.key}\0${r.winningEffort}`) || null
-          : null;
-        const modelTiers = imputationModel
-          ? imputationModel.modelTiersByKey.get(r.key) || null
-          : null;
         const cells = enabledBenchmarks
           .map((b) => {
             const bIdx = benchIndexMap.get(b.id) ?? 0;
             const cellInfo = getBenchCellInfo(r.scoresByBench, r.tierMeta, b.id, stats);
-            const boundInfo =
-              !cellInfo && tTier && modelTiers
-                ? resolveBenchBoundInfo(
-                    tTier,
-                    modelTiers,
-                    b,
-                    activeIndices,
-                    activeWeights,
-                    activeChannelWeightTotal,
-                    isMinmax,
-                    stats,
-                    imputationModel
-                  )
-                : null;
             return renderBenchCell(
               b,
               bIdx,
@@ -2976,37 +2254,15 @@ function renderTable() {
               quantilesByBench,
               true,
               subTipRegistry,
-              boundTipRegistry,
-              boundInfo,
+              r.qualifyingTiers[0],
               r.displayName,
               r.winningEffortLabel
             );
           })
           .join("");
 
-        let compTipAttr = "";
-        const compCls =
-          r.composite === null ? "composite-cell missing" : "composite-cell has-comp-tip";
-        if (r.composite !== null && tTier) {
-          const compTipId = compTipRegistry.length;
-          compTipRegistry.push(
-            buildCompositeTooltipData(
-              tTier,
-              r.displayName,
-              r.composite,
-              r.coverage,
-              activeCount,
-              activeIndices,
-              activeWeights,
-              activeChannelWeightTotal,
-              isMinmax,
-              stats,
-              imputationModel,
-              benchIndexMap
-            )
-          );
-          compTipAttr = ` data-comp-tip="${compTipId}"`;
-        }
+        const compTipAttr = registerCompositeTip(compTipRegistry, r.displayName, r.qualifyingTiers[0]);
+        const compCls = "composite-cell has-comp-tip";
 
         let effortEl;
         if (r.hasMultipleEfforts) {
@@ -3065,13 +2321,7 @@ function renderTable() {
               bestByBench,
               stats,
               subTipRegistry,
-              boundTipRegistry,
-              compTipRegistry,
-              imputationModel,
-              activeIndices,
-              activeWeights,
-              activeChannelWeightTotal,
-              isMinmax
+              compTipRegistry
             )
           : "";
         return mainRow + detailRows;
@@ -3092,29 +2342,20 @@ function renderTable() {
       });
     });
 
-    tbody.querySelectorAll("td.has-subchannel").forEach((td) => {
-      const tipId = Number(td.dataset.subTip);
-      const payload = subTipRegistry[tipId];
-      if (!payload) return;
-      td.addEventListener("mouseenter", () => showSubchannelTooltip(td, payload));
-      td.addEventListener("mouseleave", hideBenchTooltip);
-    });
-
-    tbody.querySelectorAll("td.cell-bound").forEach((td) => {
-      const tipId = Number(td.dataset.boundTip);
-      const payload = boundTipRegistry[tipId];
-      if (!payload) return;
-      td.addEventListener("mouseenter", () => showBoundTooltip(td, payload));
-      td.addEventListener("mouseleave", hideBenchTooltip);
-    });
-
-    tbody.querySelectorAll("td.has-comp-tip").forEach((td) => {
-      const tipId = Number(td.dataset.compTip);
-      const payload = compTipRegistry[tipId];
-      if (!payload) return;
-      td.addEventListener("mouseenter", () => showCompositeTooltip(td, payload));
-      td.addEventListener("mouseleave", hideBenchTooltip);
-    });
+    const showTip = (event) => {
+      const td = event.target.closest("td");
+      if (!td) return;
+      if (td.dataset.compTip !== undefined) showCompositeTooltip(td, compTipRegistry[td.dataset.compTip]);
+      if (td.dataset.cellTip !== undefined) showCellTooltip(td, subTipRegistry[td.dataset.cellTip]);
+    };
+    tbody.onmouseover = tbody.onfocusin = tbody.onclick = showTip;
+    tbody.onmouseout = tbody.onfocusout = hideBenchTooltip;
+    tbody.onkeydown = (event) => {
+      if (event.key === "Escape") hideBenchTooltip();
+    };
+    if (visibleRows.length === allRows.length && tbody.rows?.length === allRows.length) {
+      refreshWeightedRows = makeWeightRefresh(tbody, compTipRegistry, rankedRows, isDefaultRankOrder);
+    }
   }
 
   const countEl = document.getElementById("model-count");
@@ -3163,10 +2404,14 @@ async function main() {
   BENCHMARKS = await loadJSON("config/benchmarks.json");
   initState();
   document.getElementById("bench-count").textContent = BENCHMARKS.length;
-  await Promise.all([loadAllData(), loadModelAliases()]);
+  const [snapshot] = await Promise.all([
+    loadJSON("config/calibration.json"), loadAllData(), loadModelAliases(),
+  ]);
+  STATS = validateCalibration(snapshot);
+  calibrationVersion = snapshot.version;
+  document.getElementById("scale-version").textContent = `固定标尺 v${calibrationVersion}`;
   updateLatestTimestamp();
   REGISTRY = buildUnifiedTable();
-  STATS = computeStatsByBenchmark(REGISTRY);
   renderPresetBar();
   renderVendorChips();
   syncHeatmapState();
@@ -3201,7 +2446,19 @@ async function main() {
   });
 }
 
-main().catch((err) => {
-  console.error(err);
-  document.getElementById("tbody").innerHTML = `<tr><td class="empty-cell">加载失败：${escapeHTML(err.message)}</td></tr>`;
-});
+// Node entry for scripts/rebuild-calibration.mjs. The browser only reads the snapshot.
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = function buildCalibration(benchmarks, data, aliases, version) {
+    BENCHMARKS = benchmarks;
+    DATA = data;
+    MODEL_ALIASES = aliases;
+    const snapshot = { version, channels: computeStatsByBenchmark(buildUnifiedTable()) };
+    validateCalibration(snapshot);
+    return snapshot;
+  };
+} else {
+  main().catch((err) => {
+    console.error(err);
+    document.getElementById("tbody").innerHTML = `<tr><td class="empty-cell">加载失败：${escapeHTML(err.message)}</td></tr>`;
+  });
+}

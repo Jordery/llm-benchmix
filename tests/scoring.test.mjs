@@ -10,7 +10,6 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 
 function createAppHarness() {
   const appSource = fs.readFileSync(path.join(REPO_ROOT, "assets/app.js"), "utf8");
-  const strippedSource = appSource.replace(/main\(\)\.catch\([\s\S]*$/, "");
 
   const storage = new Map();
   let reloadCalls = 0;
@@ -121,15 +120,17 @@ function createAppHarness() {
     "localStorage",
     "document",
     "window",
-    `${strippedSource}
+    "module",
+    `${appSource}
     return {
-      loadFixture(benchmarks, data, aliases) {
+      loadFixture(benchmarks, data, aliases, snapshot) {
         BENCHMARKS = benchmarks;
         DATA = data;
         MODEL_ALIASES = aliases || {};
         applyDefaultState();
         REGISTRY = buildUnifiedTable();
-        STATS = computeStatsByBenchmark(REGISTRY);
+        STATS = snapshot ? validateCalibration(snapshot) : computeStatsByBenchmark(REGISTRY);
+        calibrationVersion = snapshot?.version;
         IMPUTATION_CACHE = { registry: null, stats: null, byKey: new Map() };
         return { registry: REGISTRY, stats: STATS };
       },
@@ -142,13 +143,7 @@ function createAppHarness() {
       PRESETS,
       MAX_WEIGHT,
       DEFAULT_MIN_COVERAGE,
-      IMPUTE_DONOR_MIN_OBS,
-      IMPUTE_DONOR_LAMBDA,
-      IMPUTE_RHO_MIN_OBS,
-      IMPUTE_RHO_MIN_PAIRS,
-      IMPUTE_RHO_RIDGE,
-      IMPUTE_RHO_MAX,
-      IMPUTE_RESID_CLAMP,
+      validateCalibration,
       applyPreset,
       applyDefaultState,
       resetToDefaults,
@@ -164,26 +159,21 @@ function createAppHarness() {
       buildImputationModel,
       getImputationModel,
       computeMleFromArrays,
-      computeDonorResidualForTier,
       effortRank,
       getActiveBenchmarks,
       getEnabledBenchmarks,
       getScoringChannels,
       getBenchCellInfo,
-      resolveBenchBoundInfo,
       buildCompositeTooltipData,
       renderBenchCell,
-      showBoundTooltip,
+      showCellTooltip,
       showCompositeTooltip,
-      clampToScaleHint,
-      computeTierCompositeFromModel,
-      compareTierPairOnShared,
       formatCoverage,
       computeEffectiveMinCoverage,
     };`
   );
 
-  const api = factory(mockLocation, mockHistory, mockStorage, mockDocument, mockWindow);
+  const api = factory(mockLocation, mockHistory, mockStorage, mockDocument, mockWindow, { exports: {} });
   return {
     api,
     tooltipEl,
@@ -206,7 +196,8 @@ function loadLiveFixture(api) {
       fs.readFileSync(path.join(REPO_ROOT, `data/${b.id}.json`), "utf8")
     );
   }
-  return api.loadFixture(benchmarks, data, aliasesCfg.aliases || {});
+  const snapshot = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "config/calibration.json"), "utf8"));
+  return api.loadFixture(benchmarks, data, aliasesCfg.aliases || {}, snapshot);
 }
 
 function makeSyntheticLinearStats(channelIds, tauById = {}) {
@@ -350,18 +341,22 @@ test("Preset weights remain completely unchanged and Candidate C penalty artifac
     "单因子校准 EAP",
     "虚拟补位分",
     "computeEapFromArrays",
+    "computeDonorResidualForTier",
+    "IMPUTE_RHO",
+    "resolveBenchBoundInfo",
+    "cell-bound",
   ]) {
     assert.equal(appSrc.includes(forbidden), false, `assets/app.js should not contain ${forbidden}`);
     assert.equal(htmlSrc.includes(forbidden), false, `index.html should not contain ${forbidden}`);
     assert.equal(readmeSrc.includes(forbidden), false, `README.md should not contain ${forbidden}`);
   }
   assert.equal("penaltyEnabled" in api.getState(), false);
-  const expectedPhrase = "实测权重重分配（按已测榜稳定度分摊）+ 同模型跨档校准";
+  const expectedPhrase = "M3 本档基准";
   assert.ok(appSrc.includes(expectedPhrase), "assets/app.js must include new methodology copy");
   assert.ok(htmlSrc.includes(expectedPhrase), "index.html must include new methodology copy");
   assert.ok(readmeSrc.includes(expectedPhrase), "README.md must include new methodology copy");
-  assert.ok(htmlSrc.includes("assets/app.js?v=20"), "index.html must bump app.js cache query");
-  assert.ok(htmlSrc.includes("assets/style.css?v=16"), "index.html must bump style.css cache query");
+  assert.ok(htmlSrc.includes("assets/app.js?v=21"), "index.html must bump app.js cache query");
+  assert.ok(htmlSrc.includes("assets/style.css?v=17"), "index.html must bump style.css cache query");
 });
 
 test("C1 Shifted Box-Cox and inverse roundtrip accurately (< 1e-10) with domain boundary safety", () => {
@@ -408,9 +403,9 @@ test("C1 Shifted Box-Cox and inverse roundtrip accurately (< 1e-10) with domain 
   assert.equal(api.minmaxScore(Number.POSITIVE_INFINITY, { min: 0, max: 100 }), 100);
 });
 
-test("Calibration produces valid finite stats on all 11 channels and live rho in (0, 0.85]", () => {
+test("Calibration produces valid finite stats on all 11 channels from the fixed version", () => {
   const { api } = createAppHarness();
-  const { registry, stats } = loadLiveFixture(api);
+  const { stats } = loadLiveFixture(api);
   const benchmarks = api.getBenchmarks();
   const channels = api.getScoringChannels(benchmarks);
 
@@ -442,89 +437,29 @@ test("Calibration produces valid finite stats on all 11 channels and live rho in
   assert.ok(stats.hle_diamond.bcLam < 0.5);
   assert.ok(stats.swesweep.bcLam < 0.5);
   assert.ok(stats.zhizhi_agentic.tauLOO < stats.zhizhi_logic.tauLOO);
-
-  const model = api.getImputationModel(registry, stats, channels);
-  assert.ok(model.nPairs >= 10, `expected nPairs >= 10, got ${model.nPairs}`);
-  assert.ok(model.rho > 0 && model.rho <= 0.85, `expected live rho in (0, 0.85], got ${model.rho}`);
+  assert.ok(Object.isFrozen(stats) && Object.isFrozen(stats.zhizhi_agentic));
+  assert.throws(() => api.validateCalibration({ version: 0, channels: stats }), /版本/);
+  for (const bad of [null, { ...stats.hle_diamond, tauLOO: 0 }, { ...stats.hle_diamond, factorA: -1 }]) {
+    assert.throws(() => api.validateCalibration({
+      version: 1, channels: { ...stats, hle_diamond: bad },
+    }), /hle_diamond/);
+  }
 });
 
-test("Fused M3 Guard #1 & #2: unshrunk MLE (lam=0), donor min-obs >= 2 (no cov>=5 req), leave-j-out MLE", () => {
+test("A new live observation does not move the frozen calibration", () => {
   const { api } = createAppHarness();
-  const chIds = ["c0", "c1", "c2", "c3", "c4", "c5"];
-  const channels = makeChannels(chIds);
-  const stats = makeSyntheticLinearStats(chIds, {
-    c0: 0.5,
-    c1: 0.5,
-    c2: 1.0,
-    c3: 0.5,
-    c4: 0.5,
-    c5: 0.5,
-  });
-
-  // Model A: donor "low" has ONLY 1 other observed channel besides c0 => REJECTED (Guard #1).
-  const regRejected = makeSyntheticRegistry([
-    {
-      key: "m_rej",
-      tiers: {
-        max: scoresFromZ({ c1: 1.0, c2: 1.0 }),
-        low: scoresFromZ({ c0: 2.5, c1: 0.0 }),
-      },
-    },
-  ]);
-  const modRejected = api.buildImputationModel(regRejected, stats, channels);
-  const targetRej = modRejected.tierMap.get("m_rej\0max");
-  assert.equal(targetRej.hasDonor[0], 0);
-  assert.ok(Number.isNaN(targetRej.donorResiduals[0]));
-
-  // Model B: two valid donors ("xhigh" with 2 other obs, "high" with 3 other obs; BOTH < 5 total obs!).
-  const regAccepted = makeSyntheticRegistry([
-    {
-      key: "m_acc",
-      tiers: {
-        max: scoresFromZ({ c1: 1.0, c2: 1.0 }),
-        xhigh: scoresFromZ({ c0: 2.0, c1: 0.4, c3: 0.8 }),
-        high: scoresFromZ({ c0: 1.0, c1: 0.2, c2: 0.5, c4: 0.6 }),
-      },
-    },
-  ]);
-  const modAccepted = api.buildImputationModel(regAccepted, stats, channels);
-  const targetAcc = modAccepted.tierMap.get("m_acc\0max");
-  assert.equal(targetAcc.hasDonor[0], 1);
-
-  // Hand-compute exact weighted donor residual using unshrunk Guard #2 (leave-c0-out MLE, lam = 0)
-  const p1 = 4, p2 = 1, p3 = 4, p4 = 4, tauSq0 = 0.25;
-  const pX = p1 + p3;
-  const thX = (p1 * 0.4 + p3 * 0.8) / pX;
-  const rX = 2.0 - thX;
-  const wX = Math.exp(-Math.abs(5 - 6) / 2) / (tauSq0 + 1 / pX);
-
-  const pH = p1 + p2 + p4;
-  const thH = (p1 * 0.2 + p2 * 0.5 + p4 * 0.6) / pH;
-  const rH = 1.0 - thH;
-  const wH = Math.exp(-Math.abs(4 - 6) / 2) / (tauSq0 + 1 / pH);
-
-  const expectedR = (wX * rX + wH * rH) / (wX + wH);
-  assert.ok(
-    Math.abs(targetAcc.donorResiduals[0] - expectedR) < 1e-12,
-    `donor residual mismatch: got ${targetAcc.donorResiduals[0]}, expected ${expectedR}`
-  );
-
-  // Unshrunk MLE has ZERO shrinkage bias toward 0: identical z=+2.0 => theta_MLE = 2.0 exact
-  assert.ok(Math.abs(api.computeMleFromArrays(new Uint8Array([1, 1]), new Float64Array([2.0, 2.0]), new Float64Array([4, 4]), -1).theta - 2.0) < 1e-12);
-
-  // Guard #2 direct check: changing donor xhigh's z_{s,c0} by +0.7 with a single donor shifts r_donor by EXACTLY +0.7
-  const regSingle1 = makeSyntheticRegistry([
-    { key: "m1", tiers: { max: scoresFromZ({ c1: 1.0 }), xhigh: scoresFromZ({ c0: 1.2, c1: 0.5, c2: 0.3 }) } },
-  ]);
-  const regSingle2 = makeSyntheticRegistry([
-    { key: "m1", tiers: { max: scoresFromZ({ c1: 1.0 }), xhigh: scoresFromZ({ c0: 1.9, c1: 0.5, c2: 0.3 }) } },
-  ]);
-  const r1 = api.buildImputationModel(regSingle1, stats, channels).tierMap.get("m1\0max").donorResiduals[0];
-  const r2 = api.buildImputationModel(regSingle2, stats, channels).tierMap.get("m1\0max").donorResiduals[0];
-  assert.ok(Math.abs((r2 - r1) - 0.7) < 1e-12, `leave-j-out violated: delta=${r2 - r1}`);
-
-  // Zero observed precision sum => MLE returns 0
-  assert.equal(api.computeMleFromArrays(new Uint8Array([0, 0]), new Float64Array([1, 2]), new Float64Array([4, 4]), -1).theta, 0);
+  const benches = [{ id: "x", default_weight: 10 }];
+  const snapshot = { version: 1, channels: makeSyntheticLinearStats(["x"]) };
+  function score(extra, method) {
+    const models = [{ model: "A", score: 15 }, ...extra];
+    const { registry, stats } = api.loadFixture(benches, { x: { models } }, {}, snapshot);
+    api.getState().method = method;
+    return api.computeRows(registry, stats)[0].composite;
+  }
+  for (const method of ["zscore", "minmax"]) {
+    assert.equal(score([], method), score([{ model: "B", score: 1000 }], method));
+    assert.equal(score([], method), method === "zscore" ? 72.5 : 15);
+  }
 });
 
 test("M3 precision-weighted redistribution equivalence (zero shrinkage bias, no cross-tier donors)", () => {
@@ -558,438 +493,51 @@ test("M3 precision-weighted redistribution equivalence (zero shrinkage bias, no 
   assert.ok(t.mle > 1.8 && t.mle < 2.2, `Expected unshrunk theta_MLE weighted toward higher-precision c1, got ${t.mle}`);
 });
 
-test("Neon Guard #3: target min-obs >= 4, n_pairs < 10 fallback to rho=0, and rho clamp [0, 0.85]", () => {
+test("Only measured neighbors within two steps with two shared parent benchmarks contribute", () => {
   const { api } = createAppHarness();
-  const chIds = ["c0", "c1", "c2", "c3", "c4", "c5"];
-  const channels = makeChannels(chIds);
-  const stats = makeSyntheticLinearStats(chIds);
-
-  // 1. Target tiers with only 3 other obs (4 total including c0) produce 0 fit pairs even across 15 models
-  const tooFewObsModels = [];
-  for (let i = 0; i < 15; i += 1) {
-    tooFewObsModels.push({
-      key: `m_${i}`,
-      tiers: {
-        max: scoresFromZ({ c0: 1.0, c1: 0.0, c2: 0.0, c3: 0.0 }),
-        xhigh: scoresFromZ({ c0: 1.0, c1: 0.0, c2: 0.0, c3: 0.0 }),
-      },
-    });
+  const ch = makeChannels(["x", "a", "b", "c", "d"]);
+  const stats = makeSyntheticLinearStats(ch.map(c => c.id));
+  stats.x.bcLam = 0; // nonlinear inverse: averaging before mapping would be wrong
+  const specs = {
+    max: { a: 10, b: 10 },
+    xhigh: { x: 40, a: 10, b: 20 },
+    high: { x: 20, a: 20, b: 30, c: 10 },
+    medium: { x: 100, a: 10, b: 10 }, // too far
+    __unlabeled__: { x: 100, a: 10, b: 10 },
+  };
+  function target(tiers, channels = ch) {
+    const registry = makeSyntheticRegistry([{ key: "m", tiers }]);
+    return api.buildImputationModel(registry, stats, channels).tierMap.get("m\0max");
   }
-  const modTooFewObs = api.buildImputationModel(makeSyntheticRegistry(tooFewObsModels), stats, channels);
-  assert.equal(modTooFewObs.nPairs, 0);
-  assert.equal(modTooFewObs.rho, 0);
-
-  // 2. Build 10 models each with 5 observed channels on max & xhigh.
-  //    With only 1 valid pair counted per model if we mask c1..c4? Better: each model has max (5 obs) and xhigh (3 obs: c0,c1,c2).
-  //    Then ONLY max has >= 4 other obs, and only c0..c2 are shared with xhigh => we get exact control of nPairs!
-  //    Actually: if xhigh has {c0, c1, c2} (2 other obs besides c0), and max has {c0, c3, c4, c5, c1} (4 other obs besides c0),
-  //    only (max, c0) and (max, c1) have both donor & target >= threshold => 2 pairs per model!
-  //    Even simpler: give max {c0, c1, c2, c3, c4} (5 obs) and xhigh {c0, c5, c1? wait} -> give xhigh {c0, c5, c4?}
-  //    Just use 4 models (8 pairs? Wait: 1 pair per model if donor xhigh has {c0, c1_extra, c2_extra} where max has {c0, c3, c4, c5, c6}).
-  const ch9 = ["c0", "c1", "c2", "c3", "c4", "c5", "c6"];
-  const chans9 = makeChannels(ch9);
-  const stats9 = makeSyntheticLinearStats(ch9);
-  const makePairModel = (k, targetC0, donorC0) => ({
-    key: k,
-    tiers: {
-      max: scoresFromZ({ c0: targetC0, c1: 0, c2: 0, c3: 0, c4: 0 }),
-      xhigh: scoresFromZ({ c0: donorC0, c5: 0, c6: 0 }),
-    },
-  });
-
-  // 9 pairs (< 10) => rho MUST equal 0
-  const m9 = Array.from({ length: 9 }, (_, i) => makePairModel(`m${i}`, 1.2, 1.2));
-  const mod9 = api.buildImputationModel(makeSyntheticRegistry(m9), stats9, chans9);
-  assert.equal(mod9.nPairs, 9);
-  assert.equal(mod9.rho, 0);
-
-  // 10 pairs with exact positive correlation => matches exact closed form
-  const m10 = Array.from({ length: 10 }, (_, i) => makePairModel(`m${i}`, 0.5, 1.0));
-  const mod10 = api.buildImputationModel(makeSyntheticRegistry(m10), stats9, chans9);
-  assert.equal(mod10.nPairs, 10);
-  // theta_{t,-0}^MLE = 0, theta_{s,-0}^MLE = 0 => r_donor = 1.0, z_{t,0} - 0 = 0.5
-  const expectedRho = (10 * 1.0 * 0.5) / (10 * 1.0 * 1.0 + 20 * 0.12);
-  assert.ok(Math.abs(mod10.rho - expectedRho) < 1e-12, `rho=${mod10.rho}, expected=${expectedRho}`);
-
-  // Negative correlation clamps to 0
-  const mNeg = Array.from({ length: 12 }, (_, i) => makePairModel(`n${i}`, -1.0, 1.0));
-  const modNeg = api.buildImputationModel(makeSyntheticRegistry(mNeg), stats9, chans9);
-  assert.equal(modNeg.nPairs, 12);
-  assert.equal(modNeg.rho, 0);
-
-  // Very strong correlation clamps to 0.85
-  const mHigh = Array.from({ length: 40 }, (_, i) => makePairModel(`h${i}`, 2.5, 2.5));
-  const modHigh = api.buildImputationModel(makeSyntheticRegistry(mHigh), stats9, chans9);
-  assert.equal(modHigh.nPairs, 40);
-  assert.equal(modHigh.rho, 0.85);
+  const t = target(specs);
+  assert.deepEqual(t.donors[0].map(d => d.effort), ["xhigh", "high"]);
+  const q1 = Math.exp(-0.5) / (0.25 + 1 / 8);
+  const q2 = Math.exp(-1) / (0.25 + 1 / 12);
+  const refZ = (q1 * Math.log(5) + q2 * Math.log(3)) / (q1 + q2);
+  const refMM = (q1 * 40 + q2 * 20) / (q1 + q2);
+  assert.ok(Math.abs(t.virtualZ[0] - (1 + refZ) / 2) < 1e-12);
+  assert.ok(Math.abs(t.virtualMM[0] - (10 * Math.expm1(1) + refMM) / 2) < 1e-12);
+  assert.equal(t.virtualZ[1], 1);
+  assert.equal(t.virtualZ[4], t.mle);
+  assert.equal(t.coverage, 2);
+  assert.equal(t.scoresByBench.x, undefined);
+  const oneParent = ch.map(c => ["a", "b"].includes(c.id) ? { ...c, parentId: "ab" } : c);
+  const sibling = ch.map(c => c.id === "a" ? { ...c, parentId: "x" } : c);
+  for (const channels of [oneParent, sibling]) {
+    assert.equal(target(specs, channels).virtualZ[0], 1);
+  }
+  const sparse = { max: specs.max, xhigh: { x: 40, a: 10, c: 20 } };
+  assert.equal(target(sparse).donors[0].length, 0);
 });
 
-test("Neon Guard #4: residual clamp [-1.5, 1.5], z_hat clamp [-3.5, 3.5], no-donor fallback, and hidden UI cells", () => {
+test("Missing child measurements never inherit an aggregate as two real results", () => {
   const { api } = createAppHarness();
-  const chIds = ["c0", "c1", "c2", "c3", "c4", "c5", "c6"];
-  const channels = makeChannels(chIds);
-  const stats = makeSyntheticLinearStats(chIds);
-
-  // Fit rho close to 0.85 while having two missing-c0 target tiers with extreme donor residuals (+3.5 and -3.5)
-  const specs = Array.from({ length: 40 }, (_, i) => ({
-    key: `fit_${i}`,
-    tiers: {
-      max: scoresFromZ({ c0: 2.5, c1: 0, c2: 0, c3: 0, c4: 0 }),
-      xhigh: scoresFromZ({ c0: 2.5, c5: 0, c6: 0 }),
-    },
-  }));
-  // Extreme positive residual + extreme positive MLE => z_hat clamped at +3.5
-  specs.push({
-    key: "pos_clamp",
-    tiers: {
-      max: scoresFromZ({ c1: 3.5, c2: 3.5 }),
-      xhigh: scoresFromZ({ c0: 3.5, c5: 0, c6: 0 }),
-    },
+  const benchmarks = [{ id: "zhizhi", default_weight: 10 }];
+  const { registry, stats } = api.loadFixture(benchmarks, {
+    zhizhi: { models: [{ model: "Missing routes", score: 88 }] },
   });
-  // Moderate MLE (0) + extreme donor residual (+3.5 -> clamped to +1.5) => z_hat = 0 + 0.85 * 1.5 = 1.275
-  specs.push({
-    key: "resid_pos",
-    tiers: {
-      max: scoresFromZ({ c1: 0, c2: 0 }),
-      xhigh: scoresFromZ({ c0: 3.5, c5: 0, c6: 0 }),
-    },
-  });
-  // Moderate MLE (0) + extreme negative donor residual (-3.5 -> clamped to -1.5) => z_hat = 0 - 0.85 * 1.5 = -1.275
-  specs.push({
-    key: "resid_neg",
-    tiers: {
-      max: scoresFromZ({ c1: 0, c2: 0 }),
-      xhigh: scoresFromZ({ c0: -3.5, c5: 0, c6: 0 }),
-    },
-  });
-  // No donor => z_hat = clamp(theta_t^MLE, -3.5, 3.5)
-  specs.push({
-    key: "no_donor",
-    tiers: {
-      max: scoresFromZ({ c1: 2.0, c2: 2.0 }),
-    },
-  });
-
-  const reg = makeSyntheticRegistry(specs);
-  const mod = api.buildImputationModel(reg, stats, channels);
-  assert.equal(mod.rho, 0.85);
-
-  const tPosClamp = mod.tierMap.get("pos_clamp\0max");
-  assert.equal(tPosClamp.virtualZ[0], 3.5);
-
-  const tResidPos = mod.tierMap.get("resid_pos\0max");
-  assert.ok(tResidPos.donorResiduals[0] > 1.5);
-  assert.ok(Math.abs(tResidPos.virtualZ[0] - 0.85 * 1.5) < 1e-12);
-
-  const tResidNeg = mod.tierMap.get("resid_neg\0max");
-  assert.ok(tResidNeg.donorResiduals[0] < -1.5);
-  assert.ok(Math.abs(tResidNeg.virtualZ[0] - (-0.85 * 1.5)) < 1e-12);
-
-  const tNoDonor = mod.tierMap.get("no_donor\0max");
-  assert.equal(tNoDonor.hasDonor[0], 0);
-  const expectedMle = (4 * 2.0 + 4 * 2.0) / 8;
-  assert.ok(Math.abs(tNoDonor.virtualZ[0] - expectedMle) < 1e-12);
-
-  // Virtual scores MUST NEVER leak into real scoresByBench or UI cell info
-  assert.equal("c0" in tResidPos.scoresByBench, false);
-  assert.equal(api.getBenchCellInfo(tResidPos.scoresByBench, tResidPos.tierMeta, "c0", stats), null);
-});
-
-test("Honest >donor / <donor bounds, tooltips, composite weight redistribution, and zhizhi single-subchannel rules", () => {
-  const { api, tooltipEl } = createAppHarness();
-  const { registry, stats } = loadLiveFixture(api);
-  const state = api.getState();
-  const benchmarks = api.getBenchmarks();
-  const channels = api.getScoringChannels(benchmarks);
-  const benchIndexMap = new Map(benchmarks.map((b, i) => [b.id, i]));
-  const benchById = new Map(benchmarks.map((b) => [b.id, b]));
-
-  api.applyDefaultState();
-  const model = api.getImputationModel(registry, stats, channels);
-  assert.equal(model.nPairs, 296);
-  assert.ok(Math.abs(model.rho - 0.623635) < 1e-4, `expected live M3 rho ~0.6236, got ${model.rho}`);
-
-  const activeIndices = [];
-  const activeWeights = [];
-  let weightTotal = 0;
-  for (let c = 0; c < channels.length; c += 1) {
-    const w = (Number(state.weights[channels[c].parentId]) || 0) * channels[c].ratio;
-    if (w <= 0) continue;
-    activeIndices.push(c);
-    activeWeights.push(w);
-    weightTotal += w;
-  }
-
-  const rows = api.sortRows(api.computeRows(registry, stats), stats);
-  const byName = new Map(rows.map((r) => [r.displayName, r]));
-
-  // 1. MiniMax M4 (max): high (cov=4) MUST stay hidden from leaderboard, yet provide >37.9 lower bound on octathlon!
-  const mm = byName.get("MiniMax M4");
-  assert.ok(mm);
-  assert.equal(mm.winningEffort, "max");
-  assert.equal(mm.coverage, 7);
-  assert.equal(mm.qualifyingTiers.length, 1, "MiniMax M4 (high) with cov=4 must NOT be displayed on leaderboard");
-  assert.equal(api.getBenchCellInfo(mm.scoresByBench, mm.tierMeta, "octathlon", stats), null);
-  const mmTier = model.tierMap.get(`${mm.key}\0max`);
-  const mmModelTiers = model.modelTiersByKey.get(mm.key);
-  const octBench = benchById.get("octathlon");
-  const mmOctBound = api.resolveBenchBoundInfo(
-    mmTier,
-    mmModelTiers,
-    octBench,
-    activeIndices,
-    activeWeights,
-    weightTotal,
-    false,
-    stats,
-    model
-  );
-  assert.ok(mmOctBound, "MiniMax M4 (max) must resolve a lower bound on octathlon");
-  assert.equal(mmOctBound.direction, ">");
-  assert.equal(mmOctBound.isLower, true);
-  assert.equal(mmOctBound.donorEffort, "high");
-  assert.equal(mmOctBound.donorRaw, 37.9);
-  assert.equal(mmOctBound.nShared, 3);
-  assert.equal(mmOctBound.usedCompositeFallback, false);
-  assert.ok(mmOctBound.predictedRaw > 45 && mmOctBound.predictedRaw < 49, `unexpected predictedRaw=${mmOctBound.predictedRaw}`);
-
-  const mmCellHtml = api.renderBenchCell(
-    octBench,
-    benchIndexMap.get("octathlon"),
-    null,
-    {},
-    {},
-    false,
-    [],
-    [],
-    mmOctBound,
-    mm.displayName,
-    mm.winningEffortLabel
-  );
-  assert.ok(mmCellHtml.includes("cell-bound"));
-  assert.ok(mmCellHtml.includes("&gt;"));
-  assert.ok(mmCellHtml.includes("37.9"));
-  assert.equal(mmCellHtml.includes(mmOctBound.predictedRaw.toFixed(1)), false, "cell HTML must NEVER display predicted score");
-
-  api.showBoundTooltip(
-    { getBoundingClientRect: () => ({ left: 100, top: 100, bottom: 120, right: 160, width: 60, height: 20 }) },
-    { bench: octBench, benchIdx: benchIndexMap.get("octathlon"), modelName: mm.displayName, effortLabel: mm.winningEffortLabel, boundInfo: mmOctBound }
-  );
-  assert.ok(tooltipEl.innerHTML.includes("本档未测，表内仅展示同模型实测下界（不填预测分）"));
-  assert.ok(tooltipEl.innerHTML.includes("high"));
-  assert.ok(tooltipEl.innerHTML.includes("37.9"));
-  assert.ok(tooltipEl.innerHTML.includes("共同已测 3 项"));
-  assert.ok(tooltipEl.innerHTML.includes(">37.9") || tooltipEl.innerHTML.includes("&gt;37.9"));
-  assert.ok(tooltipEl.innerHTML.includes("后台跨档校准参考值"));
-  assert.ok(tooltipEl.innerHTML.includes(mmOctBound.predictedRaw.toFixed(1)));
-  assert.ok(tooltipEl.innerHTML.includes(`ρ̂=${model.rho.toFixed(2)}`));
-
-  // 2. GPT-6.3 Astra (max): >92.1 on octathlon, >93.7A on zhizhi (clamped ref <= 100), pure "—" on swesweep
-  const astra = byName.get("GPT-6.3 Astra");
-  const astraMaxTier = model.tierMap.get(`${astra.key}\0max`);
-  const astraTiers = model.modelTiersByKey.get(astra.key);
-  const astraOct = api.resolveBenchBoundInfo(astraMaxTier, astraTiers, octBench, activeIndices, activeWeights, weightTotal, false, stats, model);
-  assert.equal(astraOct.direction, ">");
-  assert.equal(astraOct.donorEffort, "xhigh");
-  assert.equal(astraOct.donorRaw, 92.1);
-  assert.equal(astraOct.nShared, 5);
-
-  const zzBench = benchById.get("zhizhi");
-  const astraZz = api.resolveBenchBoundInfo(astraMaxTier, astraTiers, zzBench, activeIndices, activeWeights, weightTotal, false, stats, model);
-  assert.equal(astraZz.direction, ">");
-  assert.equal(astraZz.donorEffort, "high");
-  assert.equal(astraZz.donorTag, "A");
-  assert.ok(Math.abs(astraZz.donorRaw - 93.71) < 1e-6);
-  assert.equal(astraZz.predictedTag, "A");
-  assert.ok(astraZz.predictedRaw <= 100 && astraZz.predictedRaw >= 99, `expected clamped ref ~100, got ${astraZz.predictedRaw}`);
-  const astraZzHtml = api.renderBenchCell(zzBench, benchIndexMap.get("zhizhi"), null, {}, {}, false, [], [], astraZz, astra.displayName, "max");
-  assert.ok(astraZzHtml.includes(">A<"));
-  assert.equal(astraZzHtml.includes(">L<"), false);
-
-  const sweBench = benchById.get("swesweep");
-  const astraSwe = api.resolveBenchBoundInfo(astraMaxTier, astraTiers, sweBench, activeIndices, activeWeights, weightTotal, false, stats, model);
-  assert.equal(astraSwe, null, "swesweep with zero eligible donors must remain null ('—')");
-
-  // 3. Upper bounds on expanded weaker tiers:
-  //    GPT-6.3 Astra (medium) ignores ultra (cov=1, fails Guard #1) and shows <1400 on arenaofbias_curated from xhigh.
-  const astraMedTier = model.tierMap.get(`${astra.key}\0medium`);
-  const aobBench = benchById.get("arenaofbias_curated");
-  const astraMedAob = api.resolveBenchBoundInfo(astraMedTier, astraTiers, aobBench, activeIndices, activeWeights, weightTotal, false, stats, model);
-  assert.equal(astraMedAob.direction, "<");
-  assert.equal(astraMedAob.donorEffort, "xhigh");
-  assert.equal(astraMedAob.donorRaw, 1400);
-
-  //    Claude Opus 5.5 (high) shows tightest raw upper bound <62.9R from xhigh (preserves R tag, never L).
-  const opus = byName.get("Claude Opus 5.5");
-  const opusHighTier = model.tierMap.get(`${opus.key}\0high`);
-  const opusTiers = model.modelTiersByKey.get(opus.key);
-  const opusHighZz = api.resolveBenchBoundInfo(opusHighTier, opusTiers, zzBench, activeIndices, activeWeights, weightTotal, false, stats, model);
-  assert.equal(opusHighZz.direction, "<");
-  assert.equal(opusHighZz.donorEffort, "xhigh");
-  assert.equal(opusHighZz.donorTag, "R");
-  assert.ok(Math.abs(opusHighZz.donorRaw - 62.87) < 1e-6);
-
-  //    Claude Opus 5.5 (max) and Gemini 4 Neon (xhigh) keep real observed A score (never overwritten by bound).
-  assert.equal(api.getBenchCellInfo(opus.scoresByBench, opus.tierMeta, "zhizhi", stats).tag, "A");
-  assert.equal(api.getBenchCellInfo(byName.get("Gemini 4 Neon").scoresByBench, byName.get("Gemini 4 Neon").tierMeta, "zhizhi", stats).tag, "A");
-
-  // 4. Composite score tooltip data: effective redistributed weights sum to 100%, delta matches exact cross-tier effect.
-  for (const row of [mm, astra, opus]) {
-    const tTier = model.tierMap.get(`${row.key}\0${row.winningEffort}`);
-    const compData = api.buildCompositeTooltipData(
-      tTier,
-      row.displayName,
-      row.composite,
-      row.coverage,
-      10,
-      activeIndices,
-      activeWeights,
-      weightTotal,
-      false,
-      stats,
-      model,
-      benchIndexMap
-    );
-    const effSum = compData.channelRows.reduce((s, r) => s + r.effShare, 0);
-    assert.ok(Math.abs(effSum - 100) < 1e-9, `${row.displayName} effective weights summed to ${effSum}`);
-    let pureM3Sum = 0;
-    for (let a = 0; a < activeIndices.length; a += 1) {
-      const ci = activeIndices[a];
-      pureM3Sum += (tTier.obs[ci] ? tTier.z[ci] : tTier.mle) * activeWeights[a];
-    }
-    const pureM3Comp = Math.max(0, Math.min(100, 50 + 15 * (pureM3Sum / weightTotal)));
-    assert.ok(
-      Math.abs((row.composite - pureM3Comp) - compData.totalDeltaComp) < 1e-9,
-      `${row.displayName} cross-tier delta mismatch: ${row.composite - pureM3Comp} vs ${compData.totalDeltaComp}`
-    );
-    api.showCompositeTooltip(
-      { getBoundingClientRect: () => ({ left: 100, top: 100, bottom: 120, right: 160, width: 60, height: 20 }) },
-      compData
-    );
-    assert.ok(tooltipEl.innerHTML.includes("实测权重重分配（按已测榜稳定度分摊）+ 同模型跨档校准"));
-  }
-});
-
-test("Synthetic bound resolution: tightest lower/upper, tie-break by closest rank, Guard #1, zero-shared fallback", () => {
-  const { api } = createAppHarness();
-  const chIds = ["b0", "b1", "b2", "b3", "b4", "b5"];
-  const channels = makeChannels(chIds);
-  const stats = makeSyntheticLinearStats(chIds);
-  const state = api.getState();
-  state.weights = { b0: 10, b1: 10, b2: 10, b3: 10, b4: 10, b5: 10 };
-  const activeIndices = [0, 1, 2, 3, 4, 5];
-  const activeWeights = [10, 10, 10, 10, 10, 10];
-  const weightTotal = 60;
-  const b0Bench = { id: "b0", name: "B0", unit: "score", scale_hint: null };
-
-  // 1. Beats two eligible donors (high raw 40, medium raw 50) + one weaker-rank tied raw 50 (low)
-  //    Must pick highest raw (50), tie-break by closest effort rank to max (rank 6 => xhigh/medium beats low).
-  const regLower = makeSyntheticRegistry([
-    {
-      key: "ml",
-      tiers: {
-        max: scoresFromZ({ b1: 2.0, b2: 2.0, b3: 2.0 }),
-        high: scoresFromZ({ b0: 4.0, b1: 1.0, b2: 1.0 }),
-        medium: scoresFromZ({ b0: 5.0, b1: 0.5, b2: 0.5 }),
-        low: scoresFromZ({ b0: 5.0, b1: 0.5, b2: 0.5 }),
-        ultra: scoresFromZ({ b0: 9.0, b1: -3.0 }), // only 1 other obs => MUST be rejected by Guard #1
-      },
-    },
-  ]);
-  const modLower = api.buildImputationModel(regLower, stats, channels);
-  const resLower = api.resolveBenchBoundInfo(
-    modLower.tierMap.get("ml\0max"),
-    modLower.modelTiersByKey.get("ml"),
-    b0Bench,
-    activeIndices,
-    activeWeights,
-    weightTotal,
-    false,
-    stats,
-    modLower
-  );
-  assert.equal(resLower.direction, ">");
-  assert.equal(resLower.donorRaw, 50);
-  assert.equal(resLower.donorEffort, "medium");
-
-  // 2. Loses to two donors (high raw 60, medium raw 70) => picks lowest raw (60), tie-break closest rank.
-  const regUpper = makeSyntheticRegistry([
-    {
-      key: "mu",
-      tiers: {
-        low: scoresFromZ({ b1: 0.0, b2: 0.0, b3: 0.0 }),
-        high: scoresFromZ({ b0: 6.0, b1: 1.0, b2: 1.0 }),
-        xhigh: scoresFromZ({ b0: 6.0, b1: 1.0, b2: 1.0 }),
-        max: scoresFromZ({ b0: 7.0, b1: 2.0, b2: 2.0 }),
-      },
-    },
-  ]);
-  const modUpper = api.buildImputationModel(regUpper, stats, channels);
-  const resUpper = api.resolveBenchBoundInfo(
-    modUpper.tierMap.get("mu\0low"),
-    modUpper.modelTiersByKey.get("mu"),
-    b0Bench,
-    activeIndices,
-    activeWeights,
-    weightTotal,
-    false,
-    stats,
-    modUpper
-  );
-  assert.equal(resUpper.direction, "<");
-  assert.equal(resUpper.donorRaw, 60);
-  assert.equal(resUpper.donorEffort, "high");
-
-  // 3. Zero shared active channels => falls back to composite score comparison
-  const regZeroShared = makeSyntheticRegistry([
-    {
-      key: "mz",
-      tiers: {
-        max: scoresFromZ({ b1: 2.0, b2: 2.0 }),
-        high: scoresFromZ({ b0: 4.0, b3: 0.5, b4: 0.5 }),
-      },
-    },
-  ]);
-  const modZeroShared = api.buildImputationModel(regZeroShared, stats, channels);
-  const resZeroShared = api.resolveBenchBoundInfo(
-    modZeroShared.tierMap.get("mz\0max"),
-    modZeroShared.modelTiersByKey.get("mz"),
-    b0Bench,
-    activeIndices,
-    activeWeights,
-    weightTotal,
-    false,
-    stats,
-    modZeroShared
-  );
-  assert.equal(resZeroShared.usedCompositeFallback, true);
-  assert.equal(resZeroShared.nShared, 0);
-  assert.equal(resZeroShared.direction, ">");
-  assert.equal(resZeroShared.donorRaw, 40);
-
-  // 4. Exact tie on both shared and composite => returns null ("—")
-  const regTie = makeSyntheticRegistry([
-    {
-      key: "mt",
-      tiers: {
-        max: scoresFromZ({ b1: 1.0, b2: 1.0 }),
-        high: scoresFromZ({ b0: 1.0, b1: 1.0, b2: 1.0 }),
-      },
-    },
-  ]);
-  const modTie = api.buildImputationModel(regTie, stats, channels);
-  const resTie = api.resolveBenchBoundInfo(
-    modTie.tierMap.get("mt\0max"),
-    modTie.modelTiersByKey.get("mt"),
-    b0Bench,
-    activeIndices,
-    activeWeights,
-    weightTotal,
-    false,
-    stats,
-    modTie
-  );
-  assert.equal(resTie, null);
+  assert.deepEqual(api.computeRows(registry, stats), []);
+  assert.equal(api.getBenchCellInfo({ zhizhi: 88 }, {}, "zhizhi"), null);
 });
 
 test("Dual-subchannel fractional coverage, cell display tags (A/R), calibrated-Z sort, and hidden missing cells", () => {
@@ -1100,24 +648,17 @@ test("Main row matches top expanded subrow 100% identically across all models an
   }
 });
 
+const screenshotWeights = {
+  terminal_bench_41: 10, frontiercode_2_0: 10, swesweep: 10, modeldial_coding: 5,
+  hle_diamond: 10, terminal_bench_science_01: 10, zhizhi: 15, octathlon: 15,
+  agent_arena: 10, arenaofbias_curated: 5,
+};
+
 test("7-0 dominance check on live data under user screenshot weights", () => {
   const { api } = createAppHarness();
   const { registry, stats } = loadLiveFixture(api);
   const state = api.getState();
   const channels = api.getScoringChannels(api.getBenchmarks());
-
-  const userWeights = {
-    terminal_bench_41: 10,
-    frontiercode_2_0: 10,
-    swesweep: 10,
-    modeldial_coding: 5,
-    hle_diamond: 10,
-    terminal_bench_science_01: 10,
-    zhizhi: 15,
-    octathlon: 15,
-    agent_arena: 10,
-    arenaofbias_curated: 5,
-  };
 
   // Verify literal 7-0 observed head-to-head dominance over Gemini 4 Neon (xhigh)
   const getTierScores = (name, effort) => {
@@ -1143,7 +684,7 @@ test("7-0 dominance check on live data under user screenshot weights", () => {
 
   // Z-Score mode checks
   api.applyDefaultState();
-  for (const [k, v] of Object.entries(userWeights)) state.weights[k] = v;
+  Object.assign(state.weights, screenshotWeights);
   state.method = "zscore";
   const zRows = api.sortRows(api.computeRows(registry, stats), stats);
   const zTier = (name, eff) => {
@@ -1160,7 +701,8 @@ test("7-0 dominance check on live data under user screenshot weights", () => {
 
   assert.ok(zAstra - zNeon > 3.5, `Expected GPT-6.3 Astra (max) ${zAstra} decisively > Gemini 4 Neon (xhigh) ${zNeon}`);
   assert.ok(zFable - zNeon > 3.5, `Expected Claude Fable 5.2 (max) ${zFable} decisively > Gemini 4 Neon (xhigh) ${zNeon}`);
-  assert.ok(zOpus > zNeon, `Expected Claude Opus 5.5 (max) ${zOpus} > Gemini 4 Neon (xhigh) ${zNeon}`);
+  // Opus isn't a 7-0 case. On this snapshot the new rule reverses this close pair.
+  assert.ok(zNeon > zOpus && zNeon - zOpus < 0.3, `Neon ${zNeon}, Opus ${zOpus}`);
 
   // Min-Max mode also keeps both 7-0 models decisively ahead
   state.method = "minmax";
@@ -1169,6 +711,103 @@ test("7-0 dominance check on live data under user screenshot weights", () => {
     mmRows.find((r) => r.displayName === name).qualifyingTiers.find((x) => x.effort === eff).composite;
   assert.ok(mmTier("GPT-6.3 Astra", "max") - mmTier("Gemini 4 Neon", "xhigh") > 5);
   assert.ok(mmTier("Claude Fable 5.2", "max") - mmTier("Gemini 4 Neon", "xhigh") > 5);
+});
+
+test("Sol: neighboring scores influence only the corresponding missing channels and are explained", () => {
+  const { api, tooltipEl } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  Object.assign(api.getState().weights, screenshotWeights);
+  const row = api.computeRows(registry, stats).find(r => r.displayName === "GPT-6.2 Sol");
+  const [xhigh, max] = row.qualifyingTiers;
+  assert.equal(row.winningEffort, "xhigh");
+  assert.equal(xhigh.coverage, 5.4);
+  assert.equal(max.coverage, 7);
+  assert.ok(Math.abs(xhigh.composite - 76.05353) < 1e-5);
+  assert.ok(Math.abs(max.composite - 75.30818) < 1e-5);
+  const changed = structuredClone(registry);
+  changed.get(row.key).tiers.get("max").modeldial_coding += 1;
+  const raised = api.computeRows(changed, stats).find(r => r.key === row.key);
+  assert.equal(raised.composite, row.composite);
+  assert.ok(raised.qualifyingTiers[1].composite > max.composite);
+
+  const tb = api.getBenchmarks().find(b => b.id === "terminal_bench_41");
+  const tips = [];
+  const html = api.renderBenchCell(tb, 0, null, {}, {}, true, tips, xhigh, row.displayName, xhigh.effort);
+  assert.match(html, />—<\/td>/);
+  assert.doesNotMatch(html, /data-heat|is-best|61\.5|&[lg]t;/);
+  api.showCellTooltip(tooltipEl, tips[0]);
+  assert.match(tooltipEl.innerHTML, /未测 · 不计覆盖/);
+  assert.match(tooltipEl.innerHTML, /max 实测 61\.5/);
+  for (const method of ["zscore", "minmax"]) {
+    api.getState().method = method;
+    const tier = api.computeRows(registry, stats).find(r => r.key === row.key)
+      .qualifyingTiers.find(t => t.effort === "xhigh");
+    const account = api.buildCompositeTooltipData(tier);
+    assert.ok(Math.abs(account.measured - 0.56) < 1e-12);
+    assert.ok(Math.abs(account.neighbor - 0.125) < 1e-12);
+    assert.ok(Math.abs(account.own - 0.315) < 1e-12);
+    assert.ok(Math.abs(account.baseline + account.delta - tier.composite) < 1e-10);
+    api.showCompositeTooltip(tooltipEl, { tier, modelName: row.displayName });
+    assert.match(tooltipEl.innerHTML, /邻档 12\.5%/);
+  }
+});
+
+test("Raising any measured channel cannot lower any tier or cost its model the lead", () => {
+  const { api } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+  const profiles = [...Object.values(api.PRESETS).map(p => p.weights), screenshotWeights];
+  for (const method of ["zscore", "minmax"]) {
+    state.method = method;
+    for (const weights of profiles) {
+      Object.assign(state.weights, weights);
+      const before = api.computeRows(registry, stats);
+      for (const row of before) {
+        const entry = registry.get(row.key);
+        // New registry identity rebuilds all estimates for the model including hidden donors.
+        for (const [effort, scores] of entry.tiers) {
+          for (const [id, raw] of Object.entries(scores)) {
+            const tiers = new Map(entry.tiers);
+            tiers.set(effort, { ...scores, [id]: raw + 1 });
+            const changed = new Map([[row.key, { ...entry, tiers }]]);
+            const [after] = api.computeRows(changed, stats);
+            const context = `${method}: ${row.displayName} ${effort} ${id}`;
+            assert.ok(after.composite >= row.composite - 1e-10, context);
+            if (effort === row.winningEffort) assert.equal(after.winningEffort, effort, context);
+            const deltas = new Map(after.qualifyingTiers.map(t => [
+              t.effort, t.unbounded - row.qualifyingTiers.find(old => old.effort === t.effort).unbounded,
+            ]));
+            for (const delta of deltas.values()) {
+              assert.ok(delta >= -1e-10, context);
+              if (deltas.has(effort)) assert.ok(delta <= deltas.get(effort) + 1e-10, context);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test("Zero weights exactly match disabled benchmarks, including partial routes and the cache", () => {
+  const { api } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+  const channels = api.getScoringChannels(api.getBenchmarks());
+  for (const method of ["zscore", "minmax"]) {
+    state.method = method;
+    for (const bench of api.getBenchmarks()) {
+      const weight = state.weights[bench.id];
+      state.weights[bench.id] = 0;
+      const zero = api.computeRows(registry, stats);
+      const model = api.getImputationModel(registry, stats, channels);
+      assert.ok(model.channels.every(ch => ch.parentId !== bench.id));
+      state.weights[bench.id] = weight;
+      state.enabled[bench.id] = false;
+      assert.equal(api.getImputationModel(registry, stats, channels), model);
+      assert.deepEqual(api.computeRows(registry, stats), zero);
+      state.enabled[bench.id] = true;
+    }
+  }
 });
 
 test("100% own-tier monotonicity across presets and adversarial slider weights (0..30) in Z-Score & Min-Max", () => {
@@ -1279,7 +918,6 @@ test("Checkbox toggle recomputes and caches imputation model by enabled-channel 
   const modelSub = api.getImputationModel(registry, stats, subChannels);
   assert.notEqual(modelSub, modelAll1);
   assert.notEqual(modelSub.key, modelAll1.key);
-  assert.notEqual(modelSub.nPairs, modelAll1.nPairs);
 
   const rowsSub = api.sortRows(api.computeRows(registry, stats), stats);
   const neonSub = rowsSub.find((r) => r.displayName === "Gemini 4 Neon");
@@ -1436,21 +1074,16 @@ test("Edge cases: single-benchmark weight, zero weights, extreme scores, constan
   assert.ok(sRows[0].composite > sRows[1].composite);
 });
 
-test("Performance: memoized calibration is fast and cached slider drags stay < 0.05 ms", () => {
+test("Performance: fixed-scale cached slider drags stay < 0.05 ms", () => {
   const { api } = createAppHarness();
-  const { registry } = loadLiveFixture(api);
-
-  const t0 = performance.now();
-  const calStats = api.computeStatsByBenchmark(registry);
-  const calMs = performance.now() - t0;
-  assert.ok(calStats && calMs < 100, `Calibration took ${calMs.toFixed(2)} ms (expected < 100 ms)`);
+  const { registry, stats: calStats } = loadLiveFixture(api);
 
   // Warm cache & JIT
-  for (let i = 0; i < 50; i += 1) {
+  for (let i = 0; i < 500; i += 1) {
     api.getState().weights.terminal_bench_41 = (i % 30) + 1;
     api.computeRows(registry, calStats);
   }
-  const iterations = 500;
+  const iterations = 2000;
   const t1 = performance.now();
   for (let i = 0; i < iterations; i += 1) {
     api.getState().weights.terminal_bench_41 = (i % 30) + 1;
