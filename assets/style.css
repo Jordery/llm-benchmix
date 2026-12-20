@@ -806,6 +806,14 @@ button, input, select {
   display: inline-block;
 }
 
+.pred-sample {
+  color: var(--muted);
+  font-style: italic;
+  font-size: 11px;
+  border-bottom: 1px dashed #cbd5e1;
+  line-height: 1.2;
+}
+
 #table-wrap {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1227,6 +1235,37 @@ td.cell-score.has-subchannel {
   cursor: help;
 }
 
+td.cell-score.cell-predicted {
+  color: var(--muted);
+  font-style: italic;
+  font-weight: 400;
+  cursor: help;
+}
+
+td.cell-score.cell-predicted.is-zero-weight {
+  color: var(--muted-light);
+}
+
+td.cell-score.cell-predicted .pred-val {
+  display: inline-flex;
+  align-items: baseline;
+  border-bottom: 1px dashed #cbd5e1;
+  padding-bottom: 0.5px;
+  line-height: 1.25;
+}
+
+td.cell-score.cell-predicted .pred-tilde {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted-light);
+  margin-right: 0.5px;
+}
+
+td.cell-score.cell-predicted .subchannel-tag {
+  font-style: normal;
+  color: var(--muted-light);
+}
+
 /* Optional Subtle Heatmap Shading */
 #leaderboard-table.heatmap-on td.cell-score[data-heat="high"] {
   background: rgba(79, 70, 229, 0.085);
@@ -1381,7 +1420,7 @@ tbody tr.effort-subrow td.composite-cell.effort-composite.missing {
 .bench-tooltip {
   position: fixed;
   z-index: 1000;
-  width: 270px;
+  width: 288px;
   padding: 10px 12px;
   background: #0f172a;
   color: #f8fafc;
@@ -1474,6 +1513,19 @@ tbody tr.effort-subrow td.composite-cell.effort-composite.missing {
 .tt-sub-val.is-missing {
   color: #64748b;
   font-weight: 500;
+}
+
+.tt-sub-val.is-predicted {
+  color: #c7d2fe;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.tt-pred-donor-line {
+  font-size: 10.5px;
+  color: #94a3b8;
+  margin-top: -1px;
+  margin-bottom: 2px;
 }
 
 .tt-sub-meta {

@@ -3,6 +3,7 @@
 // 计分方法：
 // - zscore：C¹ 平移 Box-Cox 偏态矫正（主流池 p05–p95，λ_j ∈ [0, 1]）+ Huber-IRLS 联合潜因子
 //   跨榜校准 + 实证留一法噪声 τ_j^LOO + 隐式虚位配平（单因子校准 EAP + 同模型跨档残差迁移）。
+//   存在有效同模型跨档供体时在表内以弱化斜体展示跨档预测分及来源悬停提示；纯虚位补位仍显示 —。
 // - minmax：传统线性拉伸（每档截断到 [0, 100]），缺测项经逆平移 Box-Cox 映射至虚拟原始分后再 Min-Max 归一，仅供对照。
 // - 双路独立校准：致知在 UI 保持单列单滑块，内部自动按 60% Agentic + 40% 推理拆分为双路独立校准并按比例计入覆盖（0.6 / 0.4）。
 //
@@ -1038,7 +1039,33 @@ function computeEapFromArrays(obsFlags, zArr, precArr, excludeIdx) {
   return { theta: num / (1 + precSum), precSum };
 }
 
-function computeDonorResidualForTier(modelTiers, targetEffort, targetRank, jIdx, precArr, tauSqArr) {
+function clampPredictedRaw(raw, bench) {
+  if (!Number.isFinite(raw)) return null;
+  const hint = bench && bench.scale_hint;
+  if (
+    Array.isArray(hint) &&
+    hint.length === 2 &&
+    Number.isFinite(hint[0]) &&
+    Number.isFinite(hint[1])
+  ) {
+    return clamp(raw, hint[0], hint[1]);
+  }
+  return Math.max(0, raw);
+}
+
+function formatEffortLabel(effort) {
+  return effort === UNLABELED_EFFORT ? "未标注" : effort;
+}
+
+function computeDonorResidualForTier(
+  modelTiers,
+  targetEffort,
+  targetRank,
+  jIdx,
+  precArr,
+  tauSqArr,
+  outDonors = null
+) {
   const tauSqJ = tauSqArr[jIdx];
   if (tauSqJ <= 0) return null;
   let wNum = 0;
@@ -1056,8 +1083,31 @@ function computeDonorResidualForTier(modelTiers, targetEffort, targetRank, jIdx,
       (tauSqJ + 1 / (1 + pSJ));
     wNum += w * (s.z[jIdx] - thetaSJ);
     wDen += w;
+    if (outDonors) {
+      outDonors.push({
+        effort: s.effort,
+        raw: s.raw[jIdx],
+        weight: w,
+      });
+    }
   }
-  return wDen > 0 ? wNum / wDen : null;
+  if (wDen <= 0) {
+    if (outDonors) outDonors.length = 0;
+    return null;
+  }
+  if (outDonors) {
+    for (let i = 0; i < outDonors.length; i += 1) {
+      outDonors[i].weightShare = outDonors[i].weight / wDen;
+      delete outDonors[i].weight;
+    }
+    outDonors.sort(
+      (a, b) =>
+        b.weightShare - a.weightShare ||
+        effortRank(b.effort) - effortRank(a.effort) ||
+        b.raw - a.raw
+    );
+  }
+  return wNum / wDen;
 }
 
 function buildImputationModel(registry, stats, enabledChannels) {
@@ -1093,17 +1143,20 @@ function buildImputationModel(registry, stats, enabledChannels) {
       const tiers = [];
       for (const [effort, scoresByBench] of entry.tiers.entries()) {
         const obs = new Uint8Array(nCh);
+        const rawVals = new Float64Array(nCh);
         const z = new Float64Array(nCh);
         const mm = new Float64Array(nCh);
         let varObsCount = 0;
         for (let c = 0; c < nCh; c += 1) {
           const raw = resolveChannelRawScore(scoresByBench, enabledChannels[c]);
           if (raw === null) {
+            rawVals[c] = NaN;
             z[c] = NaN;
             mm[c] = NaN;
             continue;
           }
           obs[c] = 1;
+          rawVals[c] = raw;
           z[c] = calibratedZScore(raw, chStats[c]);
           mm[c] = minmaxScore(raw, chStats[c]);
           if (hasVariance[c]) varObsCount += 1;
@@ -1116,6 +1169,7 @@ function buildImputationModel(registry, stats, enabledChannels) {
           scoresByBench,
           tierMeta: (entry.tierMeta && entry.tierMeta.get(effort)) || {},
           obs,
+          raw: rawVals,
           z,
           mm,
           varObsCount,
@@ -1124,6 +1178,7 @@ function buildImputationModel(registry, stats, enabledChannels) {
           virtualMM: new Float64Array(nCh),
           donorResiduals: new Float64Array(nCh),
           hasDonor: new Uint8Array(nCh),
+          predictions: {},
         });
       }
       modelTiersByKey.set(modelKey, tiers);
@@ -1169,6 +1224,7 @@ function buildImputationModel(registry, stats, enabledChannels) {
       const t = tiers[tIdx];
       const { theta: thetaT } = computeEapFromArrays(t.obs, t.z, prec, -1);
       t.eap = thetaT;
+      const predictions = {};
       for (let c = 0; c < nCh; c += 1) {
         if (t.obs[c]) {
           t.virtualZ[c] = t.z[c];
@@ -1176,8 +1232,9 @@ function buildImputationModel(registry, stats, enabledChannels) {
           t.donorResiduals[c] = NaN;
           continue;
         }
+        const donors = hasVariance[c] ? [] : null;
         const rDonor = hasVariance[c]
-          ? computeDonorResidualForTier(tiers, t.effort, t.rank, c, prec, tauSq)
+          ? computeDonorResidualForTier(tiers, t.effort, t.rank, c, prec, tauSq, donors)
           : null;
         if (rDonor !== null) {
           t.donorResiduals[c] = rDonor;
@@ -1198,10 +1255,22 @@ function buildImputationModel(registry, stats, enabledChannels) {
         if (hasVariance[c] && s) {
           const xHat = invShiftedBoxCox(s.factorA * zHat + s.factorB, s.bcLo, s.bcScale, s.bcLam);
           t.virtualMM[c] = minmaxScore(xHat, s);
+          if (rDonor !== null && donors && donors.length > 0) {
+            const predictedRaw = clampPredictedRaw(xHat, enabledChannels[c].bench);
+            if (predictedRaw !== null) {
+              predictions[channelIds[c]] = {
+                predictedRaw,
+                rawUnclamped: xHat,
+                zHat,
+                donors,
+              };
+            }
+          }
         } else {
           t.virtualMM[c] = 50;
         }
       }
+      t.predictions = predictions;
       tierMap.set(`${t.modelKey}\0${t.effort}`, t);
     }
   }
@@ -1380,12 +1449,25 @@ function compositeFromScores(
   return { composite, coverage };
 }
 
-function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS) {
+function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS, predictions = null) {
   const subs = getSubchannels(benchId);
   if (!subs) {
     const raw = scoresByBench[benchId];
-    if (raw === undefined || !Number.isFinite(raw)) return null;
-    return { raw, sortVal: raw, tag: "", isSubchannel: false };
+    if (raw !== undefined && Number.isFinite(raw)) {
+      return { raw, sortVal: raw, tag: "", isSubchannel: false, isPredicted: false };
+    }
+    const pred = predictions && predictions[benchId];
+    if (pred && Number.isFinite(pred.predictedRaw)) {
+      return {
+        raw: pred.predictedRaw,
+        sortVal: pred.predictedRaw,
+        tag: "",
+        isSubchannel: false,
+        isPredicted: true,
+        prediction: pred,
+      };
+    }
+    return null;
   }
   const observedSubs = [];
   for (let i = 0; i < subs.length; i += 1) {
@@ -1398,7 +1480,54 @@ function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS) {
   if (!observedSubs.length) {
     const fallback = scoresByBench[benchId];
     if (fallback !== undefined && Number.isFinite(fallback)) {
-      return { raw: fallback, sortVal: fallback, tag: "", isSubchannel: false };
+      return { raw: fallback, sortVal: fallback, tag: "", isSubchannel: false, isPredicted: false };
+    }
+    if (predictions) {
+      const predictedSubs = [];
+      for (let i = 0; i < subs.length; i += 1) {
+        const sub = subs[i];
+        const pred = predictions[sub.id];
+        if (pred && Number.isFinite(pred.predictedRaw)) {
+          predictedSubs.push({ sub, pred });
+        }
+      }
+      if (predictedSubs.length > 0) {
+        let raw = 0;
+        let ratioSum = 0;
+        let zSum = 0;
+        for (let i = 0; i < predictedSubs.length; i += 1) {
+          const { sub, pred } = predictedSubs[i];
+          raw += sub.ratio * pred.predictedRaw;
+          ratioSum += sub.ratio;
+          const z =
+            stats && stats[sub.id]
+              ? calibratedZScore(pred.predictedRaw, stats[sub.id])
+              : pred.zHat;
+          zSum += sub.ratio * z;
+        }
+        raw /= ratioSum;
+        const sortVal = zSum / ratioSum;
+        const tag = predictedSubs.length === 1 ? predictedSubs[0].sub.tag : "";
+        const subValues = {};
+        const subPredictions = {};
+        for (let i = 0; i < subs.length; i += 1) {
+          const sub = subs[i];
+          subValues[sub.key] = null;
+          const pred = predictions[sub.id];
+          subPredictions[sub.key] = pred && Number.isFinite(pred.predictedRaw) ? pred : null;
+        }
+        return {
+          raw,
+          sortVal,
+          tag,
+          isSubchannel: true,
+          isPredicted: true,
+          subValues,
+          subPredictions,
+          observed: null,
+          totalTasks: null,
+        };
+      }
     }
     return null;
   }
@@ -1427,6 +1556,7 @@ function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS) {
     sortVal,
     tag,
     isSubchannel: true,
+    isPredicted: false,
     subValues,
     observed: typeof meta.observed === "number" && Number.isFinite(meta.observed) ? meta.observed : null,
     totalTasks: typeof meta.totalTasks === "number" && Number.isFinite(meta.totalTasks) ? meta.totalTasks : null,
@@ -1496,6 +1626,7 @@ function computeRows(registry, stats) {
         displayLabel: t.displayLabel,
         scoresByBench: t.scoresByBench,
         tierMeta: t.tierMeta,
+        predictions: t.predictions,
         composite,
         coverage,
       });
@@ -1511,6 +1642,7 @@ function computeRows(registry, stats) {
       winningEffortLabel: winner.displayLabel,
       scoresByBench: winner.scoresByBench,
       tierMeta: winner.tierMeta,
+      predictions: winner.predictions,
       composite: winner.composite,
       coverage: winner.coverage,
       qualifyingTiers,
@@ -2033,6 +2165,144 @@ function showSubchannelTooltip(td, payload) {
   positionFloatingTooltip(td, tip);
 }
 
+function formatPredictedTooltipSummary(bench, cellInfo) {
+  if (!cellInfo || !cellInfo.isPredicted) return "";
+  if (!cellInfo.isSubchannel) {
+    const donors = (cellInfo.prediction && cellInfo.prediction.donors) || [];
+    if (donors.length === 1) {
+      const d = donors[0];
+      return `跨档预测：基于同模型 ${formatEffortLabel(d.effort)} 档实测 ${fmt(d.raw, bench)}（结合本档能力水平与同模型单榜残差迁移）`;
+    }
+    const list = donors
+      .map((d) => `${formatEffortLabel(d.effort)}(${fmt(d.raw, bench)})`)
+      .join("、");
+    return `跨档预测：基于同模型 ${list} 实测（按档位距离与精度加权迁移）`;
+  }
+  const subs = getSubchannels(bench.id) || [];
+  const activeSubs = subs.filter(
+    (sub) => cellInfo.subPredictions && cellInfo.subPredictions[sub.key]
+  );
+  if (activeSubs.length === 1) {
+    const sub = activeSubs[0];
+    const donors = cellInfo.subPredictions[sub.key].donors || [];
+    if (donors.length === 1) {
+      const d = donors[0];
+      return `跨档预测（仅 ${sub.label}）：基于同模型 ${formatEffortLabel(d.effort)} 档实测 ${fmt(d.raw, bench)}${sub.tag}（结合本档能力水平与同模型单榜残差迁移）`;
+    }
+    const list = donors
+      .map((d) => `${formatEffortLabel(d.effort)}(${fmt(d.raw, bench)}${sub.tag})`)
+      .join("、");
+    return `跨档预测（仅 ${sub.label}）：基于同模型 ${list} 实测（按档位距离与精度加权迁移）`;
+  }
+  const parts = activeSubs.map((sub) => {
+    const donors = cellInfo.subPredictions[sub.key].donors || [];
+    const list = donors
+      .map((d) => `${formatEffortLabel(d.effort)}(${fmt(d.raw, bench)})`)
+      .join("、");
+    return `${sub.label} 基于 ${list}`;
+  });
+  return `跨档预测：${parts.join("；")} 实测（按 60% Agentic + 40% 推理加权迁移）`;
+}
+
+function formatClampHint(pred, bench) {
+  if (!pred || !bench || !Array.isArray(bench.scale_hint) || bench.scale_hint.length !== 2) {
+    return "";
+  }
+  if (Math.abs(pred.predictedRaw - pred.rawUnclamped) <= 1e-9) return "";
+  return `原外推 ${fmt(pred.rawUnclamped, bench)}，已截断至 ${bench.scale_hint[0]}–${bench.scale_hint[1]}`;
+}
+
+function showPredictedTooltip(td, payload) {
+  const tip = document.getElementById("bench-tooltip");
+  if (!tip || !payload) return;
+  const { bench, benchIdx, modelName, effortLabel, cellInfo } = payload;
+  const meta = benchMeta(bench);
+  const summary = formatPredictedTooltipSummary(bench, cellInfo);
+
+  if (cellInfo.isSubchannel) {
+    const subs = getSubchannels(bench.id) || [];
+    const rowsHtml = subs
+      .map((sub) => {
+        const pred = cellInfo.subPredictions ? cellInfo.subPredictions[sub.key] : null;
+        if (!pred) {
+          return `
+            <div class="tt-sub-row">
+              <span class="tt-sub-label">${escapeHTML(sub.label)} <span class="tt-sub-ratio">${Math.round(sub.ratio * 100)}%</span></span>
+              <span class="tt-sub-val is-missing">—</span>
+            </div>
+          `;
+        }
+        const donorNote = pred.donors
+          .map((d) => {
+            const pct = pred.donors.length > 1 ? ` ${Math.round(d.weightShare * 100)}%` : "";
+            return `${formatEffortLabel(d.effort)} ${fmt(d.raw, bench)}${pct}`;
+          })
+          .join(" / ");
+        const clampNote = formatClampHint(pred, bench);
+        const detailNote = clampNote ? `${donorNote} · ${clampNote}` : donorNote;
+        return `
+          <div class="tt-sub-row">
+            <span class="tt-sub-label">${escapeHTML(sub.label)} <span class="tt-sub-ratio">${Math.round(sub.ratio * 100)}%</span></span>
+            <span class="tt-sub-val is-predicted">~${fmt(pred.predictedRaw, bench)}</span>
+          </div>
+          <div class="tt-pred-donor-line">供体：${escapeHTML(detailNote)}</div>
+        `;
+      })
+      .join("");
+
+    tip.innerHTML = `
+      <div class="tt-head">
+        <span class="tt-swatch" style="background:${benchColor(bench, benchIdx)}"></span>
+        <span class="tt-title">${escapeHTML(meta.shortName)} · ${escapeHTML(modelName)} (${escapeHTML(effortLabel)})</span>
+      </div>
+      <p class="tt-notes">${escapeHTML(summary)}</p>
+      <div class="tt-sub-rows">${rowsHtml}</div>
+      <div class="tt-foot">
+        <span>不计入真实覆盖数</span>
+        <span>60% Agentic + 40% 推理</span>
+      </div>
+    `;
+    positionFloatingTooltip(td, tip);
+    return;
+  }
+
+  const pred = cellInfo.prediction;
+  const donors = (pred && pred.donors) || [];
+  const clampNote = formatClampHint(pred, bench);
+  const donorRows = donors
+    .map((d) => {
+      const shareTxt = donors.length > 1 ? `${Math.round(d.weightShare * 100)}%` : "100%";
+      return `
+        <div class="tt-sub-row">
+          <span class="tt-sub-label">${escapeHTML(formatEffortLabel(d.effort))} 档实测 <span class="tt-sub-ratio">${shareTxt}</span></span>
+          <span class="tt-sub-val">${fmt(d.raw, bench)}</span>
+        </div>
+      `;
+    })
+    .join("");
+
+  tip.innerHTML = `
+    <div class="tt-head">
+      <span class="tt-swatch" style="background:${benchColor(bench, benchIdx)}"></span>
+      <span class="tt-title">${escapeHTML(meta.shortName)} · ${escapeHTML(modelName)} (${escapeHTML(effortLabel)})</span>
+    </div>
+    <p class="tt-notes">${escapeHTML(summary)}</p>
+    <div class="tt-sub-rows">
+      <div class="tt-sub-row">
+        <span class="tt-sub-label">跨档预测分</span>
+        <span class="tt-sub-val is-predicted">~${fmt(cellInfo.raw, bench)}${clampNote ? ` <span class="tt-sub-meta">(${escapeHTML(clampNote)})</span>` : ""}</span>
+      </div>
+      ${donorRows}
+    </div>
+    <div class="tt-foot">
+      <span>不计入真实覆盖数</span>
+      <span>同模型跨档残差迁移</span>
+    </div>
+  `;
+
+  positionFloatingTooltip(td, tip);
+}
+
 function buildColumnDistributions(rows, enabledBenchmarks, stats) {
   const bestByBench = {};
   const quantilesByBench = {};
@@ -2077,20 +2347,27 @@ function renderBenchCell(
   quantilesByBench,
   includeHeat,
   subTipRegistry,
+  predTipRegistry,
   modelName,
   effortLabel
 ) {
   const isZeroWeight = (Number(state.weights[bench.id]) || 0) <= 0;
   const isMissing = !cellInfo;
+  const isPredicted = Boolean(!isMissing && cellInfo.isPredicted);
   const isBest =
     !isMissing &&
+    !isPredicted &&
     bestByBench[bench.id] !== null &&
     Math.abs(cellInfo.sortVal - bestByBench[bench.id]) < 1e-9;
-  const heat = includeHeat && !isMissing ? heatBucket(cellInfo.sortVal, quantilesByBench[bench.id]) : "";
+  const heat =
+    includeHeat && !isMissing && !isPredicted
+      ? heatBucket(cellInfo.sortVal, quantilesByBench[bench.id])
+      : "";
   const isSub = Boolean(!isMissing && cellInfo.isSubchannel);
   const cls = [
     "cell-score",
     isMissing ? "missing" : "",
+    isPredicted ? "cell-predicted" : "",
     isZeroWeight ? "is-zero-weight" : "",
     isBest ? "is-best" : "",
     isSub ? "has-subchannel" : "",
@@ -2099,7 +2376,16 @@ function renderBenchCell(
     .join(" ");
   const heatAttr = heat ? ` data-heat="${heat}"` : "";
   let tipAttr = "";
-  if (isSub && subTipRegistry) {
+  if (isPredicted) {
+    const summary = formatPredictedTooltipSummary(bench, cellInfo);
+    if (predTipRegistry) {
+      const tipId = predTipRegistry.length;
+      predTipRegistry.push({ bench, benchIdx, modelName, effortLabel, cellInfo });
+      tipAttr = ` data-pred-tip="${tipId}" aria-label="${escapeHTML(summary)}"`;
+    } else if (summary) {
+      tipAttr = ` title="${escapeHTML(summary)}"`;
+    }
+  } else if (isSub && subTipRegistry) {
     const tipId = subTipRegistry.length;
     subTipRegistry.push({ bench, benchIdx, modelName, effortLabel, cellInfo });
     tipAttr = ` data-sub-tip="${tipId}"`;
@@ -2108,7 +2394,9 @@ function renderBenchCell(
   if (!isMissing) {
     const numStr = fmt(cellInfo.raw, bench);
     const tagHtml = cellInfo.tag ? `<sup class="subchannel-tag">${escapeHTML(cellInfo.tag)}</sup>` : "";
-    if (isBest) {
+    if (isPredicted) {
+      content = `<span class="score-wrap"><span class="pred-val"><span class="pred-tilde">~</span>${numStr}${tagHtml}</span></span>`;
+    } else if (isBest) {
       content = `<span class="score-wrap"><span class="best-dot" title="该榜最高分"></span><span>${numStr}${tagHtml}</span></span>`;
     } else if (tagHtml) {
       content = `<span class="score-wrap"><span>${numStr}${tagHtml}</span></span>`;
@@ -2176,7 +2464,8 @@ function renderEffortSubRows(
   activeCount,
   bestByBench,
   stats,
-  subTipRegistry
+  subTipRegistry,
+  predTipRegistry
 ) {
   if (!row.hasMultipleEfforts || !row.qualifyingTiers || row.qualifyingTiers.length < 2) return "";
   const totalTiers = row.qualifyingTiers.length;
@@ -2185,7 +2474,13 @@ function renderEffortSubRows(
       const cells = enabledBenchmarks
         .map((b) => {
           const bIdx = benchIndexMap.get(b.id) ?? 0;
-          const cellInfo = getBenchCellInfo(tier.scoresByBench, tier.tierMeta, b.id, stats);
+          const cellInfo = getBenchCellInfo(
+            tier.scoresByBench,
+            tier.tierMeta,
+            b.id,
+            stats,
+            tier.predictions
+          );
           return renderBenchCell(
             b,
             bIdx,
@@ -2194,6 +2489,7 @@ function renderEffortSubRows(
             null,
             false,
             subTipRegistry,
+            predTipRegistry,
             row.displayName,
             tier.displayLabel
           );
@@ -2259,8 +2555,8 @@ function renderTable() {
   const methodSub = state.method === "minmax" ? "Min-Max" : "Z-Score";
   const compositeTitle =
     state.method === "minmax"
-      ? "Min-Max 百分制（缺测通道内部经逆平移 Box-Cox 映射隐式补位，表内仍显示 —，覆盖仅计真实已测项）"
-      : "C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准（50 = 主流池均值，±1σ = ±15 分；缺测通道通过隐式虚位配平参与汇总，表内仍显示 —）";
+      ? "Min-Max 百分制（缺测通道内部经逆平移 Box-Cox 映射隐式补位；有同模型供体的跨档预测格以 ~ 分值展示并可悬停查看来源，纯虚位补位仍显示 —，覆盖仅计真实已测项）"
+      : "C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准（50 = 主流池均值，±1σ = ±15 分；有同模型供体的跨档预测格以 ~ 分值展示并可悬停查看来源，纯虚位补位仍显示 —）";
   const benchIndexMap = new Map(BENCHMARKS.map((b, i) => [b.id, i]));
 
   const thead = document.getElementById("thead-row");
@@ -2337,6 +2633,7 @@ function renderTable() {
   );
   const isDefaultRankOrder = state.sortKey === "composite" && state.sortDir === "desc";
   const subTipRegistry = [];
+  const predTipRegistry = [];
 
   const tbody = document.getElementById("tbody");
   if (!allRows.length) {
@@ -2381,7 +2678,13 @@ function renderTable() {
         const cells = enabledBenchmarks
           .map((b) => {
             const bIdx = benchIndexMap.get(b.id) ?? 0;
-            const cellInfo = getBenchCellInfo(r.scoresByBench, r.tierMeta, b.id, stats);
+            const cellInfo = getBenchCellInfo(
+              r.scoresByBench,
+              r.tierMeta,
+              b.id,
+              stats,
+              r.predictions
+            );
             return renderBenchCell(
               b,
               bIdx,
@@ -2390,6 +2693,7 @@ function renderTable() {
               quantilesByBench,
               true,
               subTipRegistry,
+              predTipRegistry,
               r.displayName,
               r.winningEffortLabel
             );
@@ -2452,7 +2756,8 @@ function renderTable() {
               activeCount,
               bestByBench,
               stats,
-              subTipRegistry
+              subTipRegistry,
+              predTipRegistry
             )
           : "";
         return mainRow + detailRows;
@@ -2473,11 +2778,19 @@ function renderTable() {
       });
     });
 
-    tbody.querySelectorAll("td.has-subchannel").forEach((td) => {
+    tbody.querySelectorAll("td[data-sub-tip]").forEach((td) => {
       const tipId = Number(td.dataset.subTip);
       const payload = subTipRegistry[tipId];
       if (!payload) return;
       td.addEventListener("mouseenter", () => showSubchannelTooltip(td, payload));
+      td.addEventListener("mouseleave", hideBenchTooltip);
+    });
+
+    tbody.querySelectorAll("td[data-pred-tip]").forEach((td) => {
+      const tipId = Number(td.dataset.predTip);
+      const payload = predTipRegistry[tipId];
+      if (!payload) return;
+      td.addEventListener("mouseenter", () => showPredictedTooltip(td, payload));
       td.addEventListener("mouseleave", hideBenchTooltip);
     });
   }
