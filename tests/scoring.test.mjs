@@ -400,9 +400,18 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
   assert.ok(htmlSrc.includes("assets/app.js?v=24"), "index.html must bump app.js cache query");
   assert.ok(htmlSrc.includes("assets/style.css?v=18"), "index.html must keep style.css cache query");
 
-  // Guard README.md against GitHub MathJax incompatibilities (disallowed macros, raw $$/$ delimiters).
+  // Guard README.md against GitHub MathJax incompatibilities:
+  // - disallowed \operatorname macro
+  // - fenced ```math blocks (GitHub renders them as raw <pre lang="math"> code blocks inside lists)
+  // - single-line $$...$$ (display math must have $$ on its own lines)
   assert.equal(readmeSrc.includes("\\operatorname"), false, "README.md must not use disallowed \\operatorname macro");
-  assert.equal(readmeSrc.includes("$$"), false, "README.md must use fenced ```math blocks instead of $$");
+  assert.equal(/^[^\S\n]*```math\b/m.test(readmeSrc), false, "README.md must not use fenced ```math blocks");
+  const ddLines = readmeSrc.split("\n").filter((line) => line.includes("$$"));
+  assert.equal(ddLines.length % 2, 0, "README.md $$ display-math fences must be balanced");
+  assert.ok(
+    ddLines.every((line) => /^\s*\$\$\s*$/.test(line)),
+    "README.md display-math $$ delimiters must appear on their own lines"
+  );
 });
 
 test("C1 Shifted Box-Cox and inverse roundtrip accurately (< 1e-10) with domain boundary safety", () => {
