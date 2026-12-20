@@ -6,7 +6,7 @@
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重、跨榜潜因子校准与推理档位展开对比">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=15">
+<link rel="stylesheet" href="assets/style.css?v=16">
 </head>
 <body>
 <header class="topbar">
@@ -152,6 +152,8 @@
     <div class="table-meta-right">
       <span class="legend-item"><span class="best-dot-sample" aria-hidden="true"></span>单榜最高分</span>
       <span class="legend-sep" aria-hidden="true">·</span>
+      <span class="legend-item" title="仅当同模型存在有效供体档位时以弱化斜体展示跨档预测分，悬停可查看来源；纯虚位补位仍显示 —"><span class="pred-sample">~分值</span>跨档预测</span>
+      <span class="legend-sep" aria-hidden="true">·</span>
       <span class="legend-item">点击表头排序 · 悬停表头看榜单详情</span>
     </div>
   </div>
@@ -189,7 +191,7 @@
           </div>
           <div class="method-item">
             <strong>2. 隐式虚位配平（单因子校准 EAP + 同模型跨档残差迁移）</strong>
-            <p>「没测到」不等于「考差了」，因此不再对缺测榜单直接扣分。计算综合分时，系统会在内部为每个已启用但未实测的通道生成<strong>不展示的虚拟补位分</strong>：先以已测通道的留一法精度（<code>τ_k⁻²</code>）计算单因子校准 EAP 潜能力 <code>θ̂_t^EAP</code>；若同一模型的其他推理档位测过该榜且满足护栏（供体至少另有 2 个已测通道、使用留该榜外的供体 EAP），则按档位距离（<code>exp(−|Δrank|/2)</code>）与精度加权提取跨档残差 <code>r_donor</code>，并以全榜在线拟合的收缩系数 <code>ρ̂ ∈ [0, 0.85]</code>（仅使用目标档位另有 ≥ 4 个已测通道的观测对，配对数 &lt; 10 时自动退回 0）迁移：<code>ẑ_{t,j} = clamp(θ̂_t^EAP + ρ̂ · clamp(r_donor, −1.5, 1.5), −3.5, 3.5)</code>；无有效供体时直接取 <code>clamp(θ̂_t^EAP, −3.5, 3.5)</code>。Min-Max 模式会先通过逆平移 Box-Cox 变换将 <code>ẑ_{t,j}</code> 映射回虚拟原始分，再做 Min-Max 归一后加权汇总。虚拟补位分<strong>绝不写入表格单元格</strong>（缺测格始终显示 <code>—</code>），且 <code>覆盖 ≥ 5</code> 仍严格按真实已测榜单数过滤。</p>
+            <p>「没测到」不等于「考差了」，因此不再对缺测榜单直接扣分。计算综合分时，系统会在内部为每个已启用但未实测的通道生成虚拟补位分：先以已测通道的留一法精度（<code>τ_k⁻²</code>）计算单因子校准 EAP 潜能力 <code>θ̂_t^EAP</code>；若同一模型的其他推理档位测过该榜且满足护栏（供体至少另有 2 个已测通道、使用留该榜外的供体 EAP），则按档位距离（<code>exp(−|Δrank|/2)</code>）与精度加权提取跨档残差 <code>r_donor</code>，并以全榜在线拟合的收缩系数 <code>ρ̂ ∈ [0, 0.85]</code>（仅使用目标档位另有 ≥ 4 个已测通道的观测对，配对数 &lt; 10 时自动退回 0）迁移：<code>ẑ_{t,j} = clamp(θ̂_t^EAP + ρ̂ · clamp(r_donor, −1.5, 1.5), −3.5, 3.5)</code>；无有效供体时直接取 <code>clamp(θ̂_t^EAP, −3.5, 3.5)</code>。Min-Max 模式会先通过逆平移 Box-Cox 变换将 <code>ẑ_{t,j}</code> 映射回虚拟原始分，再做 Min-Max 归一后加权汇总。展示层面，<strong>存在有效同模型供体的跨档预测格</strong>会以弱化斜体 <code>~分值</code> 展示（百分制榜单自动截断至 <code>[0, 100]</code>），悬停可查看供体档位与实测原分；<strong>无同模型供体的纯虚位补位格仍显示 <code>—</code></strong>，且 <code>覆盖 ≥ 5</code> 仍严格按真实已测榜单数过滤。</p>
           </div>
           <div class="method-item">
             <strong>3. 严格按 (模型, 推理档位) 独立计分 &amp; 致知双路独立校准</strong>
@@ -203,6 +205,6 @@
 
 <div id="bench-tooltip" class="bench-tooltip hidden" role="tooltip"></div>
 
-<script src="assets/app.js?v=19"></script>
+<script src="assets/app.js?v=20"></script>
 </body>
 </html>
