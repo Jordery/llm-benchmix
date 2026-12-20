@@ -114,9 +114,9 @@
           </select>
         </div>
 
-        <div class="control-item coverage-filter" title="模型（及其单个推理档位）至少需覆盖的真实已测有效榜单数量">
+        <div class="control-item coverage-filter" title="每个档位至少实测 5 个正权榜单；可提高门槛，不随有效榜数降低">
           <label class="control-label" for="coverage-slider">最低覆盖</label>
-          <input type="range" id="coverage-slider" min="0" max="10" step="1" value="5" />
+          <input type="range" id="coverage-slider" min="5" max="10" step="1" value="5" />
           <span class="coverage-val" id="coverage-val">5</span>
         </div>
       </div>
@@ -195,7 +195,7 @@
           </div>
           <div class="method-item">
             <strong>3. 仅以本档实测过滤和展示</strong>
-            <p>按模型和推理档位分别计分。某项只有未标注档位的成绩时，按既有规则归并至主旗舰档位。主行与展开首行均为最高分达标档。缺测显示 —，不参与单榜排名或热力。致知的权重和覆盖拆为 60% Agentic 与 40% 推理；仅实测一路时标 A 或 R，缺失一路单独估计。最低覆盖默认 5，最多按正权榜数计算。关闭或零权的榜单不参与估计、计分或覆盖。</p>
+            <p>按模型和推理档位分别计分。某项只有未标注档位的成绩时，按既有规则归并至主旗舰档位。主行与展开首行均为最高分达标档。缺测显示 —，不参与单榜排名或热力。致知的权重和覆盖拆为 60% Agentic 与 40% 推理；仅实测一路时标 A 或 R，缺失一路单独估计。每档至少实测 5 个正权榜单，门槛只能调高，不随榜单数降低。没有达标档位时可查看单榜实测。关闭或零权的榜单不参与估计、计分或覆盖。</p>
           </div>
         </div>
       </details>

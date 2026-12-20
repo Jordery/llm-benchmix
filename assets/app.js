@@ -5,7 +5,7 @@
 // 再查 config/model_aliases.json。按 (model, effort) 分开保留实测和覆盖；
 // 若某榜单对某模型仅测了单一未标注配置（该榜单无任何显式档位行），则归并到该模型覆盖最广的
 // 旗舰高推理档位（high/xhigh/max，平局取更高档），并存显式档位时的未标注行保持独立不覆盖。
-// 默认最低覆盖为 5 个榜单，同时过滤档位和模型。
+// 主榜至少实测 5 个正权榜单，用户只能提高门槛。
 // 主行直接展示该模型得分最高的达标档位（及其真实档位徽标、综合分、各榜分、覆盖数），
 // 仅当同一模型有 >= 2 个达标档位时才显示展开箭头，展开首行与主行 100% 一致。
 
@@ -244,6 +244,7 @@ const uiFilter = {
   query: "",
   vendor: "all",
   heatmap: false,
+  preview: null,
 };
 
 function clamp(v, lo, hi) {
@@ -309,7 +310,7 @@ function parseMinCoverage(value) {
   if (value === undefined || value === null || value === "") return DEFAULT_MIN_COVERAGE;
   const num = Number(value);
   if (!Number.isFinite(num)) return DEFAULT_MIN_COVERAGE;
-  return clamp(Math.round(num), 0, BENCHMARKS.length);
+  return Math.max(DEFAULT_MIN_COVERAGE, Math.min(Math.round(num), BENCHMARKS.length));
 }
 
 function applyDefaultState() {
@@ -360,6 +361,7 @@ function resetToDefaults() {
   uiFilter.query = "";
   uiFilter.vendor = "all";
   uiFilter.heatmap = false;
+  uiFilter.preview = null;
   const searchInput = document.getElementById("search-input");
   if (searchInput) searchInput.value = "";
   const searchClear = document.getElementById("search-clear");
@@ -1160,6 +1162,7 @@ function compositeFromScores(scores, active, stats, total, channels = getScoring
     model = getImputationModel(model?.registry || (stats === STATS && REGISTRY) || new Map(), stats, valid);
   }
   const t = measuredTier(effort, scores, {}, model);
+  if (t.coverage < computeEffectiveMinCoverage()) return { composite: null, coverage: t.coverage };
   completeTier(t, model.modelTiersByKey.get(modelKey) || [], model);
   return scoreTier(t, scoringWeights(model.channels));
 }
@@ -1218,16 +1221,16 @@ function compareTiers(a, b) {
   return effortRank(b.effort) - effortRank(a.effort);
 }
 
-function computeEffectiveMinCoverage(activeBenchmarks) {
-  return Math.min(state.minCoverage, activeBenchmarks.length);
+function computeEffectiveMinCoverage() {
+  return Math.max(DEFAULT_MIN_COVERAGE, state.minCoverage);
 }
 
 function computeRows(registry, stats) {
   const enabledBenchmarks = getEnabledBenchmarks();
   const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
-  if (!activeBenchmarks.length) return [];
+  const effectiveMinCoverage = computeEffectiveMinCoverage();
+  if (activeBenchmarks.length < effectiveMinCoverage) return [];
   const imputationModel = getImputationModel(registry, stats, getScoringChannels(activeBenchmarks));
-  const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
   const scoring = scoringWeights(imputationModel.channels);
   const rows = [];
   const models = imputationModel.models;
@@ -1592,6 +1595,7 @@ function renderPanel() {
   const coverageSlider = document.getElementById("coverage-slider");
   const coverageValue = document.getElementById("coverage-val");
   if (coverageSlider) {
+    coverageSlider.min = String(DEFAULT_MIN_COVERAGE);
     coverageSlider.max = String(BENCHMARKS.length);
     coverageSlider.value = String(state.minCoverage);
     if (coverageValue) coverageValue.textContent = String(state.minCoverage);
@@ -2100,6 +2104,55 @@ function makeWeightRefresh(tbody, tips, rankedRows, defaultOrder) {
   };
 }
 
+// Raw evidence is still available when no tier qualifies. This path never
+// computes a composite or picks a winning tier.
+function singleBoardMeasurements(registry, stats, benchId) {
+  const rows = [];
+  for (const entry of registry.values()) {
+    for (const [effort, scores] of entry.tiers) {
+      const info = getBenchCellInfo(scores, entry.tierMeta.get(effort), benchId, stats);
+      if (!info) continue;
+      const label = effort === UNLABELED_EFFORT ? "未标注" : effort;
+      if (!matchesFilter({ ...entry, winningEffortLabel: label })) continue;
+      rows.push({ name: entry.displayName, label, info });
+    }
+  }
+  const dir = state.sortKey === benchId && state.sortDir === "asc" ? 1 : -1;
+  return rows.sort((a, b) => dir * (a.info.sortVal - b.info.sortVal));
+}
+
+function renderCoverageNotice(tbody, colCount, enabled, active, minimum) {
+  const reason = !enabled.length ? "尚未勾选榜单"
+    : !active.length ? "已勾选榜单的权重全部为 0"
+    : active.length < minimum ? `当前只有 ${active.length} 个正权榜单`
+    : "没有档位满足当前实测覆盖要求";
+  const message = `${reason}，不生成综合排名。每个档位须实测至少 ${minimum} 个正权榜单。`;
+  const bench = enabled.find(b => b.id === uiFilter.preview) || active[0] || enabled[0];
+  tbody.innerHTML = `<tr><td class="empty-cell" colspan="${colCount}">
+    <div role="status">${message}</div>
+    ${bench ? `<div class="measurement-preview">
+      <label>查看单榜实测 <select class="compact-select" id="measurement-select">
+        ${enabled.map(b => `<option value="${escapeHTML(b.id)}"${b === bench ? " selected" : ""}>${escapeHTML(b.name)}</option>`).join("")}
+      </select></label>
+      <ul id="measurement-list" aria-live="polite"></ul>
+    </div>` : "请先勾选榜单以查看单榜实测。"}
+  </td></tr>`;
+  if (!bench) return;
+  const select = document.getElementById("measurement-select");
+  const list = document.getElementById("measurement-list");
+  const show = (b) => {
+    const rows = singleBoardMeasurements(REGISTRY, STATS, b.id);
+    list.innerHTML = rows.map(({ name, label, info }) =>
+      `<li><span>${escapeHTML(name)} · ${escapeHTML(label)}</span><strong>${fmt(info.raw, b)}${escapeHTML(info.tag)}</strong></li>`
+    ).join("") || "<li>当前筛选下没有该榜实测记录。</li>";
+  };
+  select.onchange = () => {
+    uiFilter.preview = select.value;
+    show(enabled.find(b => b.id === select.value));
+  };
+  show(bench);
+}
+
 function renderTable() {
   hideBenchTooltip();
   refreshWeightedRows = null;
@@ -2108,14 +2161,14 @@ function renderTable() {
   const enabledBenchmarks = getEnabledBenchmarks();
   const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
   const activeCount = activeBenchmarks.length;
-  const effectiveMinCoverage = computeEffectiveMinCoverage(activeBenchmarks);
+  const effectiveMinCoverage = computeEffectiveMinCoverage();
   const totalWeight = computeActiveWeightTotal();
   const isMinmax = state.method === "minmax";
   const coverageValue = document.getElementById("coverage-val");
   if (coverageValue) {
     coverageValue.title =
-      state.minCoverage > activeCount
-        ? `当前仅 ${activeCount} 个有效权重榜单（权重 > 0%），实际按最低覆盖 ${effectiveMinCoverage} 计算`
+      effectiveMinCoverage > activeCount
+        ? `当前只有 ${activeCount} 个正权榜单，未达到最低覆盖 ${effectiveMinCoverage}`
         : "";
   }
 
@@ -2176,6 +2229,7 @@ function renderTable() {
         state.sortKey = th.dataset.sort;
         state.sortDir = th.dataset.sort === "name" ? "asc" : "desc";
       }
+      if (!allRows.length && th.dataset.benchId) uiFilter.preview = th.dataset.benchId;
       persistState();
       renderTable();
     });
@@ -2204,15 +2258,7 @@ function renderTable() {
 
   const tbody = document.getElementById("tbody");
   if (!allRows.length) {
-    let emptyMsg;
-    if (!enabledBenchmarks.length) {
-      emptyMsg = "请至少勾选 1 个榜单以计算综合分。";
-    } else if (!activeCount) {
-      emptyMsg = "当前已启用榜单的权重合计为 0%，请将至少 1 个榜单的权重调高至大于 0%。";
-    } else {
-      emptyMsg = `没有符合当前过滤条件的模型（当前最低覆盖 ${effectiveMinCoverage} 个有效榜单）。`;
-    }
-    tbody.innerHTML = `<tr><td class="empty-cell" colspan="${colCount}">${emptyMsg}</td></tr>`;
+    renderCoverageNotice(tbody, colCount, enabledBenchmarks, activeBenchmarks, effectiveMinCoverage);
   } else if (!visibleRows.length) {
     const filterDesc = uiFilter.query
       ? `匹配「${escapeHTML(uiFilter.query)}」`
@@ -2369,7 +2415,9 @@ function renderTable() {
   const statusText = document.getElementById("table-status-text");
   if (statusText) {
     const multiCount = visibleRows.filter((r) => r.hasMultipleEfforts).length;
-    if (visibleRows.length !== allRows.length) {
+    if (!allRows.length) {
+      statusText.textContent = `综合榜暂无达标档位 · 最低实测覆盖 ${effectiveMinCoverage}`;
+    } else if (visibleRows.length !== allRows.length) {
       statusText.textContent = `已筛选显示 ${visibleRows.length} / ${allRows.length} 个达标模型（保留全榜排名）`;
     } else {
       statusText.textContent = `展示各模型得分最高的达标档位（共 ${allRows.length} 个模型，其中 ${multiCount} 个支持展开多档位对比）`;

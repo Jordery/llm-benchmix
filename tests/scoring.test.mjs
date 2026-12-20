@@ -169,6 +169,8 @@ function createAppHarness() {
       showCellTooltip,
       showCompositeTooltip,
       formatCoverage,
+      singleBoardMeasurements,
+      parseMinCoverage,
       computeEffectiveMinCoverage,
     };`
   );
@@ -448,11 +450,13 @@ test("Calibration produces valid finite stats on all 11 channels from the fixed 
 
 test("A new live observation does not move the frozen calibration", () => {
   const { api } = createAppHarness();
-  const benches = [{ id: "x", default_weight: 10 }];
-  const snapshot = { version: 1, channels: makeSyntheticLinearStats(["x"]) };
+  const ids = ["a", "b", "c", "d", "e"];
+  const benches = ids.map(id => ({ id, default_weight: 10 }));
+  const snapshot = { version: 1, channels: makeSyntheticLinearStats(ids) };
   function score(extra, method) {
     const models = [{ model: "A", score: 15 }, ...extra];
-    const { registry, stats } = api.loadFixture(benches, { x: { models } }, {}, snapshot);
+    const data = Object.fromEntries(ids.map(id => [id, { models }]));
+    const { registry, stats } = api.loadFixture(benches, data, {}, snapshot);
     api.getState().method = method;
     return api.computeRows(registry, stats)[0].composite;
   }
@@ -974,6 +978,44 @@ test("resetToDefaults restores default state in place with zero page reload", ()
   assert.equal(uiFilter.heatmap, false);
 });
 
+test("Five real positive-weight benchmarks are mandatory, even for old URLs and stricter filters", () => {
+  const { api } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+  const benches = api.getBenchmarks();
+  assert.equal(api.parseMinCoverage(0), 5);
+  assert.equal(api.parseMinCoverage(4), 5);
+  assert.equal(api.parseMinCoverage(8), 8);
+  for (const method of ["zscore", "minmax"]) {
+    state.method = method;
+    for (const [i, b] of benches.entries()) state.weights[b.id] = i < 4 ? 10 : 0;
+    state.minCoverage = 1;
+    assert.equal(api.computeEffectiveMinCoverage(), 5);
+    assert.deepEqual(api.computeRows(registry, stats), []);
+    assert.ok(api.singleBoardMeasurements(registry, stats, benches[0].id).length);
+
+    // Four full observations plus either A or R cannot be rounded up to five.
+    state.weights.zhizhi = 10;
+    const active = api.getActiveBenchmarks(benches);
+    const channels = api.getScoringChannels(active);
+    const model = api.getImputationModel(registry, stats, channels);
+    const rows = api.computeRows(registry, stats);
+    assert.ok(rows.length && rows.every(row => row.qualifyingTiers.every(t => t.coverage === 5)));
+    for (const coverage of [4.4, 4.6]) {
+      const [key, tiers] = [...model.modelTiersByKey].find(([, ts]) => ts.some(t => t.coverage === coverage));
+      const t = tiers.find(tier => tier.coverage === coverage);
+      const direct = api.compositeFromScores(t.scoresByBench, active, stats, 50, channels, key, t.effort, model);
+      assert.deepEqual(direct, { composite: null, coverage });
+    }
+    state.minCoverage = 8;
+    assert.deepEqual(api.computeRows(registry, stats), []);
+    assert.equal(state.minCoverage, 8);
+    for (const b of benches) state.weights[b.id] = 10;
+    const strict = api.computeRows(registry, stats);
+    assert.ok(strict.length && strict.every(r => r.qualifyingTiers.every(t => t.coverage >= 8)));
+  }
+});
+
 test("Edge cases: single-benchmark weight, zero weights, extreme scores, constant/empty datasets", () => {
   const { api } = createAppHarness();
   const { registry, stats } = loadLiveFixture(api);
@@ -985,16 +1027,15 @@ test("Edge cases: single-benchmark weight, zero weights, extreme scores, constan
   for (const b of benchmarks) state.weights[b.id] = 0;
   state.weights.terminal_bench_41 = 15;
   state.minCoverage = 5;
-  const singleRows = api.computeRows(registry, stats);
-  assert.ok(singleRows.length > 0);
-  for (const r of singleRows) {
-    assert.equal(r.coverage, 1);
-    assert.ok(Number.isFinite(r.composite) && r.composite >= 0 && r.composite <= 100);
-  }
+  assert.deepEqual(api.computeRows(registry, stats), []);
+  const single = api.singleBoardMeasurements(registry, stats, "terminal_bench_41");
+  assert.ok(single.length);
+  assert.ok(single.every(r => Number.isFinite(r.info.raw) && !("composite" in r)));
 
   // 2. All weights zero => empty rows
   for (const b of benchmarks) state.weights[b.id] = 0;
   assert.deepEqual(api.computeRows(registry, stats), []);
+  assert.deepEqual(api.singleBoardMeasurements(registry, stats, "terminal_bench_41"), single);
 
   // 3. Extreme raw scores & non-finite inputs
   api.applyDefaultState();
@@ -1068,10 +1109,9 @@ test("Edge cases: single-benchmark weight, zero weights, extreme scores, constan
   assert.equal(api.calibratedZScore(50, sStats.b_const), 0);
   assert.equal(api.minmaxScore(50, sStats.b_const), 50);
   api.getState().minCoverage = 1;
-  const sRows = api.sortRows(api.computeRows(sReg, sStats), sStats);
-  assert.equal(sRows.length, 2);
-  assert.equal(sRows[0].displayName, "M2");
-  assert.ok(sRows[0].composite > sRows[1].composite);
+  assert.deepEqual(api.computeRows(sReg, sStats), []);
+  const sRows = api.singleBoardMeasurements(sReg, sStats, "b_small");
+  assert.deepEqual(sRows.map(r => r.info.raw), [80, 20]);
 });
 
 test("Performance: fixed-scale cached slider drags stay < 0.05 ms", () => {
