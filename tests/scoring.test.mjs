@@ -92,6 +92,7 @@ function createAppHarness() {
     },
   };
   const tooltipEl = mockElement();
+  const theadEl = mockElement();
   const tbodyEl = mockElement();
   const mockDocument = {
     body: mockElement(),
@@ -100,6 +101,7 @@ function createAppHarness() {
     },
     getElementById(id) {
       if (id === "bench-tooltip") return tooltipEl;
+      if (id === "thead-row") return theadEl;
       if (id === "tbody") return tbodyEl;
       return mockElement();
     },
@@ -189,6 +191,7 @@ function createAppHarness() {
   return {
     api,
     tooltipEl,
+    theadEl,
     tbodyEl,
     location: mockLocation,
     getReloadCalls: () => reloadCalls,
@@ -312,14 +315,14 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
   });
   assert.deepEqual(api.PRESETS.coding.weights, {
     terminal_bench_41: 20,
-    frontiercode_2_0: 20,
-    swesweep: 18,
-    modeldial_coding: 12,
+    frontiercode_2_0: 15,
+    swesweep: 15,
+    modeldial_coding: 10,
     hle_diamond: 2,
     terminal_bench_science_01: 2,
-    zhizhi: 4,
-    octathlon: 6,
-    agent_arena: 8,
+    zhizhi: 8,
+    octathlon: 10,
+    agent_arena: 10,
     arenaofbias_curated: 8,
   });
   assert.deepEqual(api.PRESETS.science.weights, {
@@ -328,11 +331,11 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
     swesweep: 3,
     modeldial_coding: 3,
     hle_diamond: 24,
-    terminal_bench_science_01: 22,
+    terminal_bench_science_01: 24,
     zhizhi: 18,
     octathlon: 14,
     agent_arena: 4,
-    arenaofbias_curated: 2,
+    arenaofbias_curated: 0,
   });
   assert.deepEqual(api.PRESETS.equal.weights, {
     terminal_bench_41: 10,
@@ -394,8 +397,12 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
   assert.ok(appSrc.includes(expectedPhrase), "assets/app.js must include new methodology copy");
   assert.ok(htmlSrc.includes(expectedPhrase), "index.html must include new methodology copy");
   assert.ok(readmeSrc.includes(expectedPhrase), "README.md must include new methodology copy");
-  assert.ok(htmlSrc.includes("assets/app.js?v=23"), "index.html must bump app.js cache query");
+  assert.ok(htmlSrc.includes("assets/app.js?v=24"), "index.html must bump app.js cache query");
   assert.ok(htmlSrc.includes("assets/style.css?v=18"), "index.html must keep style.css cache query");
+
+  // Guard README.md against GitHub MathJax incompatibilities (disallowed macros, raw $$/$ delimiters).
+  assert.equal(readmeSrc.includes("\\operatorname"), false, "README.md must not use disallowed \\operatorname macro");
+  assert.equal(readmeSrc.includes("$$"), false, "README.md must use fenced ```math blocks instead of $$");
 });
 
 test("C1 Shifted Box-Cox and inverse roundtrip accurately (< 1e-10) with domain boundary safety", () => {
@@ -1174,6 +1181,62 @@ test("Zero weights exactly match disabled benchmarks, including partial routes a
   }
 });
 
+test("Science preset (科研推理) handles arenaofbias_curated=0 cleanly: excluded from coverage/scoring, displayed greyed-out, and switches back cleanly", () => {
+  const { api, theadEl, tbodyEl } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+
+  api.applyDefaultState();
+  api.applyPreset("science");
+  assert.equal(state.preset, "science");
+  assert.equal(state.enabled.arenaofbias_curated, true);
+  assert.equal(state.weights.arenaofbias_curated, 0);
+
+  const enabled = api.getEnabledBenchmarks();
+  const active = api.getActiveBenchmarks(enabled);
+  assert.equal(enabled.length, 10, "all 10 columns remain visible in science preset");
+  assert.equal(active.length, 9, "only 9 positive-weight benchmarks participate in scoring/coverage");
+  assert.equal(active.some((b) => b.id === "arenaofbias_curated"), false);
+
+  for (const method of ["zscore", "minmax"]) {
+    state.method = method;
+    const sciRows = api.sortRows(api.computeRows(registry, stats), stats);
+    assert.ok(sciRows.length > 0);
+    assert.ok(sciRows.every((r) => r.coverage <= 9 + 1e-9), `science coverage must never exceed 9 (${method})`);
+
+    // Strict bit-for-bit parity with disabling arenaofbias_curated
+    state.enabled.arenaofbias_curated = false;
+    const disabledRows = api.sortRows(api.computeRows(registry, stats), stats);
+    assert.deepEqual(sciRows, disabledRows);
+    state.enabled.arenaofbias_curated = true;
+
+    // Composite tooltip data excludes zero-weight arenaofbias_curated and sums shares to 1.0
+    const tipData = api.buildCompositeTooltipData(sciRows[0].qualifyingTiers[0]);
+    assert.equal(tipData.activeCount, 9);
+    assert.equal(tipData.items.some((it) => it.label.includes("亿模亿样")), false);
+    const shareSum = tipData.items.reduce((acc, it) => acc + it.share, 0);
+    assert.ok(Math.abs(shareSum - 1) < 1e-12);
+  }
+
+  // Table header marks arenaofbias_curated as 未计权 + is-zero-weight and coverage denominator as /9
+  state.method = "zscore";
+  api.renderTable();
+  assert.match(theadEl.innerHTML, /class="col-bench is-sortable is-zero-weight"[^>]*data-bench-id="arenaofbias_curated"/);
+  assert.match(theadEl.innerHTML, /id="th-share-arenaofbias_curated">未计权</);
+  assert.match(theadEl.innerHTML, /<span class="th-sub">\/9<\/span>/);
+  assert.match(tbodyEl.innerHTML, /cell-score[^"]*is-zero-weight/);
+  assert.match(tbodyEl.innerHTML, /\/9<\/td>/);
+
+  // Switching out to coding (编程工作) restores all 10 active benchmarks and /10 coverage
+  api.applyPreset("coding");
+  assert.equal(api.getActiveBenchmarks(api.getEnabledBenchmarks()).length, 10);
+  api.renderTable();
+  assert.doesNotMatch(theadEl.innerHTML, /is-zero-weight/);
+  assert.match(theadEl.innerHTML, /id="th-share-arenaofbias_curated">8\.0%</);
+  assert.match(theadEl.innerHTML, /<span class="th-sub">\/10<\/span>/);
+  assert.match(tbodyEl.innerHTML, /\/10<\/td>/);
+});
+
 test("100% own-tier monotonicity across presets and adversarial slider weights (0..30) in Z-Score & Min-Max", () => {
   const { api } = createAppHarness();
   const { registry, stats } = loadLiveFixture(api);
@@ -1338,12 +1401,20 @@ test("resetToDefaults restores 综合推荐 default state in place with zero pag
   assert.equal(state.weights.agent_arena, 18);
   assert.equal(state.method, "minmax");
 
-  // Verify URL hash matching a finalized preset resolves to that preset ID
+  // Verify URL hash matching a finalized preset resolves to that preset ID (including science with 0-weight board)
   const codingPayload = { preset: "coding", weights: api.PRESETS.coding.weights, method: "zscore" };
   location.hash = `#${Buffer.from(encodeURIComponent(JSON.stringify(codingPayload))).toString("base64")}`;
   api.initState();
   assert.equal(state.preset, "coding");
   assert.equal(state.weights.terminal_bench_41, 20);
+  assert.equal(state.weights.frontiercode_2_0, 15);
+
+  const sciencePayload = { preset: "science", weights: api.PRESETS.science.weights, method: "zscore" };
+  location.hash = `#${Buffer.from(encodeURIComponent(JSON.stringify(sciencePayload))).toString("base64")}`;
+  api.initState();
+  assert.equal(state.preset, "science");
+  assert.equal(state.weights.arenaofbias_curated, 0);
+  assert.equal(state.enabled.arenaofbias_curated, true);
   location.hash = "";
 
   storage.set(api.STORAGE_KEY, JSON.stringify({ method: "minmax", preset: "coding" }));
