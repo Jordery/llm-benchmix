@@ -6,7 +6,7 @@
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重、跨榜潜因子校准与推理档位展开对比">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=17">
+<link rel="stylesheet" href="assets/style.css?v=18">
 </head>
 <body>
 <header class="topbar">
@@ -39,7 +39,7 @@
             <h1>BenchMix</h1>
             <span class="brand-tag">AI 聚合榜</span>
           </span>
-          <span class="brand-sub">跨榜潜因子校准 · 按档位计分 · 自定义权重组合</span>
+          <span class="brand-sub">跨榜潜因子校准 · 共测选主档 · 自定义权重组合</span>
         </span>
       </a>
     </div>
@@ -147,7 +147,7 @@
 <main class="main-shell">
   <div class="table-meta-bar">
     <div class="table-meta-left">
-      <span id="table-status-text">展示各模型得分最高的达标档位 · 点击含「档」徽标的行可展开全档位明细</span>
+      <span id="table-status-text">每模型按共测榜单择优展示主档综合分 · 点击含「档」徽标的行可展开各档实测对比</span>
     </div>
     <div class="table-meta-right">
       <span class="legend-item"><span class="best-dot-sample" aria-hidden="true"></span>单榜最高分</span>
@@ -194,8 +194,8 @@
             <p>标尺按版本固定，日常刷新不重新拟合。本档实测直接计分；缺测不补零，也不计入覆盖。本档基准是有效实测校准分按稳定度 <code>1/τ²</code> 加权的均值。同一模型相隔 1–2 档的明确档位若实测了缺失项，且双方在该榜以外另有至少两个共同实测榜，则该项权重一半用本档基准，一半参考邻档该项实测；否则全部用本档基准。多个邻档按距离和稳定度加权，参考档不必达到展示门槛。Min-Max 下先将本档基准逆变换到该项百分制，再与邻档的百分制实测混合。</p>
           </div>
           <div class="method-item">
-            <strong>3. 仅以本档实测过滤和展示</strong>
-            <p>按模型和推理档位分别计分。某项只有未标注档位的成绩时，按既有规则归并至主旗舰档位。主行与展开首行均为最高分达标档。缺测显示 —，不参与单榜排名或热力。致知的权重和覆盖拆为 60% Agentic 与 40% 推理；仅实测一路时标 A 或 R，缺失一路单独估计。每档至少实测 5 个正权榜单，门槛只能调高，不随榜单数降低。没有达标档位时可查看单榜实测。关闭或零权的榜单不参与估计、计分或覆盖。</p>
+            <strong>3. 共测选主档、模型单一综合分与展开对照</strong>
+            <p>按模型和推理档位分别保存实测与覆盖（仅当某项全无显式档位行时才按既有规则归并至主旗舰档位）。每档须实测至少 5 个正权榜单（门槛只能调高，不随榜单数降低）。多档达标时，<strong>不按各档综合分直接比大小</strong>（避免不同覆盖组合导致辛普森悖论），也<strong>不硬编码 <code>max</code></strong>（尊重 <code>xhigh &gt; max</code> 等真实档位倒挂）；而是先取全部达标档位共同实测的正权通道，在当前归一化尺度（Z-Score 或 Min-Max）下按用户权重加权平均择优为主档，无共同交集时回退为两两共测正权通道的净加权平均优势（平局依次按覆盖数、单档综合分、档位高低打破）。每个模型仅以主档按 50/50 公式计算<strong>唯一综合分</strong>并原样保留主档实测，<strong>仅在模型主行显示综合分</strong>；展开后的全部档位子行（含<code>主榜</code>）留空综合分列，专用于各档原始分项与覆盖对比。缺测显示 —，不参与单榜排名或热力；致知拆为 60% Agentic（<code>A</code>）与 40% 推理（<code>R</code>），关闭或零权榜单完全退出估计、计分与覆盖。</p>
           </div>
         </div>
       </details>
@@ -205,6 +205,6 @@
 
 <div id="bench-tooltip" class="bench-tooltip hidden" role="tooltip"></div>
 
-<script src="assets/app.js?v=21"></script>
+<script src="assets/app.js?v=22"></script>
 </body>
 </html>

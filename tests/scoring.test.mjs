@@ -92,6 +92,7 @@ function createAppHarness() {
     },
   };
   const tooltipEl = mockElement();
+  const tbodyEl = mockElement();
   const mockDocument = {
     body: mockElement(),
     createElement() {
@@ -99,6 +100,7 @@ function createAppHarness() {
     },
     getElementById(id) {
       if (id === "bench-tooltip") return tooltipEl;
+      if (id === "tbody") return tbodyEl;
       return mockElement();
     },
     querySelector() {
@@ -149,6 +151,9 @@ function createAppHarness() {
       resetToDefaults,
       computeStatsByBenchmark,
       computeRows,
+      rankQualifyingTiers,
+      scoreTier,
+      scoringWeights,
       sortRows,
       compositeFromScores,
       shiftedBoxCox,
@@ -166,6 +171,8 @@ function createAppHarness() {
       getBenchCellInfo,
       buildCompositeTooltipData,
       renderBenchCell,
+      renderEffortSubRows,
+      renderTable,
       showCellTooltip,
       showCompositeTooltip,
       formatCoverage,
@@ -179,6 +186,7 @@ function createAppHarness() {
   return {
     api,
     tooltipEl,
+    tbodyEl,
     getReloadCalls: () => reloadCalls,
     getReplaceStateCalls: () => replaceStateCalls,
     storage,
@@ -357,8 +365,8 @@ test("Preset weights remain completely unchanged and Candidate C penalty artifac
   assert.ok(appSrc.includes(expectedPhrase), "assets/app.js must include new methodology copy");
   assert.ok(htmlSrc.includes(expectedPhrase), "index.html must include new methodology copy");
   assert.ok(readmeSrc.includes(expectedPhrase), "README.md must include new methodology copy");
-  assert.ok(htmlSrc.includes("assets/app.js?v=21"), "index.html must bump app.js cache query");
-  assert.ok(htmlSrc.includes("assets/style.css?v=17"), "index.html must bump style.css cache query");
+  assert.ok(htmlSrc.includes("assets/app.js?v=22"), "index.html must bump app.js cache query");
+  assert.ok(htmlSrc.includes("assets/style.css?v=18"), "index.html must bump style.css cache query");
 });
 
 test("C1 Shifted Box-Cox and inverse roundtrip accurately (< 1e-10) with domain boundary safety", () => {
@@ -604,22 +612,34 @@ test("Dual-subchannel fractional coverage, cell display tags (A/R), calibrated-Z
   assert.equal(kimi.coverage, 10);
   assert.equal(api.formatCoverage(kimi.coverage), "10");
 
-  // Sorting by zhizhi column must use calibrated Z:
-  // GPT-6 Astra (xhigh, 79.54R, z=2.358) leads, Claude Opus 5.5 (max, 97.99A, z=1.998) is #2,
+  // Sorting by zhizhi column must use calibrated Z while keeping primary-tier observed cells verbatim:
+  // Claude Opus 5.5 (max, 97.99A, z=1.998) leads, Gemini 4 Neon (xhigh, 92.59A, z=1.850) is #2,
+  // GPT-6 Astra selects max as primary and preserves max's own 90.31A (never overwritten by xhigh's 79.54R),
   // and Gemini 4 Carbon (61.7R) ranks above MiniMax M4 (61.0).
   state.sortKey = "zhizhi";
   state.sortDir = "desc";
   const sortedByZhizhi = api.sortRows(rows, stats);
-  const idxAstra6 = sortedByZhizhi.findIndex((r) => r.displayName === "GPT-6 Astra");
   const idxOpus = sortedByZhizhi.findIndex((r) => r.displayName === "Claude Opus 5.5");
+  const idxNeon = sortedByZhizhi.findIndex((r) => r.displayName === "Gemini 4 Neon");
+  const idxAstra6 = sortedByZhizhi.findIndex((r) => r.displayName === "GPT-6 Astra");
   const idxCarbon = sortedByZhizhi.findIndex((r) => r.displayName === "Gemini 4 Carbon");
   const idxMM = sortedByZhizhi.findIndex((r) => r.displayName === "MiniMax M4");
-  assert.equal(idxAstra6, 0, "GPT-6 Astra (xhigh, 79.54R) should lead zhizhi calibrated-Z sort");
-  assert.equal(idxOpus, 1, "Claude Opus 5.5 (max, 98.0A) should be #2 in zhizhi calibrated-Z sort");
+  assert.equal(idxOpus, 0, "Claude Opus 5.5 (max, 98.0A) should lead zhizhi calibrated-Z sort");
+  assert.equal(idxNeon, 1, "Gemini 4 Neon (xhigh, 92.6A) should be #2 in zhizhi calibrated-Z sort");
+  assert.equal(idxAstra6, 2, "GPT-6 Astra (max, 90.3A) should be #3 with verbatim primary-tier observed cell");
+  const astra6Cell = api.getBenchCellInfo(
+    sortedByZhizhi[idxAstra6].scoresByBench,
+    sortedByZhizhi[idxAstra6].tierMeta,
+    "zhizhi",
+    stats
+  );
+  assert.equal(sortedByZhizhi[idxAstra6].winningEffort, "max");
+  assert.equal(astra6Cell.tag, "A");
+  assert.ok(Math.abs(astra6Cell.raw - 90.31) < 0.05);
   assert.ok(idxCarbon >= 0 && idxMM >= 0 && idxCarbon < idxMM, "Gemini 4 Carbon (61.7R) must sort above MiniMax M4 (61.0)");
 });
 
-test("Main row matches top expanded subrow 100% identically across all models and all 5 presets", () => {
+test("Main row matches selected primary tier identically and non-primary tiers carry no composite across all 5 presets", () => {
   const { api } = createAppHarness();
   const { registry, stats } = loadLiveFixture(api);
   const state = api.getState();
@@ -634,6 +654,7 @@ test("Main row matches top expanded subrow 100% identically across all models an
       for (const row of rows) {
         const top = row.qualifyingTiers[0];
         assert.ok(top);
+        assert.equal(top.isPrimary, true);
         assert.equal(row.composite, top.composite);
         assert.equal(row.winningEffort, top.effort);
         assert.equal(row.winningEffortLabel, top.displayLabel);
@@ -644,7 +665,11 @@ test("Main row matches top expanded subrow 100% identically across all models an
         for (let i = 0; i < row.qualifyingTiers.length; i += 1) {
           assert.ok(row.qualifyingTiers[i].coverage >= 5 - 1e-9);
           if (i > 0) {
-            assert.ok(row.qualifyingTiers[i - 1].composite >= row.qualifyingTiers[i].composite);
+            assert.equal(row.qualifyingTiers[i].isPrimary, false);
+            assert.equal(row.qualifyingTiers[i].composite, null);
+            assert.ok(
+              row.qualifyingTiers[i - 1].selectionScore >= row.qualifyingTiers[i].selectionScore - 1e-12
+            );
           }
         }
       }
@@ -717,46 +742,282 @@ test("7-0 dominance check on live data under user screenshot weights", () => {
   assert.ok(mmTier("Claude Fable 5.2", "max") - mmTier("Gemini 4 Neon", "xhigh") > 5);
 });
 
-test("Sol: neighboring scores influence only the corresponding missing channels and are explained", () => {
+test("Sol: shared-benchmark selects max as primary, neighboring scores affect only missing channels and are explained", () => {
   const { api, tooltipEl } = createAppHarness();
   const { registry, stats } = loadLiveFixture(api);
   Object.assign(api.getState().weights, screenshotWeights);
   const row = api.computeRows(registry, stats).find(r => r.displayName === "GPT-6.2 Sol");
-  const [xhigh, max] = row.qualifyingTiers;
-  assert.equal(row.winningEffort, "xhigh");
-  assert.equal(xhigh.coverage, 5.4);
+  const [max, xhigh] = row.qualifyingTiers;
+  assert.equal(row.winningEffort, "max");
+  assert.equal(max.effort, "max");
+  assert.equal(xhigh.effort, "xhigh");
   assert.equal(max.coverage, 7);
-  assert.ok(Math.abs(xhigh.composite - 76.05353) < 1e-5);
-  assert.ok(Math.abs(max.composite - 75.30818) < 1e-5);
-  const changed = structuredClone(registry);
-  changed.get(row.key).tiers.get("max").modeldial_coding += 1;
-  const raised = api.computeRows(changed, stats).find(r => r.key === row.key);
-  assert.equal(raised.composite, row.composite);
-  assert.ok(raised.qualifyingTiers[1].composite > max.composite);
+  assert.equal(xhigh.coverage, 5.4);
+  assert.equal(xhigh.composite, null);
+  assert.ok(Math.abs(row.composite - 75.30818) < 1e-5);
 
-  const tb = api.getBenchmarks().find(b => b.id === "terminal_bench_41");
-  const tips = [];
-  const html = api.renderBenchCell(tb, 0, null, {}, {}, true, tips, xhigh, row.displayName, xhigh.effort);
-  assert.match(html, />—<\/td>/);
-  assert.doesNotMatch(html, /data-heat|is-best|61\.5|&[lg]t;/);
-  api.showCellTooltip(tooltipEl, tips[0]);
+  // Raising a channel max already measured on xhigh cannot change max's composite.
+  const changedShared = structuredClone(registry);
+  changedShared.get(row.key).tiers.get("xhigh").modeldial_coding += 1;
+  const afterShared = api.computeRows(changedShared, stats).find(r => r.key === row.key);
+  assert.equal(afterShared.winningEffort, "max");
+  assert.equal(afterShared.composite, row.composite);
+
+  // Raising a channel max missed (octathlon) on eligible neighbor xhigh increases max's composite.
+  const changedMissing = structuredClone(registry);
+  changedMissing.get(row.key).tiers.get("xhigh").octathlon += 1;
+  const afterMissing = api.computeRows(changedMissing, stats).find(r => r.key === row.key);
+  assert.equal(afterMissing.winningEffort, "max");
+  assert.ok(afterMissing.composite > row.composite);
+
+  // Primary tier missing cell (octathlon) shows clean "—" with honest 50/50 neighbor tooltip.
+  const oct = api.getBenchmarks().find(b => b.id === "octathlon");
+  const primaryTips = [];
+  const primaryHtml = api.renderBenchCell(oct, 7, null, {}, {}, true, primaryTips, max, row.displayName, max.effort);
+  assert.match(primaryHtml, />—<\/td>/);
+  assert.doesNotMatch(primaryHtml, /data-heat|is-best|74\.3|&[lg]t;/);
+  api.showCellTooltip(tooltipEl, primaryTips[0]);
   assert.match(tooltipEl.innerHTML, /未测 · 不计覆盖/);
-  assert.match(tooltipEl.innerHTML, /max 实测 61\.5/);
+  assert.match(tooltipEl.innerHTML, /xhigh 实测 74\.3/);
+
+  // Non-primary subrow missing cell (TB 4.1 on xhigh) explains it is raw-only without a composite score.
+  const tb = api.getBenchmarks().find(b => b.id === "terminal_bench_41");
+  const subTips = [];
+  const subHtml = api.renderBenchCell(tb, 0, null, {}, {}, false, subTips, xhigh, row.displayName, xhigh.effort);
+  assert.match(subHtml, />—<\/td>/);
+  api.showCellTooltip(tooltipEl, subTips[0]);
+  assert.match(tooltipEl.innerHTML, /未测 · 不计覆盖/);
+  assert.match(tooltipEl.innerHTML, /不单独计综合分/);
+
   for (const method of ["zscore", "minmax"]) {
     api.getState().method = method;
-    const tier = api.computeRows(registry, stats).find(r => r.key === row.key)
-      .qualifyingTiers.find(t => t.effort === "xhigh");
+    const solRow = api.computeRows(registry, stats).find(r => r.key === row.key);
+    const tier = solRow.qualifyingTiers[0];
+    assert.equal(tier.effort, "max");
     const account = api.buildCompositeTooltipData(tier);
-    assert.ok(Math.abs(account.measured - 0.56) < 1e-12);
-    assert.ok(Math.abs(account.neighbor - 0.125) < 1e-12);
-    assert.ok(Math.abs(account.own - 0.315) < 1e-12);
+    assert.ok(Math.abs(account.measured - 0.60) < 1e-12);
+    assert.ok(Math.abs(account.neighbor - 0.105) < 1e-12);
+    assert.ok(Math.abs(account.own - 0.295) < 1e-12);
     assert.ok(Math.abs(account.baseline + account.delta - tier.composite) < 1e-10);
     api.showCompositeTooltip(tooltipEl, { tier, modelName: row.displayName });
-    assert.match(tooltipEl.innerHTML, /邻档 12\.5%/);
+    assert.match(tooltipEl.innerHTML, /邻档 10\.5%/);
+    assert.match(tooltipEl.innerHTML, /共测正权通道/);
   }
 });
 
-test("Raising any measured channel cannot lower any tier or cost its model the lead", () => {
+test("Shared-benchmark primary tier selection on live data (eliminates Simpson's paradox, respects inversions, adapts with weights)", () => {
+  const { api } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+
+  const winnerFor = (presetOrWeights, method, modelName) => {
+    api.applyDefaultState();
+    if (typeof presetOrWeights === "string") api.applyPreset(presetOrWeights);
+    else Object.assign(state.weights, presetOrWeights);
+    state.method = method;
+    const row = api.computeRows(registry, stats).find((r) => r.displayName === modelName);
+    assert.ok(row, `missing row for ${modelName}`);
+    return row;
+  };
+
+  // Simpson's paradox fixes: GPT-6.2 Sol and GPT-6 Astra both pick max across all presets & modes.
+  for (const method of ["zscore", "minmax"]) {
+    for (const profile of [...Object.keys(api.PRESETS), screenshotWeights]) {
+      const sol = winnerFor(profile, method, "GPT-6.2 Sol");
+      assert.equal(sol.winningEffort, "max", `GPT-6.2 Sol should pick max (${method})`);
+      assert.equal(sol.selectionMode, "intersection");
+
+      const astra6 = winnerFor(profile, method, "GPT-6 Astra");
+      assert.equal(astra6.winningEffort, "max", `GPT-6 Astra should pick max (${method})`);
+      assert.equal(astra6.selectionMode, "intersection");
+    }
+  }
+
+  // Genuine effort inversions respected (never hardcoding max):
+  // GPT-6.2 Astra -> xhigh under balanced/coding/community/equal/screenshot in both modes.
+  for (const method of ["zscore", "minmax"]) {
+    for (const profile of ["balanced", "coding", "community", "equal", screenshotWeights]) {
+      assert.equal(
+        winnerFor(profile, method, "GPT-6.2 Astra").winningEffort,
+        "xhigh",
+        `GPT-6.2 Astra should respect genuine xhigh > max inversion (${method})`
+      );
+    }
+    // Under heavy reasoning weights, GPT-6.2 Astra adapts to max where max leads on HLE-D.
+    assert.equal(winnerFor("reasoning", method, "GPT-6.2 Astra").winningEffort, "max");
+  }
+
+  // Claude Fable 5.1 -> xhigh under balanced/coding/community/equal/screenshot in both modes (and reasoning in zscore).
+  for (const method of ["zscore", "minmax"]) {
+    for (const profile of ["balanced", "coding", "community", "equal", screenshotWeights]) {
+      assert.equal(
+        winnerFor(profile, method, "Claude Fable 5.1").winningEffort,
+        "xhigh",
+        `Claude Fable 5.1 should respect genuine xhigh > max inversion (${method})`
+      );
+    }
+  }
+  assert.equal(winnerFor("reasoning", "zscore", "Claude Fable 5.1").winningEffort, "xhigh");
+
+  // Grok 4.7 adapts primary tier dynamically with active weights in both Z-Score and Min-Max.
+  for (const method of ["zscore", "minmax"]) {
+    assert.equal(winnerFor("balanced", method, "Grok 4.7").winningEffort, "high");
+    assert.equal(winnerFor("coding", method, "Grok 4.7").winningEffort, "high");
+    assert.equal(winnerFor("equal", method, "Grok 4.7").winningEffort, "high");
+    assert.equal(winnerFor("reasoning", method, "Grok 4.7").winningEffort, "xhigh");
+    assert.equal(winnerFor("community", method, "Grok 4.7").winningEffort, "xhigh");
+    assert.equal(winnerFor(screenshotWeights, method, "Grok 4.7").winningEffort, "xhigh");
+
+    // Zeroing modeldial_coding excludes it from primary selection identically to disabling it.
+    api.applyDefaultState();
+    state.method = method;
+    assert.equal(api.computeRows(registry, stats).find((r) => r.displayName === "Grok 4.7").winningEffort, "high");
+    state.weights.modeldial_coding = 0;
+    const grokZero = api.computeRows(registry, stats).find((r) => r.displayName === "Grok 4.7");
+    assert.equal(grokZero.winningEffort, "xhigh");
+    state.weights.modeldial_coding = 11;
+    state.enabled.modeldial_coding = false;
+    const grokDisabled = api.computeRows(registry, stats).find((r) => r.displayName === "Grok 4.7");
+    assert.equal(grokDisabled.winningEffort, "xhigh");
+    assert.equal(grokZero.composite, grokDisabled.composite);
+  }
+});
+
+test("Pairwise fallback when full intersection is empty, plus exact tie-breaking order", () => {
+  const { api } = createAppHarness();
+  const benchIds = ["b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7"];
+  const benches = benchIds.map((id) => ({ id, name: id, default_weight: 10 }));
+  const snapshot = { version: 1, channels: makeSyntheticLinearStats(benchIds) };
+
+  // 1. 3-tier model with empty full intersection, all pairs overlapping:
+  //    max observes {b3,b4,b5,b6,b7} (misses b0,b1,b2)
+  //    xhigh observes {b0,b1,b2,b6,b7} (misses b3,b4,b5)
+  //    high observes {b0,b1,b2,b3,b4,b5} (misses b6,b7)
+  //    Full intersection = {} -> triggers pairwise fallback.
+  //    Pairs: (max,xhigh) share {b6,b7}, (max,high) share {b3,b4,b5}, (xhigh,high) share {b0,b1,b2}.
+  const makePairwiseData = (tierScores) => {
+    const data = Object.fromEntries(benchIds.map((id) => [id, { status: "ok", models: [] }]));
+    for (const [effort, scores] of Object.entries(tierScores)) {
+      for (const [id, score] of Object.entries(scores)) {
+        data[id].models.push({ model: `ModelA (${effort})`, vendor: "Test", score });
+      }
+    }
+    return data;
+  };
+
+  // Design so xhigh genuinely wins pairwise net advantage over both max and high (testing non-hardcoded max).
+  // (xhigh vs max on b6,b7): xhigh=30, max=20 => +10 (MM) / +1.0 (Z)
+  // (xhigh vs high on b0,b1,b2): xhigh=25, high=15 => +10 (MM) / +1.0 (Z)
+  // (max vs high on b3,b4,b5): max=22, high=20 => +2 (MM) / +0.2 (Z)
+  // Net advantages (Z): xhigh = +2.0, max = -1.0 + 0.2 = -0.8, high = -1.0 - 0.2 = -1.2 => xhigh > max > high.
+  const pairwiseData = makePairwiseData({
+    max: { b3: 22, b4: 22, b5: 22, b6: 20, b7: 20 },
+    xhigh: { b0: 25, b1: 25, b2: 25, b6: 30, b7: 30 },
+    high: { b0: 15, b1: 15, b2: 15, b3: 20, b4: 20, b5: 20 },
+  });
+  for (const method of ["zscore", "minmax"]) {
+    const { registry, stats } = api.loadFixture(benches, pairwiseData, {}, snapshot);
+    api.getState().method = method;
+    const [row] = api.computeRows(registry, stats);
+    assert.equal(row.selectionMode, "pairwise");
+    assert.equal(row.sharedChannelCount, 3);
+    assert.equal(row.winningEffort, "xhigh");
+    assert.deepEqual(
+      row.qualifyingTiers.map((t) => t.effort),
+      ["xhigh", "max", "high"]
+    );
+    const expectedXhighAdv = method === "minmax" ? 20 : 2.0;
+    const expectedMaxAdv = method === "minmax" ? -8 : -0.8;
+    const expectedHighAdv = method === "minmax" ? -12 : -1.2;
+    assert.ok(Math.abs(row.qualifyingTiers[0].selectionScore - expectedXhighAdv) < 1e-10);
+    assert.ok(Math.abs(row.qualifyingTiers[1].selectionScore - expectedMaxAdv) < 1e-10);
+    assert.ok(Math.abs(row.qualifyingTiers[2].selectionScore - expectedHighAdv) < 1e-10);
+    // Sum of net pairwise advantages is identically 0.
+    const sumAdv = row.qualifyingTiers.reduce((s, t) => s + t.selectionScore, 0);
+    assert.ok(Math.abs(sumAdv) < 1e-12);
+  }
+
+  // 2. Pairwise with one disjoint pair (10 benchmarks: A={0..4}, B={5..9}, C={2..6}) -> B > C > A.
+  const tenIds = ["b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9"];
+  const tenBenches = tenIds.map((id) => ({ id, name: id, default_weight: 10 }));
+  const tenSnap = { version: 1, channels: makeSyntheticLinearStats(tenIds) };
+  const disjointPairData = Object.fromEntries(tenIds.map((id) => [id, { status: "ok", models: [] }]));
+  for (const [effort, scores] of Object.entries({
+    max: { b0: 10, b1: 10, b2: 10, b3: 10, b4: 10 },
+    xhigh: { b5: 30, b6: 30, b7: 30, b8: 30, b9: 30 },
+    high: { b2: 20, b3: 20, b4: 20, b5: 20, b6: 20 },
+  })) {
+    for (const [id, score] of Object.entries(scores)) {
+      disjointPairData[id].models.push({ model: `ModelB (${effort})`, vendor: "Test", score });
+    }
+  }
+  {
+    const { registry, stats } = api.loadFixture(tenBenches, disjointPairData, {}, tenSnap);
+    const [row] = api.computeRows(registry, stats);
+    assert.equal(row.selectionMode, "pairwise");
+    assert.equal(row.sharedChannelCount, 2); // (max,high) and (xhigh,high); (max,xhigh) disjoint
+    assert.deepEqual(
+      row.qualifyingTiers.map((t) => t.effort),
+      ["xhigh", "high", "max"]
+    );
+  }
+
+  // 3. Completely disjoint 2-tier model (0 pairwise overlaps): falls back cleanly to coverage -> composite -> effortRank
+  const disjointTwoData = Object.fromEntries(tenIds.map((id) => [id, { status: "ok", models: [] }]));
+  for (const [effort, scores] of Object.entries({
+    max: { b0: 15, b1: 15, b2: 15, b3: 15, b4: 15 },
+    high: { b5: 35, b6: 35, b7: 35, b8: 35, b9: 35 },
+  })) {
+    for (const [id, score] of Object.entries(scores)) {
+      disjointTwoData[id].models.push({ model: `ModelC (${effort})`, vendor: "Test", score });
+    }
+  }
+  {
+    const { registry, stats } = api.loadFixture(tenBenches, disjointTwoData, {}, tenSnap);
+    const [row] = api.computeRows(registry, stats);
+    assert.equal(row.selectionMode, "pairwise");
+    assert.equal(row.sharedChannelCount, 0);
+    assert.equal(row.winningEffort, "high", "With 0 pairwise overlap and equal coverage, higher single-tier composite wins");
+  }
+
+  // 4. Exact tie-breaking order:
+  //    (a) Equal shared score -> higher active coverage wins (even if lower effort rank)
+  const tieCovData = makePairwiseData({
+    max: { b0: 20, b1: 20, b2: 20, b3: 20, b4: 20 },
+    high: { b0: 20, b1: 20, b2: 20, b3: 20, b4: 20, b5: 10 },
+  });
+  {
+    const { registry, stats } = api.loadFixture(benches, tieCovData, {}, snapshot);
+    const [row] = api.computeRows(registry, stats);
+    assert.equal(row.selectionMode, "intersection");
+    assert.equal(row.winningEffort, "high", "Higher active coverage must break shared-score tie");
+  }
+
+  //    (b) Equal shared score + equal coverage -> higher single-tier composite wins
+  const tieCompData = makePairwiseData({
+    max: { b0: 20, b1: 20, b2: 20, b3: 20, b4: 10 },
+    high: { b0: 20, b1: 20, b2: 20, b3: 20, b5: 40 },
+  });
+  {
+    const { registry, stats } = api.loadFixture(benches, tieCompData, {}, snapshot);
+    const [row] = api.computeRows(registry, stats);
+    assert.equal(row.selectionMode, "intersection");
+    assert.equal(row.winningEffort, "high", "Higher single-tier composite must break shared+coverage tie");
+  }
+
+  //    (c) Equal shared score + equal coverage + equal single-tier composite -> higher effortRank wins
+  const tieEffortData = makePairwiseData({
+    high: { b0: 20, b1: 20, b2: 20, b3: 20, b4: 20 },
+    max: { b0: 20, b1: 20, b2: 20, b3: 20, b4: 20 },
+  });
+  {
+    const { registry, stats } = api.loadFixture(benches, tieEffortData, {}, snapshot);
+    const [row] = api.computeRows(registry, stats);
+    assert.equal(row.winningEffort, "max", "Higher effortRank must break complete tie");
+  }
+});
+
+test("Primary-tier 50/50 monotonicity and per-tier non-degradation under all +1 perturbations", () => {
   const { api } = createAppHarness();
   const { registry, stats } = loadLiveFixture(api);
   const state = api.getState();
@@ -765,9 +1026,15 @@ test("Raising any measured channel cannot lower any tier or cost its model the l
     state.method = method;
     for (const weights of profiles) {
       Object.assign(state.weights, weights);
+      const active = api.getActiveBenchmarks(api.getEnabledBenchmarks());
+      const channels = api.getScoringChannels(active);
+      const scoring = api.scoringWeights(channels);
       const before = api.computeRows(registry, stats);
       for (const row of before) {
         const entry = registry.get(row.key);
+        const beforeSingle = new Map(
+          row.qualifyingTiers.map((t) => [t.effort, api.scoreTier(t.source, scoring).unbounded])
+        );
         // New registry identity rebuilds all estimates for the model including hidden donors.
         for (const [effort, scores] of entry.tiers) {
           for (const [id, raw] of Object.entries(scores)) {
@@ -776,11 +1043,18 @@ test("Raising any measured channel cannot lower any tier or cost its model the l
             const changed = new Map([[row.key, { ...entry, tiers }]]);
             const [after] = api.computeRows(changed, stats);
             const context = `${method}: ${row.displayName} ${effort} ${id}`;
-            assert.ok(after.composite >= row.composite - 1e-10, context);
-            if (effort === row.winningEffort) assert.equal(after.winningEffort, effort, context);
-            const deltas = new Map(after.qualifyingTiers.map(t => [
-              t.effort, t.unbounded - row.qualifyingTiers.find(old => old.effort === t.effort).unbounded,
-            ]));
+            if (effort === row.winningEffort) {
+              assert.equal(after.winningEffort, effort, context);
+              assert.ok(after.composite >= row.composite - 1e-10, context);
+            } else if (after.winningEffort === row.winningEffort) {
+              assert.ok(after.composite >= row.composite - 1e-10, context);
+            }
+            const deltas = new Map(
+              after.qualifyingTiers.map((t) => [
+                t.effort,
+                api.scoreTier(t.source, scoring).unbounded - beforeSingle.get(t.effort),
+              ])
+            );
             for (const delta of deltas.values()) {
               assert.ok(delta >= -1e-10, context);
               if (deltas.has(effort)) assert.ok(delta <= deltas.get(effort) + 1e-10, context);
@@ -789,6 +1063,62 @@ test("Raising any measured channel cannot lower any tier or cost its model the l
         }
       }
     }
+  }
+});
+
+test("Expanded effort sub-rows omit composite score (including 主榜) while main row displays model composite", () => {
+  const { api, tbodyEl } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+
+  api.applyDefaultState();
+  Object.assign(state.weights, screenshotWeights);
+  const rows = api.sortRows(api.computeRows(registry, stats), stats);
+  const astra = rows.find((r) => r.displayName === "GPT-6.3 Astra");
+  const sol = rows.find((r) => r.displayName === "GPT-6.2 Sol");
+  assert.ok(astra && sol);
+
+  state.expanded[astra.key] = true;
+  state.expanded[sol.key] = true;
+  api.renderTable();
+
+  const html = tbodyEl.innerHTML;
+  const trList = [...html.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+
+  for (const [modelRow, expectedEfforts, expectedCoverages] of [
+    [astra, ["max", "xhigh", "medium"], ["7/10", "6/10", "5/10"]],
+    [sol, ["max", "xhigh"], ["7/10", "5.4/10"]],
+  ]) {
+    // Main row displays the model's single composite score with tooltip hook
+    const mainTr = trList.find((tr) => tr.includes(`data-key="${modelRow.key}"`) && tr.includes("model-main-row"));
+    assert.ok(mainTr, `missing main row for ${modelRow.displayName}`);
+    const mainCompMatch = mainTr.match(/<td class="composite-cell has-comp-tip"[^>]*>([^<]*)<\/td>/);
+    assert.ok(mainCompMatch, `main row for ${modelRow.displayName} must render composite score cell`);
+    assert.equal(mainCompMatch[1].trim(), (Math.round(modelRow.composite * 10) / 10).toFixed(1));
+
+    // All expanded sub-rows (including the 主榜 sub-row) omit composite score completely
+    const subTrs = trList.filter((tr) => tr.includes(`data-parent-key="${modelRow.key}"`) && tr.includes("effort-subrow"));
+    assert.equal(subTrs.length, expectedEfforts.length);
+    subTrs.forEach((tr, idx) => {
+      assert.ok(tr.includes(`data-effort="${expectedEfforts[idx]}"`));
+      if (idx === 0) {
+        assert.ok(tr.includes("is-winner"), "first sub-row must carry is-winner class");
+        assert.ok(tr.includes("subrow-winner-tag") && tr.includes("主榜"), "first sub-row must keep 主榜 badge");
+      }
+      // Composite column cell must be completely empty and have no composite tooltip hooks
+      const subCompMatch = tr.match(/<td class="([^"]*composite-cell[^"]*)"([^>]*)>([\s\S]*?)<\/td>/);
+      assert.ok(subCompMatch, `sub-row ${expectedEfforts[idx]} must preserve composite column td`);
+      assert.equal(subCompMatch[3].trim(), "", `sub-row ${expectedEfforts[idx]} must display no composite score`);
+      assert.equal(subCompMatch[1].includes("has-comp-tip"), false);
+      assert.equal(subCompMatch[2].includes("data-comp-tip"), false);
+      // All 10 individual benchmark cells + coverage column are intact
+      const benchTds = tr.match(/<td class="cell-score\b/g) || [];
+      assert.equal(benchTds.length, 10, `sub-row ${expectedEfforts[idx]} must keep all 10 benchmark cells`);
+      assert.ok(
+        tr.includes(`>${expectedCoverages[idx]}</td>`),
+        `sub-row ${expectedEfforts[idx]} must keep coverage ${expectedCoverages[idx]}`
+      );
+    });
   }
 });
 
@@ -866,7 +1196,6 @@ test("100% own-tier monotonicity across presets and adversarial slider weights (
 
       for (const r of rows) {
         for (const t of r.qualifyingTiers) {
-          // Verify bit-for-bit parity between computeRows and compositeFromScores
           const direct = api.compositeFromScores(
             t.scoresByBench,
             active,
@@ -877,10 +1206,14 @@ test("100% own-tier monotonicity across presets and adversarial slider weights (
             t.effort,
             impModel
           );
-          assert.equal(direct.composite, t.composite, `parity composite mismatch on ${r.displayName} (${t.effort})`);
+          if (t.isPrimary) {
+            // Verify bit-for-bit parity between computeRows and compositeFromScores on primary tier
+            assert.equal(direct.composite, t.composite, `parity composite mismatch on ${r.displayName} (${t.effort})`);
+            assert.equal(direct.composite, r.composite, `parity row composite mismatch on ${r.displayName}`);
+          }
           assert.equal(direct.coverage, t.coverage, `parity coverage mismatch on ${r.displayName} (${t.effort})`);
 
-          const baseScore = t.composite;
+          const baseScore = direct.composite;
           for (const ch of allChannels) {
             if (t.scoresByBench[ch.id] === undefined) continue;
             const raised = { ...t.scoresByBench, [ch.id]: t.scoresByBench[ch.id] + 1.0 };
