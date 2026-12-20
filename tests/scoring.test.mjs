@@ -143,11 +143,14 @@ function createAppHarness() {
       getUiFilter: () => uiFilter,
       BENCH_SUBCHANNELS,
       PRESETS,
+      DEFAULT_PRESET,
+      STORAGE_KEY,
       MAX_WEIGHT,
       DEFAULT_MIN_COVERAGE,
       validateCalibration,
       applyPreset,
       applyDefaultState,
+      initState,
       resetToDefaults,
       computeStatsByBenchmark,
       computeRows,
@@ -187,6 +190,7 @@ function createAppHarness() {
     api,
     tooltipEl,
     tbodyEl,
+    location: mockLocation,
     getReloadCalls: () => reloadCalls,
     getReplaceStateCalls: () => replaceStateCalls,
     storage,
@@ -268,56 +272,67 @@ function scoresFromZ(zMap) {
   return out;
 }
 
-test("Preset weights remain completely unchanged and Candidate C penalty artifacts are removed", () => {
+test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推荐, and legacy artifacts are absent", () => {
   const { api } = createAppHarness();
   assert.equal(api.MAX_WEIGHT, 30);
-  assert.deepEqual(api.PRESETS.balanced.weights, {
-    terminal_bench_41: 12,
-    frontiercode_2_0: 12,
+  assert.equal(api.DEFAULT_PRESET, "recommended");
+  assert.deepEqual(
+    Object.entries(api.PRESETS).map(([id, p]) => [id, p.label]),
+    [
+      ["recommended", "综合推荐"],
+      ["balanced", "均衡全能"],
+      ["coding", "编程工作"],
+      ["science", "科研推理"],
+      ["equal", "等权十项"],
+    ]
+  );
+  assert.deepEqual(api.PRESETS.recommended.weights, {
+    terminal_bench_41: 10,
+    frontiercode_2_0: 10,
     swesweep: 10,
-    modeldial_coding: 11,
-    hle_diamond: 13,
-    terminal_bench_science_01: 11,
-    zhizhi: 10,
-    octathlon: 14,
-    agent_arena: 13,
-    arenaofbias_curated: 11,
+    modeldial_coding: 5,
+    hle_diamond: 10,
+    terminal_bench_science_01: 10,
+    zhizhi: 15,
+    octathlon: 15,
+    agent_arena: 10,
+    arenaofbias_curated: 5,
+  });
+  assert.deepEqual(api.PRESETS.balanced.weights, {
+    terminal_bench_41: 8,
+    frontiercode_2_0: 8,
+    swesweep: 6,
+    modeldial_coding: 6,
+    hle_diamond: 12,
+    terminal_bench_science_01: 12,
+    zhizhi: 12,
+    octathlon: 12,
+    agent_arena: 14,
+    arenaofbias_curated: 10,
   });
   assert.deepEqual(api.PRESETS.coding.weights, {
-    terminal_bench_41: 18,
-    frontiercode_2_0: 18,
-    swesweep: 16,
-    modeldial_coding: 16,
-    hle_diamond: 3,
-    terminal_bench_science_01: 3,
-    zhizhi: 3,
+    terminal_bench_41: 20,
+    frontiercode_2_0: 20,
+    swesweep: 18,
+    modeldial_coding: 12,
+    hle_diamond: 2,
+    terminal_bench_science_01: 2,
+    zhizhi: 4,
     octathlon: 6,
-    agent_arena: 4,
-    arenaofbias_curated: 3,
+    agent_arena: 8,
+    arenaofbias_curated: 8,
   });
-  assert.deepEqual(api.PRESETS.reasoning.weights, {
-    terminal_bench_41: 4,
-    frontiercode_2_0: 4,
+  assert.deepEqual(api.PRESETS.science.weights, {
+    terminal_bench_41: 5,
+    frontiercode_2_0: 5,
     swesweep: 3,
     modeldial_coding: 3,
-    hle_diamond: 18,
-    terminal_bench_science_01: 16,
-    zhizhi: 16,
-    octathlon: 8,
+    hle_diamond: 24,
+    terminal_bench_science_01: 22,
+    zhizhi: 18,
+    octathlon: 14,
     agent_arena: 4,
-    arenaofbias_curated: 3,
-  });
-  assert.deepEqual(api.PRESETS.community.weights, {
-    terminal_bench_41: 4,
-    frontiercode_2_0: 4,
-    swesweep: 3,
-    modeldial_coding: 3,
-    hle_diamond: 4,
-    terminal_bench_science_01: 3,
-    zhizhi: 3,
-    octathlon: 8,
-    agent_arena: 18,
-    arenaofbias_curated: 18,
+    arenaofbias_curated: 2,
   });
   assert.deepEqual(api.PRESETS.equal.weights, {
     terminal_bench_41: 10,
@@ -331,6 +346,20 @@ test("Preset weights remain completely unchanged and Candidate C penalty artifac
     agent_arena: 10,
     arenaofbias_curated: 10,
   });
+  for (const [id, preset] of Object.entries(api.PRESETS)) {
+    const vals = Object.values(preset.weights);
+    assert.equal(vals.length, 10, `preset ${id} must cover all 10 benchmarks`);
+    assert.equal(vals.reduce((a, b) => a + b, 0), 100, `preset ${id} weights must sum to 100`);
+    assert.ok(vals.every((v) => Number.isInteger(v) && v >= 0 && v <= api.MAX_WEIGHT), `preset ${id} weights in 0..30`);
+  }
+  const benchesCfg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "config/benchmarks.json"), "utf8"));
+  for (const b of benchesCfg) {
+    assert.equal(
+      b.default_weight,
+      api.PRESETS.recommended.weights[b.id],
+      `config/benchmarks.json default_weight for ${b.id} must match 综合推荐`
+    );
+  }
 
   const appSrc = fs.readFileSync(path.join(REPO_ROOT, "assets/app.js"), "utf8");
   const htmlSrc = fs.readFileSync(path.join(REPO_ROOT, "index.html"), "utf8");
@@ -365,8 +394,8 @@ test("Preset weights remain completely unchanged and Candidate C penalty artifac
   assert.ok(appSrc.includes(expectedPhrase), "assets/app.js must include new methodology copy");
   assert.ok(htmlSrc.includes(expectedPhrase), "index.html must include new methodology copy");
   assert.ok(readmeSrc.includes(expectedPhrase), "README.md must include new methodology copy");
-  assert.ok(htmlSrc.includes("assets/app.js?v=22"), "index.html must bump app.js cache query");
-  assert.ok(htmlSrc.includes("assets/style.css?v=18"), "index.html must bump style.css cache query");
+  assert.ok(htmlSrc.includes("assets/app.js?v=23"), "index.html must bump app.js cache query");
+  assert.ok(htmlSrc.includes("assets/style.css?v=18"), "index.html must keep style.css cache query");
 });
 
 test("C1 Shifted Box-Cox and inverse roundtrip accurately (< 1e-10) with domain boundary safety", () => {
@@ -834,48 +863,49 @@ test("Shared-benchmark primary tier selection on live data (eliminates Simpson's
   }
 
   // Genuine effort inversions respected (never hardcoding max):
-  // GPT-6.2 Astra -> xhigh under balanced/coding/community/equal/screenshot in both modes.
+  // GPT-6.2 Astra -> xhigh under recommended/coding/equal in both modes (and balanced in zscore).
   for (const method of ["zscore", "minmax"]) {
-    for (const profile of ["balanced", "coding", "community", "equal", screenshotWeights]) {
+    for (const profile of ["recommended", "coding", "equal"]) {
       assert.equal(
         winnerFor(profile, method, "GPT-6.2 Astra").winningEffort,
         "xhigh",
-        `GPT-6.2 Astra should respect genuine xhigh > max inversion (${method})`
+        `GPT-6.2 Astra should respect genuine xhigh > max inversion (${method}/${profile})`
       );
     }
-    // Under heavy reasoning weights, GPT-6.2 Astra adapts to max where max leads on HLE-D.
-    assert.equal(winnerFor("reasoning", method, "GPT-6.2 Astra").winningEffort, "max");
+    // Under heavy science/reasoning weights, GPT-6.2 Astra adapts to max where max leads on HLE-D.
+    assert.equal(winnerFor("science", method, "GPT-6.2 Astra").winningEffort, "max");
   }
+  assert.equal(winnerFor("balanced", "zscore", "GPT-6.2 Astra").winningEffort, "xhigh");
 
-  // Claude Fable 5.1 -> xhigh under balanced/coding/community/equal/screenshot in both modes (and reasoning in zscore).
+  // Claude Fable 5.1 -> xhigh under recommended/balanced/coding/equal in both modes; adapts to max under science.
   for (const method of ["zscore", "minmax"]) {
-    for (const profile of ["balanced", "coding", "community", "equal", screenshotWeights]) {
+    for (const profile of ["recommended", "balanced", "coding", "equal"]) {
       assert.equal(
         winnerFor(profile, method, "Claude Fable 5.1").winningEffort,
         "xhigh",
-        `Claude Fable 5.1 should respect genuine xhigh > max inversion (${method})`
+        `Claude Fable 5.1 should respect genuine xhigh > max inversion (${method}/${profile})`
       );
     }
+    assert.equal(winnerFor("science", method, "Claude Fable 5.1").winningEffort, "max");
   }
-  assert.equal(winnerFor("reasoning", "zscore", "Claude Fable 5.1").winningEffort, "xhigh");
 
   // Grok 4.7 adapts primary tier dynamically with active weights in both Z-Score and Min-Max.
   for (const method of ["zscore", "minmax"]) {
-    assert.equal(winnerFor("balanced", method, "Grok 4.7").winningEffort, "high");
+    assert.equal(winnerFor("recommended", method, "Grok 4.7").winningEffort, "xhigh");
+    assert.equal(winnerFor("balanced", method, "Grok 4.7").winningEffort, "xhigh");
+    assert.equal(winnerFor("science", method, "Grok 4.7").winningEffort, "xhigh");
     assert.equal(winnerFor("coding", method, "Grok 4.7").winningEffort, "high");
     assert.equal(winnerFor("equal", method, "Grok 4.7").winningEffort, "high");
-    assert.equal(winnerFor("reasoning", method, "Grok 4.7").winningEffort, "xhigh");
-    assert.equal(winnerFor("community", method, "Grok 4.7").winningEffort, "xhigh");
-    assert.equal(winnerFor(screenshotWeights, method, "Grok 4.7").winningEffort, "xhigh");
 
-    // Zeroing modeldial_coding excludes it from primary selection identically to disabling it.
+    // Zeroing modeldial_coding on equal preset excludes it from primary selection identically to disabling it.
     api.applyDefaultState();
+    api.applyPreset("equal");
     state.method = method;
     assert.equal(api.computeRows(registry, stats).find((r) => r.displayName === "Grok 4.7").winningEffort, "high");
     state.weights.modeldial_coding = 0;
     const grokZero = api.computeRows(registry, stats).find((r) => r.displayName === "Grok 4.7");
     assert.equal(grokZero.winningEffort, "xhigh");
-    state.weights.modeldial_coding = 11;
+    state.weights.modeldial_coding = 10;
     state.enabled.modeldial_coding = false;
     const grokDisabled = api.computeRows(registry, stats).find((r) => r.displayName === "Grok 4.7");
     assert.equal(grokDisabled.winningEffort, "xhigh");
@@ -1279,12 +1309,44 @@ test("Checkbox toggle recomputes and caches imputation model by enabled-channel 
   assert.equal(rowsAll2[0].composite, rowsAll1[0].composite);
 });
 
-test("resetToDefaults restores default state in place with zero page reload", () => {
-  const { api, getReloadCalls, getReplaceStateCalls, storage } = createAppHarness();
+test("resetToDefaults restores 综合推荐 default state in place with zero page reload and URL hash resolves legacy presets", () => {
+  const { api, location, getReloadCalls, getReplaceStateCalls, storage } = createAppHarness();
   loadLiveFixture(api);
   const state = api.getState();
   const uiFilter = api.getUiFilter();
 
+  // Verify legacy URL hash with removed preset ID preserves exact shared weights and resolves preset to "custom"
+  const legacyPayload = {
+    preset: "community",
+    weights: {
+      terminal_bench_41: 4,
+      frontiercode_2_0: 4,
+      swesweep: 3,
+      modeldial_coding: 3,
+      hle_diamond: 4,
+      terminal_bench_science_01: 3,
+      zhizhi: 3,
+      octathlon: 8,
+      agent_arena: 18,
+      arenaofbias_curated: 18,
+    },
+    method: "minmax",
+  };
+  location.hash = `#${Buffer.from(encodeURIComponent(JSON.stringify(legacyPayload))).toString("base64")}`;
+  api.initState();
+  assert.equal(state.preset, "custom");
+  assert.equal(state.weights.agent_arena, 18);
+  assert.equal(state.method, "minmax");
+
+  // Verify URL hash matching a finalized preset resolves to that preset ID
+  const codingPayload = { preset: "coding", weights: api.PRESETS.coding.weights, method: "zscore" };
+  location.hash = `#${Buffer.from(encodeURIComponent(JSON.stringify(codingPayload))).toString("base64")}`;
+  api.initState();
+  assert.equal(state.preset, "coding");
+  assert.equal(state.weights.terminal_bench_41, 20);
+  location.hash = "";
+
+  storage.set(api.STORAGE_KEY, JSON.stringify({ method: "minmax", preset: "coding" }));
   storage.set("benchmix_state_v3", JSON.stringify({ penaltyEnabled: false, method: "minmax" }));
   state.weights.terminal_bench_41 = 30;
   state.enabled.zhizhi = false;
@@ -1300,11 +1362,12 @@ test("resetToDefaults restores default state in place with zero page reload", ()
 
   assert.equal(getReloadCalls(), 0, "resetToDefaults must never reload the page");
   assert.equal(getReplaceStateCalls(), beforeReplace + 1);
+  assert.equal(storage.has(api.STORAGE_KEY), false);
   assert.equal(storage.has("benchmix_state_v3"), false);
   assert.equal(state.method, "zscore");
   assert.equal(state.minCoverage, api.DEFAULT_MIN_COVERAGE);
-  assert.equal(state.preset, "balanced");
-  assert.equal(state.weights.terminal_bench_41, 12);
+  assert.equal(state.preset, "recommended");
+  assert.deepEqual(state.weights, api.PRESETS.recommended.weights);
   assert.equal(state.enabled.zhizhi, true);
   assert.equal(uiFilter.query, "");
   assert.equal(uiFilter.vendor, "all");
