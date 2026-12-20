@@ -6,7 +6,7 @@
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重、跨榜潜因子校准与推理档位展开对比">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=16">
+<link rel="stylesheet" href="assets/style.css?v=17">
 </head>
 <body>
 <header class="topbar">
@@ -39,7 +39,7 @@
             <h1>BenchMix</h1>
             <span class="brand-tag">AI 聚合榜</span>
           </span>
-          <span class="brand-sub">跨榜潜因子校准 · 严格按档位计分 · 自定义权重组合</span>
+          <span class="brand-sub">跨榜潜因子校准 · 按档位计分 · 自定义权重组合</span>
         </span>
       </a>
     </div>
@@ -99,7 +99,7 @@
     <div id="weights-panel" class="weights-panel hidden">
       <div class="weights-panel-header">
         <span class="weights-panel-title">自定义收纳榜单与相对权重（0–30）</span>
-        <span class="weights-panel-note">取消勾选可剔除榜单；权重为 0% 时仅作展示参考，不计入综合分与覆盖数</span>
+        <span class="weights-panel-note">权重为 0 只展示，不用于估计、计分或覆盖；取消勾选同时隐藏该榜</span>
       </div>
       <div id="bench-list" class="bench-grid"></div>
     </div>
@@ -108,15 +108,15 @@
       <div class="scoring-controls">
         <div class="control-item">
           <label class="control-label" for="method-select">计分</label>
-          <select id="method-select" class="compact-select" title="默认使用 C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准 Z-Score，并采用实测权重重分配（按已测榜稳定度分摊）+ 同模型跨档校准；也可切换 Min-Max 百分制（缺测项经逆 Box-Cox 映射）对照">
+          <select id="method-select" class="compact-select" title="固定标尺 · M3 本档基准与合格邻档同榜实测各占一半；无合格邻档时只用本档基准">
             <option value="zscore">校准 Z-Score (推荐)</option>
             <option value="minmax">Min-Max 百分制</option>
           </select>
         </div>
 
-        <div class="control-item coverage-filter" title="模型（及其单个推理档位）至少需覆盖的真实已测有效榜单数量">
+        <div class="control-item coverage-filter" title="每个档位至少实测 5 个正权榜单；可提高门槛，不随有效榜数降低">
           <label class="control-label" for="coverage-slider">最低覆盖</label>
-          <input type="range" id="coverage-slider" min="0" max="10" step="1" value="5" />
+          <input type="range" id="coverage-slider" min="5" max="10" step="1" value="5" />
           <span class="coverage-val" id="coverage-val">5</span>
         </div>
       </div>
@@ -152,9 +152,9 @@
     <div class="table-meta-right">
       <span class="legend-item"><span class="best-dot-sample" aria-hidden="true"></span>单榜最高分</span>
       <span class="legend-sep" aria-hidden="true">·</span>
-      <span class="legend-item"><span class="bound-legend-sample" aria-hidden="true">&gt;/&lt;</span>同模型实测界值</span>
+      <span class="legend-item">— 本档未测</span>
       <span class="legend-sep" aria-hidden="true">·</span>
-      <span class="legend-item">点击表头排序 · 悬停综合分/界值/表头看详情</span>
+      <span class="legend-item">点击表头排序 · 悬停综合分或缺测格看详情</span>
     </div>
   </div>
 
@@ -181,7 +181,7 @@
 
       <details id="methodology-drawer" class="methodology-drawer">
         <summary class="methodology-summary">
-          <span>计分口径与跨榜潜因子校准说明</span>
+          <span>计分口径与跨榜潜因子校准说明 · <span id="scale-version"></span></span>
           <span class="summary-hint" aria-hidden="true"></span>
         </summary>
         <div class="methodology-body">
@@ -190,12 +190,12 @@
             <p>以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单榜取最高分一次，避免多档位拉偏分布）：先按主流池 <code>p05–p95</code> 拟合单调平滑的平移 Box-Cox 变换（<code>λ_j ∈ [0, 1]</code>），消除强右偏与零底压缩榜单的尺度失真；随后在重叠主流模型上运行带小样本岭收缩的 Huber-IRLS 联合潜因子校准（<code>T_{λ_j}(x_{ij}) ≈ a_j θ_i + b_j</code>），将各榜对齐到统一标准尺度（<code>50 分 = 主流池均值</code>，<code>±1σ = ±15 分</code>，截断于 <code>±3.5σ</code>），并估计各榜实证留一法噪声 <code>τ_j^LOO</code>。</p>
           </div>
           <div class="method-item">
-            <strong>2. 实测权重重分配（按已测榜稳定度分摊）+ 同模型跨档校准</strong>
-            <p>「没测到」不等于「考差了」，因此不再对缺测榜单扣分，也不在表内填入预测分。系统采用无收缩的 <strong>M3 精度加权权重重分配</strong>（<code>λ = 0</code>）：先以已测通道的留一法稳定度（<code>τ_k⁻²</code>）计算 <code>θ̂_t^MLE = Σ τ_k⁻² z_{t,k} / Σ τ_k⁻²</code>，数学上 100% 等价于将缺测榜权重按稳定度比例分摊给已测实测榜，彻底消除把旗舰模型拉向 0 的先验收缩偏差。若同一模型的其他推理档位测过该榜且满足供体护栏（至少另有 2 个已测方差通道，不要求供体达到主榜展示门槛 <code>覆盖 ≥ 5</code>），则基于留该榜外的供体 <code>θ̂_{s,-j}^MLE</code> 计算残差 <code>z_{s,j} − θ̂_{s,-j}^MLE</code>，按档位距离（<code>exp(−|Δrank|/2)</code>）与精度（<code>(τ_j² + 1/P_{s,-j})⁻¹</code>）加权得到 <code>r_donor</code>，再以全榜在线拟合的收缩系数 <code>ρ̂ ∈ [0, 0.85]</code>（仅用目标档位另有 ≥ 4 个已测通道的观测对，配对数 &lt; 10 时退回 0）校准：<code>ẑ_{t,j} = clamp(θ̂_t^MLE + ρ̂ · clamp(r_donor, −1.5, 1.5), −3.5, 3.5)</code>。表内缺测格<strong>绝不显示预测分</strong>：若有满足护栏的同模型他档实测分，则按共同已测项对比展示最紧下界 <code>&gt;他档分</code> 或上界 <code>&lt;他档分</code>（悬停可查参考档位与后台校准参考值）；否则显示 <code>—</code>。主榜展示与展开列表仍严格按真实 <code>覆盖 ≥ 5</code> 过滤。</p>
+            <strong>2. M3 本档基准 + 邻档同榜实测</strong>
+            <p>标尺按版本固定，日常刷新不重新拟合。本档实测直接计分；缺测不补零，也不计入覆盖。本档基准是有效实测校准分按稳定度 <code>1/τ²</code> 加权的均值。同一模型相隔 1–2 档的明确档位若实测了缺失项，且双方在该榜以外另有至少两个共同实测榜，则该项权重一半用本档基准，一半参考邻档该项实测；否则全部用本档基准。多个邻档按距离和稳定度加权，参考档不必达到展示门槛。Min-Max 下先将本档基准逆变换到该项百分制，再与邻档的百分制实测混合。</p>
           </div>
           <div class="method-item">
-            <strong>3. 严格按 (模型, 推理档位) 独立计分 &amp; 致知双路独立校准</strong>
-            <p>不同显式推理档位（<code>low / medium / high / xhigh / max / ultracode</code> 等）严格独立计分，绝不跨档位混分；仅当某榜单对某模型只有单一未标注配置时才归并至其主旗舰高推理档位。主行展示最高分达标档位，展开首行与主行完全一致。<strong>致知</strong>在界面保持单列与单滑块，内部将权重与覆盖按 <code>60% Agentic（0.6）+ 40% 推理（0.4）</code> 拆分为双路独立校准（格内无标注=双项均有，上标 <code>A</code>=仅 Agentic，<code>R</code>=仅推理）。若本档已测得致知任一子路则保留真实分，仅双路均缺测时才展示同模型实测界值（保留单子路 <code>A</code> / <code>R</code> 上标）。</p>
+            <strong>3. 仅以本档实测过滤和展示</strong>
+            <p>按模型和推理档位分别计分。某项只有未标注档位的成绩时，按既有规则归并至主旗舰档位。主行与展开首行均为最高分达标档。缺测显示 —，不参与单榜排名或热力。致知的权重和覆盖拆为 60% Agentic 与 40% 推理；仅实测一路时标 A 或 R，缺失一路单独估计。每档至少实测 5 个正权榜单，门槛只能调高，不随榜单数降低。没有达标档位时可查看单榜实测。关闭或零权的榜单不参与估计、计分或覆盖。</p>
           </div>
         </div>
       </details>
@@ -205,6 +205,6 @@
 
 <div id="bench-tooltip" class="bench-tooltip hidden" role="tooltip"></div>
 
-<script src="assets/app.js?v=20"></script>
+<script src="assets/app.js?v=21"></script>
 </body>
 </html>

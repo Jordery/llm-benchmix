@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "channels": {
+    "terminal_bench_41": {
+      "min": 0,
+      "max": 71.21,
+      "bcLo": 3.9075000000000015,
+      "bcScale": 6.1187,
+      "bcLam": 0.9,
+      "factorA": 3.5116483005537664,
+      "factorB": 2.3049543017958882,
+      "tau": 0.2703440858807294,
+      "tauLOO": 0.3118565249019249,
+      "overlapCount": 52
+    },
+    "frontiercode_2_0": {
+      "min": 0,
+      "max": 49.13,
+      "bcLo": 0,
+      "bcScale": 4.3676499999999985,
+      "bcLam": 0.45,
+      "factorA": 1.380264488990686,
+      "factorB": 2.1624315844249917,
+      "tau": 0.23176166739173049,
+      "tauLOO": 0.31289209676837293,
+      "overlapCount": 108
+    },
+    "swesweep": {
+      "min": 0.1,
+      "max": 12.9,
+      "bcLo": 0.6,
+      "bcScale": 1.1700000000000002,
+      "bcLam": 0.1,
+      "factorA": 1.0968832784176104,
+      "factorB": 0.20149134579289563,
+      "tau": 0.4249010849010823,
+      "tauLOO": 0.44611915607247254,
+      "overlapCount": 21
+    },
+    "modeldial_coding": {
+      "min": 20.99,
+      "max": 75.46,
+      "bcLo": 36.049,
+      "bcScale": 3.4558,
+      "bcLam": 1,
+      "factorA": 4.391394298626704,
+      "factorB": 1.2002990985248057,
+      "tau": 0.21742130242544844,
+      "tauLOO": 0.2760699252896365,
+      "overlapCount": 55
+    },
+    "hle_diamond": {
+      "min": 2.8,
+      "max": 80.2,
+      "bcLo": 4.44,
+      "bcScale": 6.217999999999999,
+      "bcLam": 0,
+      "factorA": 0.7195270801909659,
+      "factorB": 1.17077716622831,
+      "tau": 0.24079963317007366,
+      "tauLOO": 0.3421196107732213,
+      "overlapCount": 109
+    },
+    "terminal_bench_science_01": {
+      "min": 0,
+      "max": 82.86,
+      "bcLo": 0,
+      "bcScale": 6.418799999999999,
+      "bcLam": 0,
+      "factorA": 0.7854765337979638,
+      "factorB": 0.8388126672760697,
+      "tau": 0.33918829389312466,
+      "tauLOO": 0.39740523115368426,
+      "overlapCount": 109
+    },
+    "zhizhi_agentic": {
+      "min": 11.97,
+      "max": 97.99,
+      "bcLo": 25.0685,
+      "bcScale": 6.847349999999999,
+      "bcLam": 1,
+      "factorA": 5.319925854941437,
+      "factorB": 0.020529884094340478,
+      "tau": 0.29189263764214707,
+      "tauLOO": 0.2967110341851513,
+      "overlapCount": 24
+    },
+    "zhizhi_logic": {
+      "min": 2.95,
+      "max": 79.54,
+      "bcLo": 12.486,
+      "bcScale": 5.397799999999998,
+      "bcLam": 1,
+      "factorA": 4.533369172040943,
+      "factorB": 1.7307489579387303,
+      "tau": 0.3594600245779159,
+      "tauLOO": 0.38891498337594865,
+      "overlapCount": 29
+    },
+    "octathlon": {
+      "min": 2.3,
+      "max": 92.1,
+      "bcLo": 15.5,
+      "bcScale": 6.365,
+      "bcLam": 0.5,
+      "factorA": 2.1633598938162706,
+      "factorB": 0.2294766652535537,
+      "tau": 0.21739041253207939,
+      "tauLOO": 0.24933046716294877,
+      "overlapCount": 31
+    },
+    "agent_arena": {
+      "min": 780.77,
+      "max": 1448.4,
+      "bcLo": 866.1475,
+      "bcScale": 47.17949999999996,
+      "bcLam": 1,
+      "factorA": 3.210737044928313,
+      "factorB": 3.5632466016715947,
+      "tau": 0.25784474889465603,
+      "tauLOO": 0.31319337304286876,
+      "overlapCount": 64
+    },
+    "arenaofbias_curated": {
+      "min": 601,
+      "max": 1557,
+      "bcLo": 837.2,
+      "bcScale": 51.75999999999999,
+      "bcLam": 0.6,
+      "factorA": 1.948095551871503,
+      "factorB": 1.3013845314283738,
+      "tau": 0.4533796341309654,
+      "tauLOO": 0.48345268270076586,
+      "overlapCount": 55
+    }
+  },
+  "sources": {
+    "terminal_bench_41": "2026-12-19T22:53:24Z",
+    "frontiercode_2_0": "2026-12-19T22:53:24Z",
+    "swesweep": "2026-12-19T22:53:24Z",
+    "modeldial_coding": "2026-12-19T22:53:25Z",
+    "hle_diamond": "2026-12-19T22:53:25Z",
+    "terminal_bench_science_01": "2026-12-19T22:53:25Z",
+    "zhizhi": "2026-12-19T23:04:53Z",
+    "octathlon": "2026-12-19T22:53:26Z",
+    "agent_arena": "2026-12-19T22:53:27Z",
+    "arenaofbias_curated": "2026-12-19T22:53:28Z"
+  }
+}
