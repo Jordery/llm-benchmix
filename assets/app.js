@@ -179,7 +179,7 @@ const PRESETS = {
     },
   },
   coding: {
-    label: "编程开发",
+    label: "编程工作",
     weights: {
       terminal_bench_41: 20,
       frontiercode_2_0: 20,
@@ -194,7 +194,7 @@ const PRESETS = {
     },
   },
   science: {
-    label: "科学推理",
+    label: "科研推理",
     weights: {
       terminal_bench_41: 5,
       frontiercode_2_0: 5,

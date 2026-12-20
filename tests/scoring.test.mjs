@@ -281,8 +281,8 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
     [
       ["recommended", "综合推荐"],
       ["balanced", "均衡全能"],
-      ["coding", "编程开发"],
-      ["science", "科学推理"],
+      ["coding", "编程工作"],
+      ["science", "科研推理"],
       ["equal", "等权十项"],
     ]
   );
