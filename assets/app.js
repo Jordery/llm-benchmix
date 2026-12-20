@@ -12,8 +12,10 @@
 // 仅当同一模型有 >= 2 个达标档位时才显示展开箭头，展开后展示全部达标档位的分项实测与覆盖，
 // 所有展开子行（含主榜）均不显示综合分。
 
-const STORAGE_KEY = "benchmix_state_v3";
+const STORAGE_KEY = "benchmix_state_v4";
+const LEGACY_STORAGE_KEYS = ["benchmix_state_v3"];
 const DEFAULT_MIN_COVERAGE = 5;
+const DEFAULT_PRESET = "recommended";
 const MAX_WEIGHT = 30;
 const ANCHOR_MIN_BENCHMARKS = 3;
 const ANCHOR_MIN_POOL = 5;
@@ -146,64 +148,64 @@ const GEMINI_XHIGH_ONLY_MODELS = new Set([
 const FLAGSHIP_EFFORTS = new Set(["high", "xhigh", "max"]);
 
 const PRESETS = {
+  recommended: {
+    label: "综合推荐",
+    weights: {
+      terminal_bench_41: 10,
+      frontiercode_2_0: 10,
+      swesweep: 10,
+      modeldial_coding: 5,
+      hle_diamond: 10,
+      terminal_bench_science_01: 10,
+      zhizhi: 15,
+      octathlon: 15,
+      agent_arena: 10,
+      arenaofbias_curated: 5,
+    },
+  },
   balanced: {
     label: "均衡全能",
     weights: {
-      terminal_bench_41: 12,
-      frontiercode_2_0: 12,
-      swesweep: 10,
-      modeldial_coding: 11,
-      hle_diamond: 13,
-      terminal_bench_science_01: 11,
-      zhizhi: 10,
-      octathlon: 14,
-      agent_arena: 13,
-      arenaofbias_curated: 11,
+      terminal_bench_41: 8,
+      frontiercode_2_0: 8,
+      swesweep: 6,
+      modeldial_coding: 6,
+      hle_diamond: 12,
+      terminal_bench_science_01: 12,
+      zhizhi: 12,
+      octathlon: 12,
+      agent_arena: 14,
+      arenaofbias_curated: 10,
     },
   },
   coding: {
-    label: "纯编程 Agent",
+    label: "编程开发",
     weights: {
-      terminal_bench_41: 18,
-      frontiercode_2_0: 18,
-      swesweep: 16,
-      modeldial_coding: 16,
-      hle_diamond: 3,
-      terminal_bench_science_01: 3,
-      zhizhi: 3,
+      terminal_bench_41: 20,
+      frontiercode_2_0: 20,
+      swesweep: 18,
+      modeldial_coding: 12,
+      hle_diamond: 2,
+      terminal_bench_science_01: 2,
+      zhizhi: 4,
       octathlon: 6,
-      agent_arena: 4,
-      arenaofbias_curated: 3,
+      agent_arena: 8,
+      arenaofbias_curated: 8,
     },
   },
-  reasoning: {
-    label: "硬核推理",
+  science: {
+    label: "科学推理",
     weights: {
-      terminal_bench_41: 4,
-      frontiercode_2_0: 4,
+      terminal_bench_41: 5,
+      frontiercode_2_0: 5,
       swesweep: 3,
       modeldial_coding: 3,
-      hle_diamond: 18,
-      terminal_bench_science_01: 16,
-      zhizhi: 16,
-      octathlon: 8,
+      hle_diamond: 24,
+      terminal_bench_science_01: 22,
+      zhizhi: 18,
+      octathlon: 14,
       agent_arena: 4,
-      arenaofbias_curated: 3,
-    },
-  },
-  community: {
-    label: "社区口碑",
-    weights: {
-      terminal_bench_41: 4,
-      frontiercode_2_0: 4,
-      swesweep: 3,
-      modeldial_coding: 3,
-      hle_diamond: 4,
-      terminal_bench_science_01: 3,
-      zhizhi: 3,
-      octathlon: 8,
-      agent_arena: 18,
-      arenaofbias_curated: 18,
+      arenaofbias_curated: 2,
     },
   },
   equal: {
@@ -240,7 +242,7 @@ let state = {
   expanded: {},
   weightsPanelOpen: false,
   minCoverage: DEFAULT_MIN_COVERAGE,
-  preset: "balanced",
+  preset: DEFAULT_PRESET,
 };
 
 const uiFilter = {
@@ -306,7 +308,23 @@ function parseWeight(value, fallback = 0) {
 }
 
 function defaultWeight(bench) {
-  return parseWeight(PRESETS.balanced.weights[bench.id] ?? bench.default_weight ?? 10, 10);
+  return parseWeight(PRESETS[DEFAULT_PRESET].weights[bench.id] ?? bench.default_weight ?? 10, 10);
+}
+
+function matchesPresetWeights(presetId) {
+  const preset = PRESETS[presetId];
+  if (!preset) return false;
+  return BENCHMARKS.every(
+    (b) => state.enabled[b.id] && state.weights[b.id] === (preset.weights[b.id] ?? defaultWeight(b))
+  );
+}
+
+function resolveActivePreset(preferredId) {
+  if (preferredId && matchesPresetWeights(preferredId)) return preferredId;
+  for (const id of Object.keys(PRESETS)) {
+    if (matchesPresetWeights(id)) return id;
+  }
+  return "custom";
 }
 
 function parseMinCoverage(value) {
@@ -325,7 +343,7 @@ function applyDefaultState() {
   state.expanded = {};
   state.weightsPanelOpen = false;
   state.minCoverage = DEFAULT_MIN_COVERAGE;
-  state.preset = "balanced";
+  state.preset = DEFAULT_PRESET;
   for (const b of BENCHMARKS) {
     state.weights[b.id] = defaultWeight(b);
     state.enabled[b.id] = true;
@@ -335,13 +353,13 @@ function applyDefaultState() {
 function initState() {
   const fromURL = loadStateFromURL();
   const fromStorage = loadStateFromStorage();
+  const hasSavedState = Boolean(fromURL || fromStorage);
   const base = fromURL || fromStorage || {};
   state.weights = { ...(base.weights || {}) };
   state.enabled = { ...(base.enabled || {}) };
   state.method = base.method === "minmax" ? "minmax" : "zscore";
   state.expanded = { ...(base.expanded || {}) };
   state.minCoverage = parseMinCoverage(base.minCoverage);
-  state.preset = base.preset || "balanced";
   state.weightsPanelOpen = Boolean(base.weightsPanelOpen);
   state.sortKey = base.sortKey || "composite";
   state.sortDir = base.sortDir === "asc" ? "asc" : "desc";
@@ -349,6 +367,7 @@ function initState() {
     state.weights[b.id] = parseWeight(state.weights[b.id], defaultWeight(b));
     if (!(b.id in state.enabled)) state.enabled[b.id] = true;
   }
+  state.preset = hasSavedState ? resolveActivePreset(base.preset) : DEFAULT_PRESET;
   const validSortKeys = new Set(["composite", "coverage", "name"]);
   for (const b of BENCHMARKS) {
     if (state.enabled[b.id]) validSortKeys.add(b.id);
@@ -372,6 +391,7 @@ function resetToDefaults() {
   syncHeatmapState();
   try {
     localStorage.removeItem(STORAGE_KEY);
+    for (const legacyKey of LEGACY_STORAGE_KEYS) localStorage.removeItem(legacyKey);
   } catch (e) {
     /* ignore quota / private-mode issues */
   }
