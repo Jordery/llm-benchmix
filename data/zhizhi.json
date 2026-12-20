@@ -2,16 +2,16 @@
   "id": "zhizhi",
   "name": "致知｜llm2014 智力长期追踪",
   "source_url": "https://llm2014.github.io/llm_benchmark/",
-  "fetched_at": "2026-12-19T23:04:53Z",
+  "fetched_at": "2026-12-20T23:15:12Z",
   "status": "ok",
   "models": [
     {
       "model": "Claude Opus 5.5",
       "vendor": "",
-      "score": 97.99,
+      "score": 97.88,
       "rank": 1,
       "extra": {
-        "agentic": 97.99,
+        "agentic": 97.88,
         "logic": null,
         "observed": 7,
         "total_tasks": 9,
@@ -21,10 +21,10 @@
     {
       "model": "GPT-6.3 Astra",
       "vendor": "",
-      "score": 93.71,
+      "score": 93.22,
       "rank": 2,
       "extra": {
-        "agentic": 93.71,
+        "agentic": 93.22,
         "logic": null,
         "observed": 8,
         "total_tasks": 9,
@@ -34,10 +34,10 @@
     {
       "model": "Gemini 4 Neon",
       "vendor": "",
-      "score": 92.59,
+      "score": 92.07,
       "rank": 3,
       "extra": {
-        "agentic": 92.59,
+        "agentic": 92.07,
         "logic": null,
         "observed": 7,
         "total_tasks": 9,
@@ -47,10 +47,10 @@
     {
       "model": "GPT-6.2 Astra",
       "vendor": "",
-      "score": 92.23,
+      "score": 91.75,
       "rank": 4,
       "extra": {
-        "agentic": 92.23,
+        "agentic": 91.75,
         "logic": null,
         "observed": 8,
         "total_tasks": 9,
@@ -60,10 +60,10 @@
     {
       "model": "GPT-6 Astra",
       "vendor": "",
-      "score": 90.31,
+      "score": 90.61,
       "rank": 5,
       "extra": {
-        "agentic": 90.31,
+        "agentic": 90.61,
         "logic": null,
         "observed": 5,
         "total_tasks": 9,
@@ -73,10 +73,10 @@
     {
       "model": "GPT-6.1 Sol",
       "vendor": "",
-      "score": 85.63,
+      "score": 85.55,
       "rank": 6,
       "extra": {
-        "agentic": 85.63,
+        "agentic": 85.55,
         "logic": null,
         "observed": 6,
         "total_tasks": 9,
@@ -97,12 +97,25 @@
       }
     },
     {
-      "model": "DeepSeek V4.1 Flash 1214",
+      "model": "Gemini 4 Helium",
       "vendor": "",
-      "score": 71.45,
+      "score": 75.47,
       "rank": 8,
       "extra": {
-        "agentic": 79.44,
+        "agentic": 83.62,
+        "logic": 63.26,
+        "observed": 6,
+        "total_tasks": 9,
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "DeepSeek V4.1 Flash 1214",
+      "vendor": "",
+      "score": 71.18,
+      "rank": 9,
+      "extra": {
+        "agentic": 78.98,
         "logic": 59.47,
         "observed": 9,
         "total_tasks": 9,
@@ -112,10 +125,10 @@
     {
       "model": "DeepSeek V4.1 Flash 1017",
       "vendor": "",
-      "score": 70.82,
-      "rank": 9,
+      "score": 70.34,
+      "rank": 10,
       "extra": {
-        "agentic": 70.82,
+        "agentic": 70.34,
         "logic": null,
         "observed": 8,
         "total_tasks": 9,
@@ -126,7 +139,7 @@
       "model": "GPT-6.2 Sol",
       "vendor": "",
       "score": 68.86,
-      "rank": 10,
+      "rank": 11,
       "extra": {
         "agentic": null,
         "logic": 68.86,
@@ -138,10 +151,10 @@
     {
       "model": "Gemini 4 Hydrogen",
       "vendor": "",
-      "score": 67.69,
-      "rank": 11,
+      "score": 67.39,
+      "rank": 12,
       "extra": {
-        "agentic": 77.18,
+        "agentic": 76.69,
         "logic": 53.44,
         "observed": 8,
         "total_tasks": 9,
@@ -152,7 +165,7 @@
       "model": "Claude Opus 5.5",
       "vendor": "",
       "score": 62.87,
-      "rank": 12,
+      "rank": 13,
       "extra": {
         "agentic": null,
         "logic": 62.87,
@@ -165,7 +178,7 @@
       "model": "Gemini 4 Carbon",
       "vendor": "",
       "score": 61.73,
-      "rank": 13,
+      "rank": 14,
       "extra": {
         "agentic": null,
         "logic": 61.73,
@@ -177,10 +190,10 @@
     {
       "model": "MiniMax M4",
       "vendor": "",
-      "score": 60.96,
-      "rank": 14,
+      "score": 60.68,
+      "rank": 15,
       "extra": {
-        "agentic": 71.54,
+        "agentic": 71.08,
         "logic": 45.08,
         "observed": 9,
         "total_tasks": 9,
@@ -190,10 +203,10 @@
     {
       "model": "Hy4",
       "vendor": "",
-      "score": 57.96,
-      "rank": 15,
+      "score": 57.68,
+      "rank": 16,
       "extra": {
-        "agentic": 67.22,
+        "agentic": 66.76,
         "logic": 44.06,
         "observed": 9,
         "total_tasks": 9,
@@ -204,7 +217,7 @@
       "model": "Claude Fable 5.1",
       "vendor": "",
       "score": 55.65,
-      "rank": 16,
+      "rank": 17,
       "extra": {
         "agentic": null,
         "logic": 55.65,
@@ -214,25 +227,12 @@
       }
     },
     {
-      "model": "Kimi K3.1 Pro",
-      "vendor": "",
-      "score": 53.9,
-      "rank": 17,
-      "extra": {
-        "agentic": 57.63,
-        "logic": 48.32,
-        "observed": 8,
-        "total_tasks": 9,
-        "effort": "max"
-      }
-    },
-    {
       "model": "Grok 4.7",
       "vendor": "",
-      "score": 53.53,
+      "score": 53.87,
       "rank": 18,
       "extra": {
-        "agentic": 53.53,
+        "agentic": 53.87,
         "logic": null,
         "observed": 3,
         "total_tasks": 9,
@@ -240,12 +240,25 @@
       }
     },
     {
-      "model": "Qwen4 Max",
+      "model": "Kimi K3.1 Pro",
       "vendor": "",
-      "score": 52.25,
+      "score": 53.62,
       "rank": 19,
       "extra": {
-        "agentic": 56.24,
+        "agentic": 57.15,
+        "logic": 48.32,
+        "observed": 8,
+        "total_tasks": 9,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Qwen4 Max",
+      "vendor": "",
+      "score": 51.94,
+      "rank": 20,
+      "extra": {
+        "agentic": 55.72,
         "logic": 46.28,
         "observed": 7,
         "total_tasks": 9,
@@ -256,7 +269,7 @@
       "model": "Muse Wonder 1.0",
       "vendor": "",
       "score": 49.35,
-      "rank": 20,
+      "rank": 21,
       "extra": {
         "agentic": null,
         "logic": 49.35,
@@ -268,10 +281,10 @@
     {
       "model": "GLM 5.4",
       "vendor": "",
-      "score": 48.85,
-      "rank": 21,
+      "score": 48.54,
+      "rank": 22,
       "extra": {
-        "agentic": 56.24,
+        "agentic": 55.72,
         "logic": 37.77,
         "observed": 7,
         "total_tasks": 9,
@@ -282,9 +295,9 @@
       "model": "Muse Ember 1.1",
       "vendor": "",
       "score": 46.62,
-      "rank": 22,
+      "rank": 23,
       "extra": {
-        "agentic": 47.58,
+        "agentic": 47.59,
         "logic": 45.17,
         "observed": 4,
         "total_tasks": 9,
@@ -294,12 +307,25 @@
     {
       "model": "Mistral 5 Flash",
       "vendor": "",
-      "score": 43.78,
-      "rank": 23,
+      "score": 43.41,
+      "rank": 24,
       "extra": {
-        "agentic": 46.68,
+        "agentic": 46.06,
         "logic": 39.44,
         "observed": 5,
+        "total_tasks": 9,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GLM 5.3",
+      "vendor": "",
+      "score": 39.8,
+      "rank": 25,
+      "extra": {
+        "agentic": 39.8,
+        "logic": null,
+        "observed": 6,
         "total_tasks": 9,
         "effort": "max"
       }
@@ -308,7 +334,7 @@
       "model": "Claude Sonnet 5.5",
       "vendor": "",
       "score": 39.6,
-      "rank": 24,
+      "rank": 26,
       "extra": {
         "agentic": null,
         "logic": 39.6,
@@ -318,25 +344,12 @@
       }
     },
     {
-      "model": "GLM 5.3",
-      "vendor": "",
-      "score": 39.6,
-      "rank": 25,
-      "extra": {
-        "agentic": 39.6,
-        "logic": null,
-        "observed": 6,
-        "total_tasks": 9,
-        "effort": "max"
-      }
-    },
-    {
       "model": "Step 5",
       "vendor": "",
-      "score": 39.05,
-      "rank": 26,
+      "score": 38.72,
+      "rank": 27,
       "extra": {
-        "agentic": 42.54,
+        "agentic": 41.99,
         "logic": 33.82,
         "observed": 6,
         "total_tasks": 9,
@@ -347,7 +360,7 @@
       "model": "Grok 4.7",
       "vendor": "",
       "score": 38.68,
-      "rank": 27,
+      "rank": 28,
       "extra": {
         "agentic": null,
         "logic": 38.68,
@@ -360,7 +373,7 @@
       "model": "Amazon Ergo 1.0",
       "vendor": "",
       "score": 37.14,
-      "rank": 28,
+      "rank": 29,
       "extra": {
         "agentic": null,
         "logic": 37.14,
@@ -373,7 +386,7 @@
       "model": "Hy4 flash",
       "vendor": "",
       "score": 36.88,
-      "rank": 29,
+      "rank": 30,
       "extra": {
         "agentic": 42.03,
         "logic": 29.15,
@@ -383,10 +396,23 @@
       }
     },
     {
+      "model": "Seed 2.2 Turbo",
+      "vendor": "",
+      "score": 36.48,
+      "rank": 31,
+      "extra": {
+        "agentic": 36.48,
+        "logic": 36.48,
+        "observed": 4,
+        "total_tasks": 9,
+        "effort": "max"
+      }
+    },
+    {
       "model": "DeepSeek V4 Pro 0813",
       "vendor": "",
       "score": 36.33,
-      "rank": 30,
+      "rank": 32,
       "extra": {
         "agentic": null,
         "logic": 36.33,
@@ -398,10 +424,10 @@
     {
       "model": "Qwen3.8 Max 0902",
       "vendor": "",
-      "score": 35.73,
-      "rank": 31,
+      "score": 36.17,
+      "rank": 33,
       "extra": {
-        "agentic": 35.73,
+        "agentic": 36.17,
         "logic": null,
         "observed": 4,
         "total_tasks": 9,
@@ -412,7 +438,7 @@
       "model": "Qwen3.8 Flash",
       "vendor": "",
       "score": 29.85,
-      "rank": 32,
+      "rank": 34,
       "extra": {
         "agentic": null,
         "logic": 29.85,
@@ -425,7 +451,7 @@
       "model": "GLM 5.3 Flash",
       "vendor": "",
       "score": 28.8,
-      "rank": 33,
+      "rank": 35,
       "extra": {
         "agentic": null,
         "logic": 28.8,
@@ -437,10 +463,10 @@
     {
       "model": "Seed 2.1 Pro 0915",
       "vendor": "",
-      "score": 28.11,
-      "rank": 34,
+      "score": 28.32,
+      "rank": 36,
       "extra": {
-        "agentic": 23.9,
+        "agentic": 24.24,
         "logic": 34.43,
         "observed": 3,
         "total_tasks": 9,
@@ -450,10 +476,10 @@
     {
       "model": "Claude Haiku 5.5",
       "vendor": "",
-      "score": 26.36,
-      "rank": 35,
+      "score": 26.57,
+      "rank": 37,
       "extra": {
-        "agentic": 27.61,
+        "agentic": 27.95,
         "logic": 24.5,
         "observed": 3,
         "total_tasks": 9,
@@ -463,10 +489,10 @@
     {
       "model": "MiMo V2.6 Pro",
       "vendor": "",
-      "score": 24.62,
-      "rank": 36,
+      "score": 25.06,
+      "rank": 38,
       "extra": {
-        "agentic": 24.62,
+        "agentic": 25.06,
         "logic": null,
         "observed": 4,
         "total_tasks": 9,
@@ -476,10 +502,10 @@
     {
       "model": "MiniMax M3.1 Flash",
       "vendor": "",
-      "score": 22.76,
-      "rank": 37,
+      "score": 22.95,
+      "rank": 39,
       "extra": {
-        "agentic": 11.97,
+        "agentic": 12.27,
         "logic": 38.96,
         "observed": 3,
         "total_tasks": 9,
@@ -490,7 +516,7 @@
       "model": "Spark X2.6",
       "vendor": "",
       "score": 22.46,
-      "rank": 38,
+      "rank": 40,
       "extra": {
         "agentic": null,
         "logic": 22.46,
@@ -503,7 +529,7 @@
       "model": "Ling 3.1 flash",
       "vendor": "",
       "score": 22.2,
-      "rank": 39,
+      "rank": 41,
       "extra": {
         "agentic": null,
         "logic": 22.2,
@@ -516,7 +542,7 @@
       "model": "Qwen3.8 27B",
       "vendor": "",
       "score": 20.98,
-      "rank": 40,
+      "rank": 42,
       "extra": {
         "agentic": null,
         "logic": 20.98,
@@ -529,7 +555,7 @@
       "model": "ERNIE 5.5 Flash Preview",
       "vendor": "",
       "score": 19.35,
-      "rank": 41,
+      "rank": 43,
       "extra": {
         "agentic": null,
         "logic": 19.35,
@@ -542,7 +568,7 @@
       "model": "GPT-6 Luna",
       "vendor": "",
       "score": 18.9,
-      "rank": 42,
+      "rank": 44,
       "extra": {
         "agentic": null,
         "logic": 18.9,
@@ -555,7 +581,7 @@
       "model": "LongCat 2.5",
       "vendor": "",
       "score": 8.21,
-      "rank": 43,
+      "rank": 45,
       "extra": {
         "agentic": null,
         "logic": 8.21,
@@ -568,7 +594,7 @@
       "model": "openPangu 2.1 Pro",
       "vendor": "",
       "score": 5.32,
-      "rank": 44,
+      "rank": 46,
       "extra": {
         "agentic": null,
         "logic": 5.32,
@@ -581,7 +607,7 @@
       "model": "Mistral Large 4",
       "vendor": "",
       "score": 2.95,
-      "rank": 45,
+      "rank": 47,
       "extra": {
         "agentic": null,
         "logic": 2.95,
