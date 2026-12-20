@@ -400,9 +400,16 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
   assert.ok(htmlSrc.includes("assets/app.js?v=24"), "index.html must bump app.js cache query");
   assert.ok(htmlSrc.includes("assets/style.css?v=18"), "index.html must keep style.css cache query");
 
-  // Guard README.md against GitHub MathJax incompatibilities (disallowed macros, raw $$/$ delimiters).
+  // Guard README.md against GitHub MathJax incompatibilities:
+  // - disallowed \operatorname macro
+  // - fenced ```math blocks (GitHub renders them as raw <pre lang="math"> code blocks inside lists)
+  // - $$ display-math blocks (GitHub fails to emit <math-renderer> for indented $$ inside lists)
+  // - bare $...$ delimiters outside $`...`$ (fragile around CJK punctuation on GitHub)
   assert.equal(readmeSrc.includes("\\operatorname"), false, "README.md must not use disallowed \\operatorname macro");
-  assert.equal(readmeSrc.includes("$$"), false, "README.md must use fenced ```math blocks instead of $$");
+  assert.equal(/^[^\S\n]*```math\b/m.test(readmeSrc), false, "README.md must not use fenced ```math blocks");
+  assert.equal(readmeSrc.includes("$$"), false, "README.md must not use $$ blocks inside lists");
+  const readmeWithoutBacktickMath = readmeSrc.replace(/\$`[^`\n]+`\$/g, "");
+  assert.equal(readmeWithoutBacktickMath.includes("$"), false, "README.md math must exclusively use balanced $`...`$ delimiters");
 });
 
 test("C1 Shifted Box-Cox and inverse roundtrip accurately (< 1e-10) with domain boundary safety", () => {
