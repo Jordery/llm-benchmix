@@ -6,7 +6,7 @@
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重、跨榜潜因子校准与推理档位展开对比">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=15">
+<link rel="stylesheet" href="assets/style.css?v=16">
 </head>
 <body>
 <header class="topbar">
@@ -108,7 +108,7 @@
       <div class="scoring-controls">
         <div class="control-item">
           <label class="control-label" for="method-select">计分</label>
-          <select id="method-select" class="compact-select" title="默认使用 C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准 Z-Score，并启用隐式虚位配平（单因子校准 EAP + 同模型跨档残差迁移）；也可切换 Min-Max 百分制（缺测项经逆 Box-Cox 映射）对照">
+          <select id="method-select" class="compact-select" title="默认使用 C¹ 平移 Box-Cox + Huber-IRLS 跨榜潜因子校准 Z-Score，并采用实测权重重分配（按已测榜稳定度分摊）+ 同模型跨档校准；也可切换 Min-Max 百分制（缺测项经逆 Box-Cox 映射）对照">
             <option value="zscore">校准 Z-Score (推荐)</option>
             <option value="minmax">Min-Max 百分制</option>
           </select>
@@ -152,7 +152,9 @@
     <div class="table-meta-right">
       <span class="legend-item"><span class="best-dot-sample" aria-hidden="true"></span>单榜最高分</span>
       <span class="legend-sep" aria-hidden="true">·</span>
-      <span class="legend-item">点击表头排序 · 悬停表头看榜单详情</span>
+      <span class="legend-item"><span class="bound-legend-sample" aria-hidden="true">&gt;/&lt;</span>同模型实测界值</span>
+      <span class="legend-sep" aria-hidden="true">·</span>
+      <span class="legend-item">点击表头排序 · 悬停综合分/界值/表头看详情</span>
     </div>
   </div>
 
@@ -188,12 +190,12 @@
             <p>以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单榜取最高分一次，避免多档位拉偏分布）：先按主流池 <code>p05–p95</code> 拟合单调平滑的平移 Box-Cox 变换（<code>λ_j ∈ [0, 1]</code>），消除强右偏与零底压缩榜单的尺度失真；随后在重叠主流模型上运行带小样本岭收缩的 Huber-IRLS 联合潜因子校准（<code>T_{λ_j}(x_{ij}) ≈ a_j θ_i + b_j</code>），将各榜对齐到统一标准尺度（<code>50 分 = 主流池均值</code>，<code>±1σ = ±15 分</code>，截断于 <code>±3.5σ</code>），并估计各榜实证留一法噪声 <code>τ_j^LOO</code>。</p>
           </div>
           <div class="method-item">
-            <strong>2. 隐式虚位配平（单因子校准 EAP + 同模型跨档残差迁移）</strong>
-            <p>「没测到」不等于「考差了」，因此不再对缺测榜单直接扣分。计算综合分时，系统会在内部为每个已启用但未实测的通道生成<strong>不展示的虚拟补位分</strong>：先以已测通道的留一法精度（<code>τ_k⁻²</code>）计算单因子校准 EAP 潜能力 <code>θ̂_t^EAP</code>；若同一模型的其他推理档位测过该榜且满足护栏（供体至少另有 2 个已测通道、使用留该榜外的供体 EAP），则按档位距离（<code>exp(−|Δrank|/2)</code>）与精度加权提取跨档残差 <code>r_donor</code>，并以全榜在线拟合的收缩系数 <code>ρ̂ ∈ [0, 0.85]</code>（仅使用目标档位另有 ≥ 4 个已测通道的观测对，配对数 &lt; 10 时自动退回 0）迁移：<code>ẑ_{t,j} = clamp(θ̂_t^EAP + ρ̂ · clamp(r_donor, −1.5, 1.5), −3.5, 3.5)</code>；无有效供体时直接取 <code>clamp(θ̂_t^EAP, −3.5, 3.5)</code>。Min-Max 模式会先通过逆平移 Box-Cox 变换将 <code>ẑ_{t,j}</code> 映射回虚拟原始分，再做 Min-Max 归一后加权汇总。虚拟补位分<strong>绝不写入表格单元格</strong>（缺测格始终显示 <code>—</code>），且 <code>覆盖 ≥ 5</code> 仍严格按真实已测榜单数过滤。</p>
+            <strong>2. 实测权重重分配（按已测榜稳定度分摊）+ 同模型跨档校准</strong>
+            <p>「没测到」不等于「考差了」，因此不再对缺测榜单扣分，也不在表内填入预测分。系统采用无收缩的 <strong>M3 精度加权权重重分配</strong>（<code>λ = 0</code>）：先以已测通道的留一法稳定度（<code>τ_k⁻²</code>）计算 <code>θ̂_t^MLE = Σ τ_k⁻² z_{t,k} / Σ τ_k⁻²</code>，数学上 100% 等价于将缺测榜权重按稳定度比例分摊给已测实测榜，彻底消除把旗舰模型拉向 0 的先验收缩偏差。若同一模型的其他推理档位测过该榜且满足供体护栏（至少另有 2 个已测方差通道，不要求供体达到主榜展示门槛 <code>覆盖 ≥ 5</code>），则基于留该榜外的供体 <code>θ̂_{s,-j}^MLE</code> 计算残差 <code>z_{s,j} − θ̂_{s,-j}^MLE</code>，按档位距离（<code>exp(−|Δrank|/2)</code>）与精度（<code>(τ_j² + 1/P_{s,-j})⁻¹</code>）加权得到 <code>r_donor</code>，再以全榜在线拟合的收缩系数 <code>ρ̂ ∈ [0, 0.85]</code>（仅用目标档位另有 ≥ 4 个已测通道的观测对，配对数 &lt; 10 时退回 0）校准：<code>ẑ_{t,j} = clamp(θ̂_t^MLE + ρ̂ · clamp(r_donor, −1.5, 1.5), −3.5, 3.5)</code>。表内缺测格<strong>绝不显示预测分</strong>：若有满足护栏的同模型他档实测分，则按共同已测项对比展示最紧下界 <code>&gt;他档分</code> 或上界 <code>&lt;他档分</code>（悬停可查参考档位与后台校准参考值）；否则显示 <code>—</code>。主榜展示与展开列表仍严格按真实 <code>覆盖 ≥ 5</code> 过滤。</p>
           </div>
           <div class="method-item">
             <strong>3. 严格按 (模型, 推理档位) 独立计分 &amp; 致知双路独立校准</strong>
-            <p>不同显式推理档位（<code>low / medium / high / xhigh / max / ultracode</code> 等）严格独立计分，绝不跨档位混分；仅当某榜单对某模型只有单一未标注配置时才归并至其主旗舰高推理档位。主行展示最高分达标档位，展开首行与主行完全一致。<strong>致知</strong>在界面保持单列与单滑块，内部将权重与覆盖按 <code>60% Agentic（0.6）+ 40% 推理（0.4）</code> 拆分为双路独立校准（格内无标注=双项均有，上标 <code>A</code>=仅 Agentic，<code>R</code>=仅推理），缺失子路各自独立参与隐式虚位配平。</p>
+            <p>不同显式推理档位（<code>low / medium / high / xhigh / max / ultracode</code> 等）严格独立计分，绝不跨档位混分；仅当某榜单对某模型只有单一未标注配置时才归并至其主旗舰高推理档位。主行展示最高分达标档位，展开首行与主行完全一致。<strong>致知</strong>在界面保持单列与单滑块，内部将权重与覆盖按 <code>60% Agentic（0.6）+ 40% 推理（0.4）</code> 拆分为双路独立校准（格内无标注=双项均有，上标 <code>A</code>=仅 Agentic，<code>R</code>=仅推理）。若本档已测得致知任一子路则保留真实分，仅双路均缺测时才展示同模型实测界值（保留单子路 <code>A</code> / <code>R</code> 上标）。</p>
           </div>
         </div>
       </details>
@@ -203,6 +205,6 @@
 
 <div id="bench-tooltip" class="bench-tooltip hidden" role="tooltip"></div>
 
-<script src="assets/app.js?v=19"></script>
+<script src="assets/app.js?v=20"></script>
 </body>
 </html>
