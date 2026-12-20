@@ -6,8 +6,11 @@
 // 若某榜单对某模型仅测了单一未标注配置（该榜单无任何显式档位行），则归并到该模型覆盖最广的
 // 旗舰高推理档位（high/xhigh/max，平局取更高档），并存显式档位时的未标注行保持独立不覆盖。
 // 主榜至少实测 5 个正权榜单，用户只能提高门槛。
-// 主行直接展示该模型得分最高的达标档位（及其真实档位徽标、综合分、各榜分、覆盖数），
-// 仅当同一模型有 >= 2 个达标档位时才显示展开箭头，展开首行与主行 100% 一致。
+// 同一模型有多个达标档位时，严格按全部达标档位共同实测的正权通道（当前归一化尺度下的加权均值，
+// 无共同交集时回退两两共测净加权平均优势）选出主档，不按各档综合分比大小也不硬编码 max。
+// 仅以选出的主档按 50/50 公式计算该模型唯一的综合分并展示在主行，主档实测原样保留；
+// 仅当同一模型有 >= 2 个达标档位时才显示展开箭头，展开后展示全部达标档位的分项实测与覆盖，
+// 所有展开子行（含主榜）均不显示综合分。
 
 const STORAGE_KEY = "benchmix_state_v3";
 const DEFAULT_MIN_COVERAGE = 5;
@@ -1214,11 +1217,111 @@ function getBenchCellInfo(scoresByBench, tierMeta, benchId, stats = STATS) {
   };
 }
 
-function compareTiers(a, b) {
-  const compDiff = b.unbounded - a.unbounded;
-  if (compDiff !== 0) return compDiff;
-  if (b.coverage !== a.coverage) return b.coverage - a.coverage;
-  return effortRank(b.effort) - effortRank(a.effort);
+function rankQualifyingTiers(qualifyingTiers, channels, prec, scoring) {
+  const count = qualifyingTiers.length;
+  if (count <= 1) {
+    if (count === 1) {
+      const only = qualifyingTiers[0];
+      only.isPrimary = true;
+      only.selectionMode = "single";
+      only.selectionScore = null;
+      only.sharedChannelCount = 0;
+      only.tierCount = 1;
+    }
+    return qualifyingTiers;
+  }
+
+  const { weights, minmax } = scoring;
+  const sharedIndices = [];
+  let sharedWeightTotal = 0;
+  for (let j = 0; j < channels.length; j += 1) {
+    const w = weights[j];
+    if (w <= 0 || !prec[j]) continue;
+    let allObserved = true;
+    for (let i = 0; i < count; i += 1) {
+      if (!qualifyingTiers[i].source.obs[j]) {
+        allObserved = false;
+        break;
+      }
+    }
+    if (allObserved) {
+      sharedIndices.push(j);
+      sharedWeightTotal += w;
+    }
+  }
+
+  if (sharedIndices.length > 0 && sharedWeightTotal > 0) {
+    for (let i = 0; i < count; i += 1) {
+      const t = qualifyingTiers[i];
+      const vals = minmax ? t.source.mm : t.source.z;
+      let sum = 0;
+      for (let k = 0; k < sharedIndices.length; k += 1) {
+        const j = sharedIndices[k];
+        sum += weights[j] * vals[j];
+      }
+      t.selectionScore = sum / sharedWeightTotal;
+      t.selectionMode = "intersection";
+      t.sharedChannelCount = sharedIndices.length;
+      t.tierCount = count;
+    }
+  } else {
+    const netAdv = new Float64Array(count);
+    let overlapPairs = 0;
+    for (let a = 0; a < count; a += 1) {
+      const srcA = qualifyingTiers[a].source;
+      const valsA = minmax ? srcA.mm : srcA.z;
+      for (let b = a + 1; b < count; b += 1) {
+        const srcB = qualifyingTiers[b].source;
+        const valsB = minmax ? srcB.mm : srcB.z;
+        let num = 0;
+        let den = 0;
+        for (let j = 0; j < channels.length; j += 1) {
+          const w = weights[j];
+          if (w > 0 && prec[j] && srcA.obs[j] && srcB.obs[j]) {
+            num += w * (valsA[j] - valsB[j]);
+            den += w;
+          }
+        }
+        if (den > 0) {
+          const adv = num / den;
+          netAdv[a] += adv;
+          netAdv[b] -= adv;
+          overlapPairs += 1;
+        }
+      }
+    }
+    for (let i = 0; i < count; i += 1) {
+      const t = qualifyingTiers[i];
+      t.selectionScore = netAdv[i];
+      t.selectionMode = "pairwise";
+      t.sharedChannelCount = overlapPairs;
+      t.tierCount = count;
+    }
+  }
+
+  let singleCache = null;
+  const getSingleUnbounded = (tier) => {
+    if (!singleCache) singleCache = new Map();
+    if (!singleCache.has(tier)) {
+      singleCache.set(tier, scoreTier(tier.source, scoring).unbounded);
+    }
+    return singleCache.get(tier);
+  };
+
+  qualifyingTiers.sort((a, b) => {
+    const selDiff = b.selectionScore - a.selectionScore;
+    if (Math.abs(selDiff) > 1e-12) return selDiff;
+    const covDiff = b.coverage - a.coverage;
+    if (Math.abs(covDiff) > 1e-9) return covDiff;
+    const compDiff = getSingleUnbounded(b) - getSingleUnbounded(a);
+    if (Math.abs(compDiff) > 1e-12) return compDiff;
+    return effortRank(b.effort) - effortRank(a.effort);
+  });
+
+  for (let i = 0; i < count; i += 1) {
+    qualifyingTiers[i].isPrimary = i === 0;
+  }
+  return qualifyingTiers;
 }
 
 function computeEffectiveMinCoverage() {
@@ -1241,20 +1344,28 @@ function computeRows(registry, stats) {
     for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
       const t = tiers[tIdx];
       if (t.coverage < effectiveMinCoverage - 1e-9 || !t.precSum) continue;
-      const { composite, coverage, unbounded } = scoreTier(t, scoring);
       qualifyingTiers.push({
         effort: t.effort,
         displayLabel: t.displayLabel,
         scoresByBench: t.scoresByBench,
         tierMeta: t.tierMeta,
-        composite, unbounded,
-        coverage,
+        composite: null,
+        unbounded: null,
+        coverage: t.coverage,
+        isPrimary: false,
+        selectionMode: "single",
+        selectionScore: null,
+        sharedChannelCount: 0,
+        tierCount: 1,
         source: t,
       });
     }
     if (!qualifyingTiers.length) continue;
-    qualifyingTiers.sort(compareTiers);
+    rankQualifyingTiers(qualifyingTiers, imputationModel.channels, imputationModel.prec, scoring);
     const winner = qualifyingTiers[0];
+    const { composite, unbounded } = scoreTier(winner.source, scoring);
+    winner.composite = composite;
+    winner.unbounded = unbounded;
     rows.push({
       key: model.key,
       displayName: model.displayName,
@@ -1263,8 +1374,11 @@ function computeRows(registry, stats) {
       winningEffortLabel: winner.displayLabel,
       scoresByBench: winner.scoresByBench,
       tierMeta: winner.tierMeta,
-      composite: winner.composite,
+      composite,
+      unbounded,
       coverage: winner.coverage,
+      selectionMode: winner.selectionMode,
+      sharedChannelCount: winner.sharedChannelCount,
       qualifyingTiers,
       hasMultipleEfforts: qualifyingTiers.length >= 2,
     });
@@ -1771,13 +1885,17 @@ function showCellTooltip(td, payload) {
       }
       let source = "";
       if (!hasVal && j >= 0) {
-        const donors = tier.source.donors[j];
-        const references = donors.map((d) =>
-          `${escapeHTML(d.effort)} 实测 ${fmt(d.raw, bench)}（占该项 ${(50 * d.weight).toFixed(1)}%）`
-        ).join("、");
-        source = donors.length
-          ? `该项权重 50% 用本档基准，50% 参考同模型邻档：${references}。本档实际高低未知。`
-          : "无合格邻档，该项权重全部使用本档基准。";
+        if (tier.isPrimary === false) {
+          source = "该档位仅作分项实测对照，不单独计综合分；主档缺测时若满足邻档条件可作参考。";
+        } else {
+          const donors = tier.source.donors[j];
+          const references = donors.map((d) =>
+            `${escapeHTML(d.effort)} 实测 ${fmt(d.raw, bench)}（占该项 ${(50 * d.weight).toFixed(1)}%）`
+          ).join("、");
+          source = donors.length
+            ? `该项权重 50% 用本档基准，50% 参考同模型邻档：${references}。本档实际高低未知。`
+            : "无合格邻档，该项权重全部使用本档基准。";
+        }
       }
       return `
         <div class="tt-sub-row">
@@ -1797,7 +1915,9 @@ function showCellTooltip(td, payload) {
     <div class="tt-sub-rows">${rowsHtml}</div>
     <div class="tt-foot">
       <span>${state.weights[bench.id] > 0
-        ? `本档实测覆盖 ${formatCoverage(tier.coverage)} · 估计不参与单榜排名`
+        ? tier.isPrimary === false
+          ? `本档实测覆盖 ${formatCoverage(tier.coverage)} · 仅作分项对照，不单独计综合分`
+          : `本档实测覆盖 ${formatCoverage(tier.coverage)} · 估计不参与单榜排名`
         : "权重为 0，仅展示，不参与估计、计分或覆盖"}</span>
     </div>
   `;
@@ -1846,6 +1966,16 @@ function showCompositeTooltip(td, { modelName, tier }) {
   const tip = document.getElementById("bench-tooltip");
   const data = buildCompositeTooltipData(tier);
   const pct = (share) => `${(share * 100).toFixed(1)}%`;
+  let primaryNote = "";
+  if (tier.tierCount >= 2) {
+    if (tier.selectionMode === "intersection") {
+      primaryNote = `主档由 ${tier.tierCount} 个达标档位在 ${tier.sharedChannelCount} 个共测正权通道上加权择优；`;
+    } else if (tier.selectionMode === "pairwise" && tier.sharedChannelCount > 0) {
+      primaryNote = `主档由 ${tier.tierCount} 个达标档位两两共测正权通道净优势择优；`;
+    } else {
+      primaryNote = `各达标档位无共测正权通道，按覆盖与单档分择优为主档；`;
+    }
+  }
   tip.classList.add("is-wide");
   tip.innerHTML = `
     <div class="tt-head"><span class="tt-title">${escapeHTML(modelName)} (${escapeHTML(tier.displayLabel)}) · ${tier.composite.toFixed(2)}</span></div>
@@ -1859,7 +1989,7 @@ function showCompositeTooltip(td, { modelName, tier }) {
         <span class="tt-comp-name">${escapeHTML(item.label)}</span>
         <span class="tt-comp-val">${item.source} · ${pct(item.share)}</span>
       </div>`).join("")}</div>
-    <div class="tt-comp-note">本档基准按实测稳定度加权${data.minmax ? "，先映射到各榜百分制再混合" : ""}。估计不计覆盖。</div>
+    <div class="tt-comp-note">${primaryNote}本档基准按实测稳定度加权${data.minmax ? "，先映射到各榜百分制再混合" : ""}。估计不计覆盖。</div>
     <div class="tt-foot">仅本档 ${data.baseline.toFixed(3)} · 邻档调整 ${data.delta >= 0 ? "+" : ""}${data.delta.toFixed(3)}${tier.unbounded !== tier.composite ? " · 限至 0–100" : ""}</div>
   `;
   positionFloatingTooltip(td, tip);
@@ -2009,8 +2139,7 @@ function renderEffortSubRows(
   activeCount,
   bestByBench,
   stats,
-  subTipRegistry,
-  compTipRegistry
+  subTipRegistry
 ) {
   if (!row.hasMultipleEfforts || !row.qualifyingTiers || row.qualifyingTiers.length < 2) return "";
   const totalTiers = row.qualifyingTiers.length;
@@ -2034,11 +2163,6 @@ function renderEffortSubRows(
           );
         })
         .join("");
-      const compositeClass =
-        tier.composite === null
-          ? "composite-cell effort-composite missing"
-          : "composite-cell effort-composite has-comp-tip";
-      const compTipAttr = registerCompositeTip(compTipRegistry, row.displayName, tier);
       const rowClasses = [
         "effort-subrow",
         idx === 0 ? "is-winner" : "",
@@ -2061,7 +2185,7 @@ function renderEffortSubRows(
               ${winnerBadge}
             </span>
           </td>
-          <td class="${compositeClass}"${compTipAttr}>${fmt(tier.composite)}</td>
+          <td class="composite-cell effort-composite is-empty"></td>
           ${cells}
           <td class="${tierCovCls}">${formatCoverage(tier.coverage)}/${activeCount}</td>
         </tr>
@@ -2176,7 +2300,7 @@ function renderTable() {
   renderColgroup(enabledBenchmarks);
 
   const methodSub = isMinmax ? "Min-Max" : "Z-Score";
-  const compositeTitle = `标尺 v${calibrationVersion} · ${methodSub} · M3 本档基准 + 邻档同榜实测。悬停综合分查看权重来源`;
+  const compositeTitle = `标尺 v${calibrationVersion} · ${methodSub} · 共测选主档 + M3 本档基准与邻档同榜实测。悬停综合分查看权重来源`;
   const benchIndexMap = new Map(BENCHMARKS.map((b, i) => [b.id, i]));
 
   const thead = document.getElementById("thead-row");
@@ -2313,7 +2437,7 @@ function renderTable() {
         let effortEl;
         if (r.hasMultipleEfforts) {
           effortEl = `
-            <button type="button" class="effort-badge effort-badge-expandable expand-toggle" data-key="${r.key}" aria-expanded="${isExpanded}" title="点击展开全部 ${r.qualifyingTiers.length} 个达标推理档位">
+            <button type="button" class="effort-badge effort-badge-expandable expand-toggle" data-key="${r.key}" aria-expanded="${isExpanded}" title="点击展开全部 ${r.qualifyingTiers.length} 个达标推理档位的分项实测对比">
               <span>${escapeHTML(r.winningEffortLabel)}</span>
               <span class="tier-sep" aria-hidden="true">·</span>
               <span class="tier-count">${r.qualifyingTiers.length}档</span>
@@ -2366,8 +2490,7 @@ function renderTable() {
               activeCount,
               bestByBench,
               stats,
-              subTipRegistry,
-              compTipRegistry
+              subTipRegistry
             )
           : "";
         return mainRow + detailRows;
@@ -2420,7 +2543,7 @@ function renderTable() {
     } else if (visibleRows.length !== allRows.length) {
       statusText.textContent = `已筛选显示 ${visibleRows.length} / ${allRows.length} 个达标模型（保留全榜排名）`;
     } else {
-      statusText.textContent = `展示各模型得分最高的达标档位（共 ${allRows.length} 个模型，其中 ${multiCount} 个支持展开多档位对比）`;
+      statusText.textContent = `每模型按共测榜单择优展示主档综合分（共 ${allRows.length} 个模型，其中 ${multiCount} 个可展开各档实测对比）`;
     }
   }
 }
