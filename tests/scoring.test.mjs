@@ -157,6 +157,10 @@ function createAppHarness() {
       getEnabledBenchmarks,
       getScoringChannels,
       getBenchCellInfo,
+      renderBenchCell,
+      buildColumnDistributions,
+      formatPredictedTooltipSummary,
+      clampPredictedRaw,
       formatCoverage,
       computeEffectiveMinCoverage,
     };`
@@ -1073,6 +1077,257 @@ test("Edge cases: single-benchmark weight, zero weights, extreme scores, constan
   assert.equal(sRows.length, 2);
   assert.equal(sRows[0].displayName, "M2");
   assert.ok(sRows[0].composite > sRows[1].composite);
+});
+
+test("Cross-tier predicted scores: Case A provenance & clamping, Case B stays hidden, zhizhi dual-subchannel, and main/subrow cell parity", () => {
+  const { api } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+  const benchmarks = api.getBenchmarks();
+  const benchById = new Map(benchmarks.map((b) => [b.id, b]));
+  const channels = api.getScoringChannels(benchmarks);
+  const impModel = api.getImputationModel(registry, stats, channels);
+
+  api.applyDefaultState();
+  const rows = api.sortRows(api.computeRows(registry, stats), stats);
+  const byName = new Map(rows.map((r) => [r.displayName, r]));
+
+  // 1. Scale clamping helper: [0, 100] clamps cleanly; null stays >= 0
+  assert.equal(api.clampPredictedRaw(101.09, { scale_hint: [0, 100] }), 100);
+  assert.equal(api.clampPredictedRaw(-6.39, { scale_hint: [0, 100] }), 0);
+  assert.equal(api.clampPredictedRaw(1456.2, { scale_hint: null }), 1456.2);
+  assert.equal(api.clampPredictedRaw(-12.5, { scale_hint: null }), 0);
+
+  // 2. MiniMax M4 (max) on octathlon: high has 3 other channels (>= 2, passes Guard #1)
+  const mm = byName.get("MiniMax M4");
+  assert.ok(mm);
+  assert.equal(mm.winningEffort, "max");
+  assert.equal(mm.coverage, 7);
+  const mmOctPred = mm.predictions.octathlon;
+  assert.ok(mmOctPred, "MiniMax M4 (max) should have octathlon Case A prediction from high");
+  assert.equal(mmOctPred.donors.length, 1);
+  assert.equal(mmOctPred.donors[0].effort, "high");
+  assert.equal(mmOctPred.donors[0].raw, 37.9);
+  assert.ok(Math.abs(mmOctPred.donors[0].weightShare - 1) < 1e-12);
+  assert.ok(Math.abs(mmOctPred.predictedRaw - 46.96) < 0.05);
+  const mmOctCell = api.getBenchCellInfo(
+    mm.scoresByBench,
+    mm.tierMeta,
+    "octathlon",
+    stats,
+    mm.predictions
+  );
+  assert.equal(mmOctCell.isPredicted, true);
+  const mmOctTip = api.formatPredictedTooltipSummary(benchById.get("octathlon"), mmOctCell);
+  assert.ok(mmOctTip.includes("high") && mmOctTip.includes("37.9"));
+  // Pure virtual imputation (TB 4.1) has NO donor -> stays null / "—"
+  assert.equal(mm.predictions.terminal_bench_41, undefined);
+  assert.equal(
+    api.getBenchCellInfo(mm.scoresByBench, mm.tierMeta, "terminal_bench_41", stats, mm.predictions),
+    null
+  );
+
+  // 3. GPT-6.3 Astra (max): zhizhi_agentic clamped 101.09 -> 100.0A, octathlon from xhigh=92.1, swesweep stays "—"
+  const astra63 = byName.get("GPT-6.3 Astra");
+  assert.ok(astra63);
+  assert.equal(astra63.winningEffort, "max");
+  assert.equal(astra63.coverage, 7);
+  const astraZzPred = astra63.predictions.zhizhi_agentic;
+  assert.ok(astraZzPred);
+  assert.ok(astraZzPred.rawUnclamped > 100);
+  assert.equal(astraZzPred.predictedRaw, 100);
+  assert.equal(astraZzPred.donors.length, 1);
+  assert.equal(astraZzPred.donors[0].effort, "high");
+  assert.ok(Math.abs(astraZzPred.donors[0].raw - 93.71) < 1e-6);
+  assert.equal(astra63.predictions.zhizhi_logic, undefined);
+  const astraZzCell = api.getBenchCellInfo(
+    astra63.scoresByBench,
+    astra63.tierMeta,
+    "zhizhi",
+    stats,
+    astra63.predictions
+  );
+  assert.equal(astraZzCell.isPredicted, true);
+  assert.equal(astraZzCell.isSubchannel, true);
+  assert.equal(astraZzCell.tag, "A");
+  assert.equal(astraZzCell.raw, 100);
+  const astraZzTip = api.formatPredictedTooltipSummary(benchById.get("zhizhi"), astraZzCell);
+  assert.ok(
+    astraZzTip.includes("仅 Agentic") && astraZzTip.includes("high") && astraZzTip.includes("93.7")
+  );
+  const astraOctPred = astra63.predictions.octathlon;
+  assert.ok(astraOctPred);
+  assert.equal(astraOctPred.donors[0].effort, "xhigh");
+  assert.equal(astraOctPred.donors[0].raw, 92.1);
+  assert.equal(astra63.predictions.swesweep, undefined);
+
+  // 4. Claude Fable 5.2 (max): swesweep from high=11.4, octathlon from xhigh=68.5, zhizhi stays "—"
+  const fable52 = byName.get("Claude Fable 5.2");
+  assert.ok(fable52);
+  assert.equal(fable52.coverage, 7);
+  assert.equal(fable52.predictions.swesweep.donors[0].effort, "high");
+  assert.equal(fable52.predictions.swesweep.donors[0].raw, 11.4);
+  assert.equal(fable52.predictions.octathlon.donors[0].effort, "xhigh");
+  assert.equal(fable52.predictions.octathlon.donors[0].raw, 68.5);
+  assert.equal(
+    api.getBenchCellInfo(
+      fable52.scoresByBench,
+      fable52.tierMeta,
+      "zhizhi",
+      stats,
+      fable52.predictions
+    ),
+    null
+  );
+
+  // 5. Direct observation preservation: Claude Opus 5.5 (max) keeps direct 98.0A even though xhigh has Logic
+  const opus = byName.get("Claude Opus 5.5");
+  assert.ok(opus);
+  assert.ok(opus.predictions.zhizhi_logic, "xhigh donor exists internally for zhizhi_logic");
+  const opusZzCell = api.getBenchCellInfo(
+    opus.scoresByBench,
+    opus.tierMeta,
+    "zhizhi",
+    stats,
+    opus.predictions
+  );
+  assert.equal(opusZzCell.isPredicted, false);
+  assert.equal(opusZzCell.tag, "A");
+  assert.ok(Math.abs(opusZzCell.raw - 97.99) < 0.05);
+
+  // 6. Dual-subchannel Case A: Gemini 4 Hydrogen (xhigh) predicts both Agentic and Logic (0.6A + 0.4R, no tag)
+  const hydrogen = byName.get("Gemini 4 Hydrogen");
+  assert.ok(hydrogen);
+  assert.ok(hydrogen.predictions.zhizhi_agentic && hydrogen.predictions.zhizhi_logic);
+  const hydCell = api.getBenchCellInfo(
+    hydrogen.scoresByBench,
+    hydrogen.tierMeta,
+    "zhizhi",
+    stats,
+    hydrogen.predictions
+  );
+  assert.equal(hydCell.isPredicted, true);
+  assert.equal(hydCell.isSubchannel, true);
+  assert.equal(hydCell.tag, "");
+  const expectedHydRaw =
+    0.6 * hydrogen.predictions.zhizhi_agentic.predictedRaw +
+    0.4 * hydrogen.predictions.zhizhi_logic.predictedRaw;
+  assert.ok(Math.abs(hydCell.raw - expectedHydRaw) < 1e-12);
+  const hydTip = api.formatPredictedTooltipSummary(benchById.get("zhizhi"), hydCell);
+  assert.ok(hydTip.includes("Agentic") && hydTip.includes("推理"));
+
+  // 7. Multi-donor sorted descending by weightShare (GPT-6.2 Astra xhigh on swesweep)
+  const astra62 = byName.get("GPT-6.2 Astra");
+  assert.ok(astra62);
+  const multiPred = astra62.predictions.swesweep;
+  assert.ok(multiPred && multiPred.donors.length >= 2);
+  let shareSum = 0;
+  for (let i = 0; i < multiPred.donors.length; i += 1) {
+    shareSum += multiPred.donors[i].weightShare;
+    if (i > 0) {
+      assert.ok(multiPred.donors[i - 1].weightShare >= multiPred.donors[i].weightShare);
+    }
+  }
+  assert.ok(Math.abs(shareSum - 1) < 1e-12);
+  const multiTip = api.formatPredictedTooltipSummary(
+    benchById.get("swesweep"),
+    api.getBenchCellInfo(
+      astra62.scoresByBench,
+      astra62.tierMeta,
+      "swesweep",
+      stats,
+      astra62.predictions
+    )
+  );
+  assert.ok(multiTip.includes("按档位距离与精度加权迁移"));
+
+  // 8. Case B synthetic check: donor failing Guard #1 produces NO prediction metadata and renders "—"
+  const synthIds = ["c0", "c1", "c2", "c3"];
+  const synthReg = makeSyntheticRegistry([
+    {
+      key: "only_bad_donor",
+      tiers: {
+        max: scoresFromZ({ c1: 1.0, c2: 1.0 }),
+        low: scoresFromZ({ c0: 2.0, c1: 0.2 }),
+      },
+    },
+  ]);
+  const synthMod = api.buildImputationModel(
+    synthReg,
+    makeSyntheticLinearStats(synthIds),
+    makeChannels(synthIds)
+  );
+  const badTier = synthMod.tierMap.get("only_bad_donor\0max");
+  assert.equal(badTier.hasDonor[0], 0);
+  assert.equal(badTier.predictions.c0, undefined);
+  assert.equal(
+    api.renderBenchCell(
+      { id: "c0", name: "c0", scale_hint: [0, 100] },
+      0,
+      api.getBenchCellInfo(badTier.scoresByBench, badTier.tierMeta, "c0", null, badTier.predictions),
+      { c0: null },
+      null,
+      false,
+      [],
+      [],
+      "bad",
+      "max"
+    ),
+    '<td class="cell-score missing is-zero-weight">—</td>'
+  );
+
+  // 9. Predicted cells never steal .is-best dot and main row matches expanded top subrow cell-for-cell
+  const { bestByBench, quantilesByBench } = api.buildColumnDistributions(
+    rows,
+    benchmarks,
+    stats
+  );
+  const maxDirectOct = Math.max(...rows.map((r) => r.scoresByBench.octathlon ?? -Infinity));
+  const maxDirectSwe = Math.max(...rows.map((r) => r.scoresByBench.swesweep ?? -Infinity));
+  assert.equal(bestByBench.octathlon, maxDirectOct, "bestByBench.octathlon must only reflect directly observed main-row scores");
+  assert.equal(bestByBench.swesweep, maxDirectSwe, "bestByBench.swesweep must only reflect directly observed main-row scores");
+  assert.ok(astra63.predictions.octathlon.predictedRaw > bestByBench.octathlon);
+  assert.ok(fable52.predictions.swesweep.predictedRaw > bestByBench.swesweep);
+  const normalizeCellHtml = (html) =>
+    html.replace(/\sdata-(?:sub|pred)-tip="\d+"/g, "").replace(/\sdata-heat="[^"]+"/g, "");
+
+  for (const method of ["zscore", "minmax"]) {
+    api.applyDefaultState();
+    state.method = method;
+    const mRows = api.sortRows(api.computeRows(registry, stats), stats);
+    for (const r of mRows) {
+      if (!r.hasMultipleEfforts) continue;
+      const top = r.qualifyingTiers[0];
+      for (let bIdx = 0; bIdx < benchmarks.length; bIdx += 1) {
+        const b = benchmarks[bIdx];
+        const mainInfo = api.getBenchCellInfo(r.scoresByBench, r.tierMeta, b.id, stats, r.predictions);
+        const topInfo = api.getBenchCellInfo(top.scoresByBench, top.tierMeta, b.id, stats, top.predictions);
+        const mainHtml = api.renderBenchCell(
+          b, bIdx, mainInfo, bestByBench, quantilesByBench, true, [], [], r.displayName, r.winningEffortLabel
+        );
+        const topHtml = api.renderBenchCell(
+          b, bIdx, topInfo, bestByBench, null, false, [], [], r.displayName, top.displayLabel
+        );
+        assert.equal(
+          normalizeCellHtml(mainHtml),
+          normalizeCellHtml(topHtml),
+          `[${method}] Main row vs expanded top subrow mismatch for ${r.displayName} on ${b.id}`
+        );
+        if (mainInfo && mainInfo.isPredicted) {
+          assert.equal(mainHtml.includes("is-best"), false, `Predicted cell must not have is-best on ${r.displayName}/${b.id}`);
+          assert.equal(mainHtml.includes("cell-predicted"), true);
+        }
+      }
+    }
+  }
+
+  // Ensure GPT-6.3 Astra (max) clamped 100.0A does not win best dot, and coverage stays exact
+  assert.ok(impModel.tierMap.get("gpt63astra\0max").obs.reduce((a, b) => a + b, 0) === 7);
+
+  // Asset version bump sanity check
+  const htmlSrc = fs.readFileSync(path.join(REPO_ROOT, "index.html"), "utf8");
+  assert.ok(htmlSrc.includes("assets/style.css?v=16"));
+  assert.ok(htmlSrc.includes("assets/app.js?v=20"));
 });
 
 test("Performance: memoized calibration is fast and cached slider drags stay < 0.05 ms", () => {
