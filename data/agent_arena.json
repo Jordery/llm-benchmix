@@ -2,7 +2,7 @@
   "id": "agent_arena",
   "name": "Agent Arena Index",
   "source_url": "https://arena.ai/leaderboard/agent",
-  "fetched_at": "2026-12-20T23:15:14Z",
+  "fetched_at": "2026-12-21T03:40:44Z",
   "status": "ok",
   "models": [
     {
@@ -12,10 +12,10 @@
       "rank": 1,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 15309,
-        "index_ci_lower": 1425.3115724149995,
-        "index_ci_upper": 1471.4943481911348
+        "source": "huggingface-latest",
+        "ips_score": 0.3463308613578665,
+        "session_count": 15564.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -25,10 +25,10 @@
       "rank": 2,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 9160,
-        "index_ci_lower": 1370.179724576726,
-        "index_ci_upper": 1421.4122089131272
+        "source": "huggingface-latest",
+        "ips_score": 0.2937238677997259,
+        "session_count": 9309.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -38,10 +38,10 @@
       "rank": 3,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 10085,
-        "index_ci_lower": 1350.9873068552415,
-        "index_ci_upper": 1404.1566714975033
+        "source": "huggingface-latest",
+        "ips_score": 0.2754998902311716,
+        "session_count": 11163.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -51,10 +51,10 @@
       "rank": 4,
       "extra": {
         "effort": "xhigh",
-        "source": "arena.ai",
-        "session_count": 15652,
-        "index_ci_lower": 1325.8445119841854,
-        "index_ci_upper": 1358.3909031092503
+        "source": "huggingface-latest",
+        "ips_score": 0.24004560860151722,
+        "session_count": 15775.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -64,10 +64,10 @@
       "rank": 5,
       "extra": {
         "effort": "high",
-        "source": "arena.ai",
-        "session_count": 61846,
-        "index_ci_lower": 1306.279395793721,
-        "index_ci_upper": 1322.260704652026
+        "source": "huggingface-latest",
+        "ips_score": 0.21219795127767288,
+        "session_count": 65446.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -77,10 +77,10 @@
       "rank": 6,
       "extra": {
         "effort": "medium",
-        "source": "arena.ai",
-        "session_count": 5796,
-        "index_ci_lower": 1288.7228961452543,
-        "index_ci_upper": 1338.2297216040683
+        "source": "huggingface-latest",
+        "ips_score": 0.21140420992946068,
+        "session_count": 5874.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -90,10 +90,10 @@
       "rank": 7,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 6053,
-        "index_ci_lower": 1249.8619547409899,
-        "index_ci_upper": 1327.2523712240563
+        "source": "huggingface-latest",
+        "ips_score": 0.18648506403732235,
+        "session_count": 6902.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -103,10 +103,10 @@
       "rank": 8,
       "extra": {
         "effort": "high",
-        "source": "arena.ai",
-        "session_count": 21159,
-        "index_ci_lower": 1271.372585484021,
-        "index_ci_upper": 1300.7118404499322
+        "source": "huggingface-latest",
+        "ips_score": 0.18397011402177596,
+        "session_count": 22418.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -116,10 +116,10 @@
       "rank": 9,
       "extra": {
         "effort": "xhigh",
-        "source": "arena.ai",
-        "session_count": 8067,
-        "index_ci_lower": 1262.1296049909997,
-        "index_ci_upper": 1307.5901149254523
+        "source": "huggingface-latest",
+        "ips_score": 0.18278776101302532,
+        "session_count": 8115.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -129,10 +129,10 @@
       "rank": 10,
       "extra": {
         "effort": "xhigh",
-        "source": "arena.ai",
-        "session_count": 17814,
-        "index_ci_lower": 1250.2131313607188,
-        "index_ci_upper": 1279.9035330323359
+        "source": "huggingface-latest",
+        "ips_score": 0.16298623325132655,
+        "session_count": 18162.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -142,10 +142,10 @@
       "rank": 11,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 12188,
-        "index_ci_lower": 1232.6584109029814,
-        "index_ci_upper": 1288.1126578050335
+        "source": "huggingface-latest",
+        "ips_score": 0.15831343540880666,
+        "session_count": 12600.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -155,10 +155,10 @@
       "rank": 12,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 11792,
-        "index_ci_lower": 1230.6636737132437,
-        "index_ci_upper": 1288.3285522187637
+        "source": "huggingface-latest",
+        "ips_score": 0.157424014020803,
+        "session_count": 12155.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -168,10 +168,10 @@
       "rank": 13,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 13033,
-        "index_ci_lower": 1229.1378972156815,
-        "index_ci_upper": 1264.2981228065748
+        "source": "huggingface-latest",
+        "ips_score": 0.14464591106592758,
+        "session_count": 13162.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -181,10 +181,10 @@
       "rank": 14,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 33853,
-        "index_ci_lower": 1223.3964392637397,
-        "index_ci_upper": 1245.0106660177255
+        "source": "huggingface-latest",
+        "ips_score": 0.1321314536955319,
+        "session_count": 34872.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -194,10 +194,10 @@
       "rank": 15,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 28064,
-        "index_ci_lower": 1219.7382657230532,
-        "index_ci_upper": 1246.2590548756802
+        "source": "huggingface-latest",
+        "ips_score": 0.13092656135416608,
+        "session_count": 29914.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -207,10 +207,10 @@
       "rank": 16,
       "extra": {
         "effort": "high",
-        "source": "arena.ai",
-        "session_count": 9240,
-        "index_ci_lower": 1201.7514129722758,
-        "index_ci_upper": 1257.8218550105607
+        "source": "huggingface-latest",
+        "ips_score": 0.1277145350462177,
+        "session_count": 9867.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -220,10 +220,10 @@
       "rank": 17,
       "extra": {
         "effort": "high",
-        "source": "arena.ai",
-        "session_count": 41010,
-        "index_ci_lower": 1217.0864020797044,
-        "index_ci_upper": 1238.3922141363319
+        "source": "huggingface-latest",
+        "ips_score": 0.1256672091628174,
+        "session_count": 43873.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -233,10 +233,10 @@
       "rank": 18,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 11849,
-        "index_ci_lower": 1201.1484501238767,
-        "index_ci_upper": 1238.549054116116
+        "source": "huggingface-latest",
+        "ips_score": 0.11777665317479573,
+        "session_count": 11949.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -246,10 +246,10 @@
       "rank": 19,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 21239,
-        "index_ci_lower": 1194.8080930537535,
-        "index_ci_upper": 1228.4073804319837
+        "source": "huggingface-latest",
+        "ips_score": 0.10953563779766796,
+        "session_count": 21478.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -259,10 +259,10 @@
       "rank": 20,
       "extra": {
         "effort": "medium",
-        "source": "arena.ai",
-        "session_count": 28486,
-        "index_ci_lower": 1193.1928629242113,
-        "index_ci_upper": 1216.5729937580538
+        "source": "huggingface-latest",
+        "ips_score": 0.10281082939593196,
+        "session_count": 29493.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -272,10 +272,10 @@
       "rank": 21,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 17945,
-        "index_ci_lower": 1178.2195515271692,
-        "index_ci_upper": 1223.075706021551
+        "source": "huggingface-latest",
+        "ips_score": 0.0985755298291594,
+        "session_count": 19853.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -285,10 +285,10 @@
       "rank": 22,
       "extra": {
         "effort": "high",
-        "source": "arena.ai",
-        "session_count": 30332,
-        "index_ci_lower": 1165.2511247497562,
-        "index_ci_upper": 1200.8733877221264
+        "source": "huggingface-latest",
+        "ips_score": 0.08099015729074051,
+        "session_count": 32071.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -298,10 +298,10 @@
       "rank": 23,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 11111,
-        "index_ci_lower": 1156.362384263568,
-        "index_ci_upper": 1200.9823669655152
+        "source": "huggingface-latest",
+        "ips_score": 0.076600276669341,
+        "session_count": 11900.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -311,10 +311,10 @@
       "rank": 24,
       "extra": {
         "effort": "xhigh",
-        "source": "arena.ai",
-        "session_count": 15545,
-        "index_ci_lower": 1151.1421556408927,
-        "index_ci_upper": 1180.8103062474916
+        "source": "huggingface-latest",
+        "ips_score": 0.06390413199899143,
+        "session_count": 16377.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -324,36 +324,36 @@
       "rank": 25,
       "extra": {
         "effort": "medium",
-        "source": "arena.ai",
-        "session_count": 100846,
-        "index_ci_lower": 1158.3501605283375,
-        "index_ci_upper": 1170.015935949992
+        "source": "huggingface-latest",
+        "ips_score": 0.062110949293964095,
+        "session_count": 102912.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Mistral 5 Flash",
-      "vendor": "Mistral",
+      "vendor": "Mistral AI",
       "score": 1161.96,
       "rank": 26,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 4157,
-        "index_ci_lower": 1128.6390291932455,
-        "index_ci_upper": 1195.2869053032043
+        "source": "huggingface-latest",
+        "ips_score": 0.059890868303024335,
+        "session_count": 4198.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Kimi K3.1 Pro",
-      "vendor": "Moonshot",
+      "vendor": "Moonshot AI",
       "score": 1156.78,
       "rank": 27,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 21786,
-        "index_ci_lower": 1144.6866825388736,
-        "index_ci_upper": 1168.8698140986123
+        "source": "huggingface-latest",
+        "ips_score": 0.05470614937354221,
+        "session_count": 22755.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -363,10 +363,10 @@
       "rank": 28,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 16580,
-        "index_ci_lower": 1140.3469508617914,
-        "index_ci_upper": 1170.8151452494853
+        "source": "huggingface-latest",
+        "ips_score": 0.05350894911043772,
+        "session_count": 16701.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -376,10 +376,10 @@
       "rank": 29,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 38790,
-        "index_ci_lower": 1136.003858377558,
-        "index_ci_upper": 1156.2343737765802
+        "source": "huggingface-latest",
+        "ips_score": 0.04404701713186834,
+        "session_count": 40117.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -389,10 +389,10 @@
       "rank": 30,
       "extra": {
         "effort": "xhigh",
-        "source": "arena.ai",
-        "session_count": 28272,
-        "index_ci_lower": 1124.9356787268111,
-        "index_ci_upper": 1158.950468388784
+        "source": "huggingface-latest",
+        "ips_score": 0.039870974612596845,
+        "session_count": 30160.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -402,10 +402,10 @@
       "rank": 31,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 9006,
-        "index_ci_lower": 1116.0249787941632,
-        "index_ci_upper": 1155.291173709789
+        "source": "huggingface-latest",
+        "ips_score": 0.03358597730677545,
+        "session_count": 9097.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -415,10 +415,10 @@
       "rank": 32,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 14326,
-        "index_ci_lower": 1102.766051656843,
-        "index_ci_upper": 1132.9880996854054
+        "source": "huggingface-latest",
+        "ips_score": 0.015804976725923667,
+        "session_count": 15126.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -428,10 +428,10 @@
       "rank": 33,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 60580,
-        "index_ci_lower": 1105.2809410839275,
-        "index_ci_upper": 1125.3724020455786
+        "source": "huggingface-latest",
+        "ips_score": 0.013254572619552414,
+        "session_count": 63147.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -441,10 +441,10 @@
       "rank": 34,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 14633,
-        "index_ci_lower": 1096.6958355640313,
-        "index_ci_upper": 1128.6891214448137
+        "source": "huggingface-latest",
+        "ips_score": 0.010620379559221868,
+        "session_count": 14863.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -454,10 +454,10 @@
       "rank": 35,
       "extra": {
         "effort": "high",
-        "source": "arena.ai",
-        "session_count": 36949,
-        "index_ci_lower": 1095.279131363821,
-        "index_ci_upper": 1118.6360382628152
+        "source": "huggingface-latest",
+        "ips_score": 0.004885485868117514,
+        "session_count": 39834.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -467,23 +467,23 @@
       "rank": 36,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 73450,
-        "index_ci_lower": 1098.8962175413128,
-        "index_ci_upper": 1114.1698087192246
+        "source": "huggingface-latest",
+        "ips_score": 0.004460914185068183,
+        "session_count": 76914.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Inkling 2 Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 1102.62,
       "rank": 37,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 50769,
-        "index_ci_lower": 1094.435098728599,
-        "index_ci_upper": 1110.8013327744359
+        "source": "huggingface-latest",
+        "ips_score": 0.0005461168063167457,
+        "session_count": 51544.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -493,10 +493,10 @@
       "rank": 38,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 161244,
-        "index_ci_lower": 1097.5379195905593,
-        "index_ci_upper": 1107.542739662896
+        "source": "huggingface-latest",
+        "ips_score": 0.00046823068152718786,
+        "session_count": 166487.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -506,23 +506,23 @@
       "rank": 39,
       "extra": {
         "effort": "high",
-        "source": "arena.ai",
-        "session_count": 29929,
-        "index_ci_lower": 1089.9693709410467,
-        "index_ci_upper": 1113.423683788697
+        "source": "huggingface-latest",
+        "ips_score": -0.00037557158032885946,
+        "session_count": 31388.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Grok 4.7",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 1101.5,
       "rank": 40,
       "extra": {
         "effort": "xhigh",
-        "source": "arena.ai",
-        "session_count": 13464,
-        "index_ci_lower": 1081.1846867921884,
-        "index_ci_upper": 1121.8119222317607
+        "source": "huggingface-latest",
+        "ips_score": -0.0005737944332260138,
+        "session_count": 14820.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -532,23 +532,23 @@
       "rank": 41,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 59586,
-        "index_ci_lower": 1088.9504072356995,
-        "index_ci_upper": 1109.4343459084826
+        "source": "huggingface-latest",
+        "ips_score": -0.002879722373109757,
+        "session_count": 62892.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Kimi K3",
-      "vendor": "Moonshot",
+      "vendor": "Moonshot AI",
       "score": 1099.08,
       "rank": 42,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 100508,
-        "index_ci_lower": 1089.4457797756704,
-        "index_ci_upper": 1108.7167533712204
+        "source": "huggingface-latest",
+        "ips_score": -0.0029908323717552886,
+        "session_count": 107162.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -558,10 +558,10 @@
       "rank": 43,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 238608,
-        "index_ci_lower": 1093.0547912405432,
-        "index_ci_upper": 1103.1253353631078
+        "source": "huggingface-latest",
+        "ips_score": -0.003982035643375122,
+        "session_count": 245162.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -571,10 +571,10 @@
       "rank": 44,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 62409,
-        "index_ci_lower": 1085.4894815249995,
-        "index_ci_upper": 1110.6146856249748
+        "source": "huggingface-latest",
+        "ips_score": -0.004020015370213549,
+        "session_count": 65213.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -584,10 +584,10 @@
       "rank": 45,
       "extra": {
         "effort": "high",
-        "source": "arena.ai",
-        "session_count": 23602,
-        "index_ci_lower": 1075.6447935913652,
-        "index_ci_upper": 1115.5734338980133
+        "source": "huggingface-latest",
+        "ips_score": -0.006462985200511521,
+        "session_count": 25722.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -597,10 +597,10 @@
       "rank": 46,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 267930,
-        "index_ci_lower": 1086.3666984505257,
-        "index_ci_upper": 1095.4590906324197
+        "source": "huggingface-latest",
+        "ips_score": -0.011159204403727878,
+        "session_count": 279525.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -610,10 +610,10 @@
       "rank": 47,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 123381,
-        "index_ci_lower": 1084.5503326684293,
-        "index_ci_upper": 1096.38514393588
+        "source": "huggingface-latest",
+        "ips_score": -0.011604360643045937,
+        "session_count": 126261.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -623,10 +623,10 @@
       "rank": 48,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 9372,
-        "index_ci_lower": 1070.5422340550056,
-        "index_ci_upper": 1108.8291332742003
+        "source": "huggingface-latest",
+        "ips_score": -0.012386415280597684,
+        "session_count": 9454.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -636,10 +636,10 @@
       "rank": 49,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 53517,
-        "index_ci_lower": 1070.0514790096372,
-        "index_ci_upper": 1097.8523831938423
+        "source": "huggingface-latest",
+        "ips_score": -0.01812016784346094,
+        "session_count": 58079.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -649,23 +649,23 @@
       "rank": 50,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 16704,
-        "index_ci_lower": 1066.6588604845638,
-        "index_ci_upper": 1099.8163464771492
+        "source": "huggingface-latest",
+        "ips_score": -0.018834495464344132,
+        "session_count": 16958.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Grok 4.6",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 1077.96,
       "rank": 51,
       "extra": {
         "effort": "xhigh",
-        "source": "arena.ai",
-        "session_count": 20999,
-        "index_ci_lower": 1058.1021188883517,
-        "index_ci_upper": 1097.8201683902068
+        "source": "huggingface-latest",
+        "ips_score": -0.024110955305921476,
+        "session_count": 21812.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -675,23 +675,23 @@
       "rank": 52,
       "extra": {
         "effort": "xhigh",
-        "source": "arena.ai",
-        "session_count": 32944,
-        "index_ci_lower": 1054.7310311099047,
-        "index_ci_upper": 1079.0104115444208
+        "source": "huggingface-latest",
+        "ips_score": -0.03520137761803801,
+        "session_count": 34823.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Mistral 5 Nano",
-      "vendor": "Mistral",
+      "vendor": "Mistral AI",
       "score": 1064.04,
       "rank": 53,
       "extra": {
         "effort": "max",
-        "source": "arena.ai",
-        "session_count": 4258,
-        "index_ci_lower": 1035.392230188779,
-        "index_ci_upper": 1092.6893858258056
+        "source": "huggingface-latest",
+        "ips_score": -0.03803129093790832,
+        "session_count": 4304.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -701,10 +701,10 @@
       "rank": 54,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 70289,
-        "index_ci_lower": 1053.788800741087,
-        "index_ci_upper": 1073.3851398649435
+        "source": "huggingface-latest",
+        "ips_score": -0.03848512864218534,
+        "session_count": 73936.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -714,10 +714,10 @@
       "rank": 55,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 13985,
-        "index_ci_lower": 1041.8725313369812,
-        "index_ci_upper": 1072.005811040149
+        "source": "huggingface-latest",
+        "ips_score": -0.04513292775663563,
+        "session_count": 14137.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -727,10 +727,10 @@
       "rank": 56,
       "extra": {
         "effort": "medium",
-        "source": "arena.ai",
-        "session_count": 237554,
-        "index_ci_lower": 1045.4399976679197,
-        "index_ci_upper": 1053.9479474690065
+        "source": "huggingface-latest",
+        "ips_score": -0.052378126376737506,
+        "session_count": 241509.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -740,10 +740,10 @@
       "rank": 57,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 73288,
-        "index_ci_lower": 1040.1096530386883,
-        "index_ci_upper": 1058.8155979816609
+        "source": "huggingface-latest",
+        "ips_score": -0.05260947343502597,
+        "session_count": 77286.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -753,23 +753,23 @@
       "rank": 58,
       "extra": {
         "effort": "high",
-        "source": "arena.ai",
-        "session_count": 43879,
-        "index_ci_lower": 1034.447021363739,
-        "index_ci_upper": 1062.374361655771
+        "source": "huggingface-latest",
+        "ips_score": -0.0536614074354456,
+        "session_count": 45394.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "MiniMax M3.1 Flash",
       "vendor": "MiniMax",
-      "score": 1045.77,
+      "score": 1045.78,
       "rank": 59,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 14120,
-        "index_ci_lower": 1030.1352156337073,
-        "index_ci_upper": 1061.41470571769
+        "source": "huggingface-latest",
+        "ips_score": -0.05629713826950216,
+        "session_count": 15007.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -779,10 +779,10 @@
       "rank": 60,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 12335,
-        "index_ci_lower": 1024.5791916043793,
-        "index_ci_upper": 1063.9041060119769
+        "source": "huggingface-latest",
+        "ips_score": -0.05783045013702256,
+        "session_count": 13516.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -792,23 +792,23 @@
       "rank": 61,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 43944,
-        "index_ci_lower": 1025.5130718744517,
-        "index_ci_upper": 1049.5416885171167
+        "source": "huggingface-latest",
+        "ips_score": -0.06454471874941654,
+        "session_count": 45898.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Mistral Large 4",
-      "vendor": "Mistral",
-      "score": 1016.41,
+      "vendor": "Mistral AI",
+      "score": 1016.42,
       "rank": 62,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 7202,
-        "index_ci_lower": 996.6172674646403,
-        "index_ci_upper": 1036.2118616156797
+        "source": "huggingface-latest",
+        "ips_score": -0.08565753440504068,
+        "session_count": 7468.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -818,10 +818,10 @@
       "rank": 63,
       "extra": {
         "effort": "low",
-        "source": "arena.ai",
-        "session_count": 115175,
-        "index_ci_lower": 1010.2883356476323,
-        "index_ci_upper": 1021.809058399828
+        "source": "huggingface-latest",
+        "ips_score": -0.08602340192147051,
+        "session_count": 117040.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -831,23 +831,23 @@
       "rank": 64,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 42206,
-        "index_ci_lower": 983.8612112131314,
-        "index_ci_upper": 1036.9143275132612
+        "source": "huggingface-latest",
+        "ips_score": -0.09168432958200437,
+        "session_count": 46407.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Inkling 2 Mini",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 1003.11,
       "rank": 65,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 11716,
-        "index_ci_lower": 985.9095376596852,
-        "index_ci_upper": 1020.3168641680204
+        "source": "huggingface-latest",
+        "ips_score": -0.09895889803134789,
+        "session_count": 11827.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -857,10 +857,10 @@
       "rank": 66,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 33194,
-        "index_ci_lower": 985.9799573442066,
-        "index_ci_upper": 1015.3681292880043
+        "source": "huggingface-latest",
+        "ips_score": -0.10139805562909515,
+        "session_count": 34928.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -870,10 +870,10 @@
       "rank": 67,
       "extra": {
         "effort": "xhigh",
-        "source": "arena.ai",
-        "session_count": 39258,
-        "index_ci_lower": 965.2880352857933,
-        "index_ci_upper": 991.4508790110915
+        "source": "huggingface-latest",
+        "ips_score": -0.12370264179675822,
+        "session_count": 40802.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -883,10 +883,10 @@
       "rank": 68,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 24501,
-        "index_ci_lower": 949.7284499277229,
-        "index_ci_upper": 993.4386668912313
+        "source": "huggingface-latest",
+        "ips_score": -0.13048854053572365,
+        "session_count": 26511.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -896,10 +896,10 @@
       "rank": 69,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 9103,
-        "index_ci_lower": 946.8055283336678,
-        "index_ci_upper": 987.8662172326594
+        "source": "huggingface-latest",
+        "ips_score": -0.134736226162037,
+        "session_count": 9582.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -909,10 +909,10 @@
       "rank": 70,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 14753,
-        "index_ci_lower": 936.5232482109905,
-        "index_ci_upper": 986.7319406316169
+        "source": "huggingface-latest",
+        "ips_score": -0.1404445045238969,
+        "session_count": 15873.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -922,62 +922,62 @@
       "rank": 71,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 25846,
-        "index_ci_lower": 929.2517199441944,
-        "index_ci_upper": 967.8516655295106
+        "source": "huggingface-latest",
+        "ips_score": -0.15352040620834817,
+        "session_count": 27970.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Spark X2.6",
-      "vendor": "XHToken",
+      "vendor": "Synlan",
       "score": 936.39,
       "rank": 72,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 21061,
-        "index_ci_lower": 924.8224559851288,
-        "index_ci_upper": 947.9609977012227
+        "source": "huggingface-latest",
+        "ips_score": -0.1656803721020249,
+        "session_count": 21700.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Mistral Medium 3.5",
-      "vendor": "Mistral",
+      "vendor": "Mistral AI",
       "score": 910.7,
       "rank": 73,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 9229,
-        "index_ci_lower": 877.370367544328,
-        "index_ci_upper": 944.0293711270867
+        "source": "huggingface-latest",
+        "ips_score": -0.19137222960949327,
+        "session_count": 9691.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "NVIDIA Nemotron 3.5 Super VL 120B A12B",
-      "vendor": "Nvidia",
+      "vendor": "NVIDIA",
       "score": 880.47,
       "rank": 74,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 52882,
-        "index_ci_lower": 872.9783273331552,
-        "index_ci_upper": 887.9642374326772
+        "source": "huggingface-latest",
+        "ips_score": -0.22160081656228436,
+        "session_count": 53835.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Nemotron 3 Ultra",
-      "vendor": "Nvidia",
+      "vendor": "NVIDIA",
       "score": 863.62,
       "rank": 75,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 5181,
-        "index_ci_lower": 819.1205577238654,
-        "index_ci_upper": 908.1100868308088
+        "source": "huggingface-latest",
+        "ips_score": -0.23845677666786358,
+        "session_count": 5823.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
@@ -987,36 +987,36 @@
       "rank": 76,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 8470,
-        "index_ci_lower": 773.2691524693852,
-        "index_ci_upper": 841.3440160697745
+        "source": "huggingface-latest",
+        "ips_score": -0.2947655146756208,
+        "session_count": 8735.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Inkling",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 798.72,
       "rank": 77,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 22814,
-        "index_ci_lower": 771.6625869740445,
-        "index_ci_upper": 825.785897871077
+        "source": "huggingface-latest",
+        "ips_score": -0.3033478565226398,
+        "session_count": 24996.0,
+        "publish_date": "2026-12-18"
       }
     },
     {
       "model": "Inkling Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 780.77,
       "rank": 78,
       "extra": {
         "effort": null,
-        "source": "arena.ai",
-        "session_count": 10081,
-        "index_ci_lower": 745.5319487672241,
-        "index_ci_upper": 816.0141559956833
+        "source": "huggingface-latest",
+        "ips_score": -0.32129904656374697,
+        "session_count": 10553.0,
+        "publish_date": "2026-12-18"
       }
     }
   ]
