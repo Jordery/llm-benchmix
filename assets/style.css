@@ -1545,6 +1545,45 @@ tbody tr.effort-subrow td.composite-cell.effort-composite.is-empty {
   font-weight: 500;
 }
 
+.tt-sub-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tt-sub-block + .tt-sub-block {
+  margin-top: 3px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tt-equiv-line {
+  font-size: 11.5px;
+  color: #e0e7ff;
+  background: rgba(99, 102, 241, 0.16);
+  border-left: 2px solid #818cf8;
+  padding: 3px 7px;
+  border-radius: 0 4px 4px 0;
+  line-height: 1.4;
+}
+
+.tt-equiv-val {
+  color: #ffffff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-equiv-note {
+  color: #c7d2fe;
+  font-size: 10.5px;
+}
+
+.tt-source-note {
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
 .tt-foot {
   font-size: 10.5px;
   color: #a5b4fc;
