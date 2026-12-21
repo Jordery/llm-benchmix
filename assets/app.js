@@ -1,14 +1,17 @@
 // BenchMix 前端：加载各榜单数据，支持自定义权重、预设和最低覆盖过滤。
 //
-// 固定标尺 + M3 本档基准 + 同模型邻档同榜实测；表内仅显示本档实测。
+// 固定标尺 + 两层缺测处理（Layer 1：M3 精度加权跨榜基准；Layer 2：MonoBlendPos_0.75
+// 75% 同模型邻档非负档位提升校准 + 25% 主档跨榜基准，经验混合权重，仅对有明确定义物理上下界
+// 的缺测预测做截断；主档实测分一律原样采用）；表内仅显示本档实测。
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
 // 再查 config/model_aliases.json。按 (model, effort) 分开保留实测和覆盖；
 // 若某榜单对某模型仅测了单一未标注配置（该榜单无任何显式档位行），则归并到该模型覆盖最广的
 // 旗舰高推理档位（high/xhigh/max，平局取更高档），并存显式档位时的未标注行保持独立不覆盖。
 // 主榜至少实测 5 个正权榜单，用户只能提高门槛。
-// 同一模型有多个达标档位时，严格按全部达标档位共同实测的正权通道（当前归一化尺度下的加权均值，
-// 无共同交集时回退两两共测净加权平均优势）选出主档，不按各档综合分比大小也不硬编码 max。
-// 仅以选出的主档按 50/50 公式计算该模型唯一的综合分并展示在主行，主档实测原样保留；
+// 同一模型有多个达标档位时，严格按纯实测指标选出主档：先取全部达标档位共同实测的正权通道
+// （当前归一化尺度下的加权均值，无共同交集时回退两两共测净加权平均优势），平局依次按正权实测
+// 覆盖数、正权实测精度加权校准均值 μ、档位标识确定性序打破，全程不依赖估计综合分或档位高低。
+// 仅以选出的主档计算该模型唯一的综合分并展示在主行，主档实测原样保留；
 // 仅当同一模型有 >= 2 个达标档位时才显示展开箭头，展开后展示全部达标档位的分项实测与覆盖，
 // 所有展开子行（含主榜）均不显示综合分。
 
@@ -29,6 +32,30 @@ const FACTOR_Z_CLAMP = 3.5;
 const FACTOR_TAU_MIN = 0.15;
 const FACTOR_TAU_MAX = 1.5;
 const FACTOR_PREC_TAU_FLOOR = 0.25;
+const EFFORT_POTENTIAL_HUBER_DELTA = 0.5;
+const EFFORT_POTENTIAL_MAX_ITER = 100;
+const EFFORT_POTENTIAL_TOL = 1e-10;
+const RELIABLE_EFFORT_TIERS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
+const RELIABLE_EFFORT_SET = new Set(RELIABLE_EFFORT_TIERS);
+const ZERO_LIFT_EFFORTS = new Set(["none", "minimal"]);
+const LAYER2_DONOR_WEIGHT = 0.75;
+const LAYER2_OWN_WEIGHT = 0.25;
+
+// Strict physical [L_j, U_j] bounds by benchmark definition (null = unbounded).
+// Never derive bounds from historical sample min/max.
+const CHANNEL_PHYSICAL_BOUNDS = Object.freeze({
+  terminal_bench_41: Object.freeze([0, 100]),
+  frontiercode_2_0: Object.freeze([0, 100]),
+  swesweep: Object.freeze([0, 100]),
+  modeldial_coding: Object.freeze([0, 100]),
+  hle_diamond: Object.freeze([0, 100]),
+  terminal_bench_science_01: Object.freeze([0, 100]),
+  zhizhi_agentic: null,
+  zhizhi_logic: Object.freeze([0, 100]),
+  octathlon: Object.freeze([0, 100]),
+  agent_arena: null,
+  arenaofbias_curated: null,
+});
 // 双路独立校准配置：UI 保持单列与单滑块，内部将权重与覆盖按固定比例拆分为双路独立校准。
 const BENCH_SUBCHANNELS = {
   zhizhi: [
@@ -230,8 +257,9 @@ let DATA = {};
 let MODEL_ALIASES = {};
 let REGISTRY = null;
 let STATS = null;
+let EFFORT_POTENTIAL = Object.freeze({});
 let calibrationVersion = null;
-let IMPUTATION_CACHE = { registry: null, stats: null, byKey: new Map() };
+let IMPUTATION_CACHE = { registry: null, stats: null, effortPotential: null, byKey: new Map() };
 
 let state = {
   weights: {},
@@ -760,6 +788,63 @@ function minmaxScore(raw, stat) {
   return clamp(((raw - stat.min) / (stat.max - stat.min)) * 100, 0, 100);
 }
 
+function getValidPhysicalBounds(stat) {
+  const bounds = stat && Array.isArray(stat.physicalBounds) ? stat.physicalBounds : null;
+  if (!bounds || bounds.length !== 2) return null;
+  const [lo, hi] = bounds;
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo) return null;
+  return bounds;
+}
+
+// Non-negative global effort lift L_+(s -> t) = max(0, phi(t) - phi(s)).
+// Guard: always 0 when either effort is none/minimal or absent from the frozen reliable table.
+function effortLift(donorEffort, targetEffort, effortPotential = EFFORT_POTENTIAL) {
+  if (!effortPotential || !donorEffort || !targetEffort) return 0;
+  if (ZERO_LIFT_EFFORTS.has(donorEffort) || ZERO_LIFT_EFFORTS.has(targetEffort)) return 0;
+  if (
+    !Object.prototype.hasOwnProperty.call(effortPotential, donorEffort) ||
+    !Object.prototype.hasOwnProperty.call(effortPotential, targetEffort)
+  ) {
+    return 0;
+  }
+  const phiDonor = effortPotential[donorEffort];
+  const phiTarget = effortPotential[targetEffort];
+  if (!Number.isFinite(phiDonor) || !Number.isFinite(phiTarget)) return 0;
+  return Math.max(0, phiTarget - phiDonor);
+}
+
+// Clip a PREDICTED missing-cell Z-value to [z_j(L_j), z_j(U_j)] when physicalBounds exist.
+// Never call on real observed scores.
+function clipPredictedZ(zVal, stat) {
+  const bounds = getValidPhysicalBounds(stat);
+  if (!bounds) return zVal;
+  return clamp(zVal, calibratedZScore(bounds[0], stat), calibratedZScore(bounds[1], stat));
+}
+
+// Map a PREDICTED Z-value through inverse Box-Cox to raw scale and clip to physicalBounds if defined.
+function zToClippedRaw(zVal, stat) {
+  let raw = invShiftedBoxCox(
+    stat.factorA * zVal + stat.factorB,
+    stat.bcLo,
+    stat.bcScale,
+    stat.bcLam
+  );
+  const bounds = getValidPhysicalBounds(stat);
+  if (bounds) raw = clamp(raw, bounds[0], bounds[1]);
+  return raw;
+}
+
+function predictedZToMM(zVal, stat) {
+  if (!stat || stat.max <= stat.min) return 50;
+  return minmaxScore(zToClippedRaw(zVal, stat), stat);
+}
+
+function defaultPhysicalBounds(channelId) {
+  if (!Object.prototype.hasOwnProperty.call(CHANNEL_PHYSICAL_BOUNDS, channelId)) return null;
+  const b = CHANNEL_PHYSICAL_BOUNDS[channelId];
+  return b ? [b[0], b[1]] : null;
+}
+
 // Only used by the explicit offline rebuild. Never fit a scale to a live score update.
 function computeStatsByBenchmark(registry) {
   // Build one best raw score per (model, scoring channel) so multi-effort models don't skew scale stats.
@@ -802,6 +887,7 @@ function computeStatsByBenchmark(registry) {
         tau: 0.4,
         tauLOO: 0.4,
         overlapCount: 0,
+        physicalBounds: defaultPhysicalBounds(ch.id),
       };
       continue;
     }
@@ -823,6 +909,7 @@ function computeStatsByBenchmark(registry) {
       tau: 0.4,
       tauLOO: 0.4,
       overlapCount: mainstreamValues.length,
+      physicalBounds: defaultPhysicalBounds(ch.id),
     };
   }
 
@@ -1003,6 +1090,135 @@ function computeStatsByBenchmark(registry) {
   return stats;
 }
 
+// Stage 4 (offline calibration): Huber-IRLS (delta = 0.5) global effort potentials phi(e)
+// on same-model explicit reliable effort pairs with 1 <= d <= 2, anchored at max = 0.
+function calibrateEffortPotential(registry, stats, benchmarks = BENCHMARKS) {
+  const channels = getScoringChannels(benchmarks);
+  const obs = [];
+  const adj = new Map();
+  const addEdge = (u, v) => {
+    if (!adj.has(u)) adj.set(u, new Set());
+    if (!adj.has(v)) adj.set(v, new Set());
+    adj.get(u).add(v);
+    adj.get(v).add(u);
+  };
+
+  for (const entry of registry.values()) {
+    const tiers = [];
+    for (const [effort, scores] of entry.tiers.entries()) {
+      if (RELIABLE_EFFORT_SET.has(effort) && effortRank(effort) >= 0) {
+        tiers.push([effort, scores, effortRank(effort)]);
+      }
+    }
+    for (let i = 0; i < tiers.length; i += 1) {
+      for (let j = i + 1; j < tiers.length; j += 1) {
+        let [e1, s1, r1] = tiers[i];
+        let [e2, s2, r2] = tiers[j];
+        if (r1 > r2) {
+          [e1, s1, r1, e2, s2, r2] = [e2, s2, r2, e1, s1, r1];
+        }
+        const dist = r2 - r1;
+        if (dist < 1 || dist > 2) continue;
+        for (let c = 0; c < channels.length; c += 1) {
+          const chId = channels[c].id;
+          const stat = stats[chId];
+          if (!stat || stat.max <= stat.min) continue;
+          const v1 = s1[chId];
+          const v2 = s2[chId];
+          if (Number.isFinite(v1) && Number.isFinite(v2)) {
+            obs.push({
+              e1,
+              e2,
+              dz: calibratedZScore(v2, stat) - calibratedZScore(v1, stat),
+            });
+            addEdge(e1, e2);
+          }
+        }
+      }
+    }
+  }
+
+  // Only solve potentials for reliable tiers connected to the anchor "max".
+  const connected = new Set();
+  if (adj.has("max")) {
+    const queue = ["max"];
+    connected.add("max");
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const nxt of adj.get(cur) || []) {
+        if (!connected.has(nxt)) {
+          connected.add(nxt);
+          queue.push(nxt);
+        }
+      }
+    }
+  }
+  const free = RELIABLE_EFFORT_TIERS.filter((e) => e !== "max" && connected.has(e));
+  if (!free.length) return { max: 0 };
+
+  const idx = Object.fromEntries(free.map((e, i) => [e, i]));
+  const filteredObs = obs.filter((o) => connected.has(o.e1) && connected.has(o.e2));
+  const m = free.length;
+  let phi = new Array(m).fill(0);
+
+  for (let iter = 0; iter < EFFORT_POTENTIAL_MAX_ITER; iter += 1) {
+    const A = Array.from({ length: m }, () => new Array(m).fill(0));
+    const b = new Array(m).fill(0);
+    for (let k = 0; k < filteredObs.length; k += 1) {
+      const o = filteredObs[k];
+      const i1 = o.e1 === "max" ? -1 : idx[o.e1];
+      const i2 = o.e2 === "max" ? -1 : idx[o.e2];
+      const pred = (i2 >= 0 ? phi[i2] : 0) - (i1 >= 0 ? phi[i1] : 0);
+      const res = Math.abs(o.dz - pred);
+      const w =
+        res <= EFFORT_POTENTIAL_HUBER_DELTA ? 1 : EFFORT_POTENTIAL_HUBER_DELTA / res;
+      if (i2 >= 0) {
+        A[i2][i2] += w;
+        b[i2] += w * o.dz;
+      }
+      if (i1 >= 0) {
+        A[i1][i1] += w;
+        b[i1] -= w * o.dz;
+      }
+      if (i1 >= 0 && i2 >= 0) {
+        A[i1][i2] -= w;
+        A[i2][i1] -= w;
+      }
+    }
+
+    const aug = A.map((row, r) => [...row, b[r]]);
+    for (let col = 0; col < m; col += 1) {
+      let piv = col;
+      for (let r = col + 1; r < m; r += 1) {
+        if (Math.abs(aug[r][col]) > Math.abs(aug[piv][col])) piv = r;
+      }
+      if (Math.abs(aug[piv][col]) < 1e-12) continue;
+      [aug[col], aug[piv]] = [aug[piv], aug[col]];
+      for (let r = 0; r < m; r += 1) {
+        if (r === col) continue;
+        const factor = aug[r][col] / aug[col][col];
+        for (let c = col; c <= m; c += 1) aug[r][c] -= factor * aug[col][c];
+      }
+    }
+
+    let maxDiff = 0;
+    const next = new Array(m);
+    for (let i = 0; i < m; i += 1) {
+      next[i] = Math.abs(aug[i][i]) > 1e-12 ? aug[i][m] / aug[i][i] : phi[i];
+      maxDiff = Math.max(maxDiff, Math.abs(next[i] - phi[i]));
+    }
+    phi = next;
+    if (maxDiff < EFFORT_POTENTIAL_TOL) break;
+  }
+
+  const out = {};
+  for (const e of RELIABLE_EFFORT_TIERS) {
+    if (e === "max") out[e] = 0;
+    else if (e in idx) out[e] = phi[idx[e]];
+  }
+  return out;
+}
+
 function validateCalibration(snapshot, benchmarks = BENCHMARKS) {
   if (!Number.isSafeInteger(snapshot?.version) || snapshot.version < 1) {
     throw new Error("校准标尺版本无效");
@@ -1015,7 +1231,34 @@ function validateCalibration(snapshot, benchmarks = BENCHMARKS) {
         s.tauLOO < FACTOR_TAU_MIN || s.tauLOO > FACTOR_TAU_MAX) {
       throw new Error(`校准标尺缺失或无效：${id}，请重建标尺`);
     }
+    if (s.physicalBounds !== undefined && s.physicalBounds !== null) {
+      if (
+        !Array.isArray(s.physicalBounds) ||
+        s.physicalBounds.length !== 2 ||
+        !Number.isFinite(s.physicalBounds[0]) ||
+        !Number.isFinite(s.physicalBounds[1]) ||
+        s.physicalBounds[1] < s.physicalBounds[0]
+      ) {
+        throw new Error(`校准标尺物理上下界无效：${id}，请重建标尺`);
+      }
+      Object.freeze(s.physicalBounds);
+    }
     Object.freeze(s);
+  }
+  if (snapshot.effortPotential !== undefined) {
+    const ep = snapshot.effortPotential;
+    if (!ep || typeof ep !== "object" || Array.isArray(ep)) {
+      throw new Error("校准标尺档位势能表无效，请重建标尺");
+    }
+    for (const [k, v] of Object.entries(ep)) {
+      if (ZERO_LIFT_EFFORTS.has(k) || !Number.isFinite(v)) {
+        throw new Error(`校准标尺档位势能无效：${k}，请重建标尺`);
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(ep, "max") && Math.abs(ep.max) > 1e-12) {
+      throw new Error("校准标尺档位势能锚点 max 必须为 0");
+    }
+    Object.freeze(ep);
   }
   return Object.freeze(snapshot.channels);
 }
@@ -1073,7 +1316,7 @@ function measuredTier(effort, scoresByBench, tierMeta, model) {
 // Eligibility and weights depend only on the measurement mask and the fixed scale.
 // In particular, improving a donor's unrelated score cannot reduce the target.
 function channelDonors(target, tiers, j, model) {
-  const { channels, prec } = model;
+  const { channels, prec, effortPotential } = model;
   if (target.rank < 0 || !prec[j]) return [];
   const donors = [];
   let total = 0;
@@ -1089,48 +1332,66 @@ function channelDonors(target, tiers, j, model) {
     if (shared.size < 2) continue;
     const otherPrecision = s.precSum - prec[j];
     const weight = Math.exp(-distance / 2) / (1 / prec[j] + 1 / otherPrecision);
+    const lift = effortLift(s.effort, target.effort, effortPotential);
     total += weight;
     donors.push({
-      effort: s.effort, weight, raw: resolveChannelRawScore(s.scoresByBench, channels[j]),
-      z: s.z[j], mm: s.mm[j],
+      effort: s.effort,
+      weight,
+      raw: resolveChannelRawScore(s.scoresByBench, channels[j]),
+      z: s.z[j],
+      mm: s.mm[j],
+      lift,
+      liftedZ: s.z[j] + lift,
     });
   }
   for (const donor of donors) donor.weight /= total;
   return donors;
 }
 
-function baselineMM(mle, stat) {
-  if (!stat || stat.max <= stat.min) return 50;
-  return minmaxScore(invShiftedBoxCox(
-    stat.factorA * mle + stat.factorB, stat.bcLo, stat.bcScale, stat.bcLam
-  ), stat);
-}
-
 function completeTier(t, tiers, model) {
   model.channels.forEach((ch, j) => {
+    // Real observed scores are SACRED: never clip, shrink, or modify them.
     if (t.obs[j]) return;
+    const stat = model.stats[ch.id];
     const donors = channelDonors(t, tiers, j, model);
     t.donors[j] = donors;
-    const ownShare = donors.length ? 0.5 : 1;
-    t.virtualZ[j] = ownShare * t.mle;
-    // Map the baseline first: inverse Box-Cox is nonlinear and does not commute with mixing.
-    t.virtualMM[j] = ownShare * baselineMM(t.mle, model.stats[ch.id]);
-    for (const donor of donors) {
-      t.virtualZ[j] += 0.5 * donor.weight * donor.z;
-      t.virtualMM[j] += 0.5 * donor.weight * donor.mm;
+    if (!donors.length) {
+      // Layer 1: M3 precision-weighted observed mean, clipped to physical bounds if defined.
+      t.virtualZ[j] = clipPredictedZ(t.mle, stat);
+      t.virtualMM[j] = predictedZToMM(t.mle, stat);
+      return;
     }
+    // Layer 2 (MonoBlendPos_0.75): 75% non-negative lifted donor + 25% primary M3 baseline.
+    let liftedDonorZ = 0;
+    for (const donor of donors) {
+      liftedDonorZ += donor.weight * donor.liftedZ;
+    }
+    const zHatRaw = LAYER2_DONOR_WEIGHT * liftedDonorZ + LAYER2_OWN_WEIGHT * t.mle;
+    t.virtualZ[j] = clipPredictedZ(zHatRaw, stat);
+    // Min-Max scale-consistent blending: map each component through inverse Box-Cox,
+    // clip to physicalBounds if defined, and convert to Min-Max [0, 100] before blending.
+    t.virtualMM[j] =
+      LAYER2_DONOR_WEIGHT * predictedZToMM(liftedDonorZ, stat) +
+      LAYER2_OWN_WEIGHT * predictedZToMM(t.mle, stat);
   });
   return t;
 }
 
-function buildImputationModel(registry, stats, channels) {
+function buildImputationModel(registry, stats, channels, effortPotential = EFFORT_POTENTIAL) {
   const prec = channels.map(({ id }) => {
     const s = stats[id];
     return s && s.max > s.min && s.tauLOO > 0 ? 1 / (s.tauLOO ** 2) : 0;
   });
   const model = {
-    key: channels.map((ch) => ch.id).join("|"), channels, registry, stats, prec,
-    tierMap: new Map(), modelTiersByKey: new Map(), models: [],
+    key: channels.map((ch) => ch.id).join("|"),
+    channels,
+    registry,
+    stats,
+    effortPotential,
+    prec,
+    tierMap: new Map(),
+    modelTiersByKey: new Map(),
+    models: [],
   };
   for (const [key, entry] of registry) {
     const tiers = Array.from(entry.tiers, ([effort, scores]) =>
@@ -1146,16 +1407,20 @@ function buildImputationModel(registry, stats, channels) {
   return model;
 }
 
-function getImputationModel(registry, stats, channels) {
-  if (IMPUTATION_CACHE.registry !== registry || IMPUTATION_CACHE.stats !== stats) {
-    IMPUTATION_CACHE = { registry, stats, byKey: new Map() };
+function getImputationModel(registry, stats, channels, effortPotential = EFFORT_POTENTIAL) {
+  if (
+    IMPUTATION_CACHE.registry !== registry ||
+    IMPUTATION_CACHE.stats !== stats ||
+    IMPUTATION_CACHE.effortPotential !== effortPotential
+  ) {
+    IMPUTATION_CACHE = { registry, stats, effortPotential, byKey: new Map() };
   }
   const active = channels.filter((ch) => state.enabled[ch.parentId] && state.weights[ch.parentId] > 0);
   const key = active.map((ch) => ch.id).join("|");
   const cache = IMPUTATION_CACHE.byKey;
   if (!cache.has(key)) {
     if (cache.size >= 8) cache.delete(cache.keys().next().value);
-    cache.set(key, buildImputationModel(registry, stats, active));
+    cache.set(key, buildImputationModel(registry, stats, active, effortPotential));
   }
   return cache.get(key);
 }
@@ -1181,8 +1446,14 @@ function compositeFromScores(scores, active, stats, total, channels = getScoring
   if (total <= 0) return { composite: null, coverage: 0 };
   const valid = (channels || getScoringChannels(active))
     .filter((ch) => state.enabled[ch.parentId] && state.weights[ch.parentId] > 0);
-  if (!model || model.stats !== stats || model.key !== valid.map((ch) => ch.id).join("|")) {
-    model = getImputationModel(model?.registry || (stats === STATS && REGISTRY) || new Map(), stats, valid);
+  const ep = model?.effortPotential ?? EFFORT_POTENTIAL;
+  if (
+    !model ||
+    model.stats !== stats ||
+    model.effortPotential !== ep ||
+    model.key !== valid.map((ch) => ch.id).join("|")
+  ) {
+    model = getImputationModel(model?.registry || (stats === STATS && REGISTRY) || new Map(), stats, valid, ep);
   }
   const t = measuredTier(effort, scores, {}, model);
   if (t.coverage < computeEffectiveMinCoverage()) return { composite: null, coverage: t.coverage };
@@ -1319,23 +1590,19 @@ function rankQualifyingTiers(qualifyingTiers, channels, prec, scoring) {
     }
   }
 
-  let singleCache = null;
-  const getSingleUnbounded = (tier) => {
-    if (!singleCache) singleCache = new Map();
-    if (!singleCache.has(tier)) {
-      singleCache.set(tier, scoreTier(tier.source, scoring).unbounded);
-    }
-    return singleCache.get(tier);
-  };
-
+  // Strictly observed-only tie-breaking:
+  // 1) shared active positive-weight observed score (intersection or pairwise fallback),
+  // 2) active positive-weight observed coverage count,
+  // 3) precision-weighted observed Z-mean μ on active positive-weight benchmarks,
+  // 4) deterministic stable tie-breaker on tier id (never estimated composite or effortRank).
   qualifyingTiers.sort((a, b) => {
     const selDiff = b.selectionScore - a.selectionScore;
     if (Math.abs(selDiff) > 1e-12) return selDiff;
     const covDiff = b.coverage - a.coverage;
     if (Math.abs(covDiff) > 1e-9) return covDiff;
-    const compDiff = getSingleUnbounded(b) - getSingleUnbounded(a);
-    if (Math.abs(compDiff) > 1e-12) return compDiff;
-    return effortRank(b.effort) - effortRank(a.effort);
+    const mleDiff = b.source.mle - a.source.mle;
+    if (Math.abs(mleDiff) > 1e-12) return mleDiff;
+    return a.effort < b.effort ? -1 : a.effort > b.effort ? 1 : 0;
   });
 
   for (let i = 0; i < count; i += 1) {
@@ -1348,12 +1615,17 @@ function computeEffectiveMinCoverage() {
   return Math.max(DEFAULT_MIN_COVERAGE, state.minCoverage);
 }
 
-function computeRows(registry, stats) {
+function computeRows(registry, stats, effortPotential = EFFORT_POTENTIAL) {
   const enabledBenchmarks = getEnabledBenchmarks();
   const activeBenchmarks = getActiveBenchmarks(enabledBenchmarks);
   const effectiveMinCoverage = computeEffectiveMinCoverage();
   if (activeBenchmarks.length < effectiveMinCoverage) return [];
-  const imputationModel = getImputationModel(registry, stats, getScoringChannels(activeBenchmarks));
+  const imputationModel = getImputationModel(
+    registry,
+    stats,
+    getScoringChannels(activeBenchmarks),
+    effortPotential
+  );
   const scoring = scoringWeights(imputationModel.channels);
   const rows = [];
   const models = imputationModel.models;
@@ -1909,12 +2181,17 @@ function showCellTooltip(td, payload) {
           source = "该档位仅作分项实测对照，不单独计综合分；主档缺测时若满足邻档条件可作参考。";
         } else {
           const donors = tier.source.donors[j];
-          const references = donors.map((d) =>
-            `${escapeHTML(d.effort)} 实测 ${fmt(d.raw, bench)}（占该项 ${(50 * d.weight).toFixed(1)}%）`
-          ).join("、");
+          const bounds = getValidPhysicalBounds(STATS?.[sub.id]);
+          const boundNote = bounds
+            ? `；缺测预测按 [${bounds[0]}, ${bounds[1]}] 物理上下界截断`
+            : "";
+          const references = donors.map((d) => {
+            const liftNote = d.lift > 1e-9 ? `，非负档位提升 +${d.lift.toFixed(2)}σ` : "";
+            return `${escapeHTML(d.effort)} 实测 ${fmt(d.raw, bench)}（占该项 ${(LAYER2_DONOR_WEIGHT * 100 * d.weight).toFixed(1)}%${liftNote}）`;
+          }).join("、");
           source = donors.length
-            ? `该项权重 50% 用本档基准，50% 参考同模型邻档：${references}。本档实际高低未知。`
-            : "无合格邻档，该项权重全部使用本档基准。";
+            ? `经验混合权重：75% 邻档实测 + 非负档位提升校准，25% 主档跨榜基准（M3）：${references}${boundNote}。本档实际高低未知，实测分一律原样采用。`
+            : `无合格邻档，该项权重全部使用主档精度加权跨榜基准（M3）${boundNote}。`;
         }
       }
       return `
@@ -1967,12 +2244,14 @@ function buildCompositeTooltipData(tier) {
     if (t.obs[j]) {
       measured += share;
     } else if (t.donors[j].length) {
-      source = "本档 / 邻档各半";
-      neighbor += share / 2;
-      const base = minmax ? baselineMM(t.mle, STATS[ch.id]) : t.mle;
+      source = "邻档 75% / 基准 25%";
+      neighbor += LAYER2_DONOR_WEIGHT * share;
+      const base = minmax
+        ? predictedZToMM(t.mle, STATS[ch.id])
+        : clipPredictedZ(t.mle, STATS[ch.id]);
       delta += share * (values[j] - base) * (minmax ? 1 : 15);
     } else {
-      source = "本档基准";
+      source = "M3 本档基准";
     }
     return { label, share, source };
   });
@@ -1993,7 +2272,7 @@ function showCompositeTooltip(td, { modelName, tier }) {
     } else if (tier.selectionMode === "pairwise" && tier.sharedChannelCount > 0) {
       primaryNote = `主档由 ${tier.tierCount} 个达标档位两两共测正权通道净优势择优；`;
     } else {
-      primaryNote = `各达标档位无共测正权通道，按覆盖与单档分择优为主档；`;
+      primaryNote = `各达标档位无共测正权通道，按纯实测覆盖与精度均值择优为主档；`;
     }
   }
   tip.classList.add("is-wide");
@@ -2009,7 +2288,7 @@ function showCompositeTooltip(td, { modelName, tier }) {
         <span class="tt-comp-name">${escapeHTML(item.label)}</span>
         <span class="tt-comp-val">${item.source} · ${pct(item.share)}</span>
       </div>`).join("")}</div>
-    <div class="tt-comp-note">${primaryNote}本档基准按实测稳定度加权${data.minmax ? "，先映射到各榜百分制再混合" : ""}。估计不计覆盖。</div>
+    <div class="tt-comp-note">${primaryNote}无合格邻档用精度加权跨榜基准（M3）；有合格邻档用 75% 邻档实测 + 非负档位提升校准、25% 主档跨榜基准（经验混合权重${data.minmax ? "，先逆变换、按物理上下界截断并映射到各榜百分制再混合" : "，仅对有明确定义上下界的缺测预测做物理截断"}）。实测分一律原样采用，估计不计覆盖。</div>
     <div class="tt-foot">仅本档 ${data.baseline.toFixed(3)} · 邻档调整 ${data.delta >= 0 ? "+" : ""}${data.delta.toFixed(3)}${tier.unbounded !== tier.composite ? " · 限至 0–100" : ""}</div>
   `;
   positionFloatingTooltip(td, tip);
@@ -2320,7 +2599,7 @@ function renderTable() {
   renderColgroup(enabledBenchmarks);
 
   const methodSub = isMinmax ? "Min-Max" : "Z-Score";
-  const compositeTitle = `标尺 v${calibrationVersion} · ${methodSub} · 共测选主档 + M3 本档基准与邻档同榜实测。悬停综合分查看权重来源`;
+  const compositeTitle = `标尺 v${calibrationVersion} · ${methodSub} · 纯实测共测选主档 + M3 本档基准与 75%/25% 非负提升邻档融合。悬停综合分查看权重来源`;
   const benchIndexMap = new Map(BENCHMARKS.map((b, i) => [b.id, i]));
 
   const thead = document.getElementById("thead-row");
@@ -2599,6 +2878,7 @@ async function main() {
     loadJSON("config/calibration.json"), loadAllData(), loadModelAliases(),
   ]);
   STATS = validateCalibration(snapshot);
+  EFFORT_POTENTIAL = snapshot.effortPotential || Object.freeze({});
   calibrationVersion = snapshot.version;
   document.getElementById("scale-version").textContent = `固定标尺 v${calibrationVersion}`;
   updateLatestTimestamp();
@@ -2643,7 +2923,10 @@ if (typeof module !== "undefined" && module.exports) {
     BENCHMARKS = benchmarks;
     DATA = data;
     MODEL_ALIASES = aliases;
-    const snapshot = { version, channels: computeStatsByBenchmark(buildUnifiedTable()) };
+    const registry = buildUnifiedTable();
+    const channels = computeStatsByBenchmark(registry);
+    const effortPotential = calibrateEffortPotential(registry, channels, benchmarks);
+    const snapshot = { version, channels, effortPotential };
     validateCalibration(snapshot);
     return snapshot;
   };
