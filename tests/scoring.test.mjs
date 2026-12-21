@@ -179,6 +179,10 @@ function createAppHarness() {
       fitShiftedBoxCox,
       calibratedZScore,
       minmaxScore,
+      invMinmaxScore,
+      formatEquivalentRaw,
+      getLayer2ChannelEquivalent,
+      buildCellTooltipData,
       buildImputationModel,
       getImputationModel,
       computeMleFromArrays,
@@ -410,8 +414,8 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
   assert.ok(appSrc.includes(expectedPhrase), "assets/app.js must include new methodology copy");
   assert.ok(htmlSrc.includes(expectedPhrase), "index.html must include new methodology copy");
   assert.ok(readmeSrc.includes(expectedPhrase), "README.md must include new methodology copy");
-  assert.ok(htmlSrc.includes("assets/app.js?v=25"), "index.html must bump app.js cache query");
-  assert.ok(htmlSrc.includes("assets/style.css?v=19"), "index.html must bump style.css cache query");
+  assert.ok(htmlSrc.includes("assets/app.js?v=26"), "index.html must bump app.js cache query");
+  assert.ok(htmlSrc.includes("assets/style.css?v=20"), "index.html must bump style.css cache query");
   assert.ok(htmlSrc.includes("经验混合权重"), "index.html must describe 75%/25% honestly as 经验混合权重");
   assert.ok(readmeSrc.includes("经验混合权重"), "README.md must describe 75%/25% honestly as 经验混合权重");
   for (const dishonest of ["已证明最优 BLUP", "零倒挂风险"]) {
@@ -2034,6 +2038,283 @@ test("Offline buildCalibration produces valid schema with physicalBounds and eff
   assert.equal(built.channels.arenaofbias_curated.physicalBounds, null);
   assert.deepEqual(Object.keys(built.effortPotential), ["low", "medium", "high", "xhigh", "max"]);
   assert.equal(built.effortPotential.max, 0);
+});
+
+test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-6.3 Astra, zhizhi dual-subchannel, elo/index formatting, Z-Score & Min-Max)", () => {
+  const { api, tooltipEl } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+  const benchmarks = api.getBenchmarks();
+  const benchById = new Map(benchmarks.map((b, idx) => [b.id, { bench: b, idx }]));
+
+  const inspectCell = (row, tier, benchId) => {
+    const { bench, idx } = benchById.get(benchId);
+    const cellInfo = api.getBenchCellInfo(tier.scoresByBench, tier.tierMeta, benchId, stats);
+    const tips = [];
+    const html = api.renderBenchCell(
+      bench,
+      idx,
+      cellInfo,
+      {},
+      {},
+      tier.isPrimary,
+      tips,
+      tier,
+      row.displayName,
+      tier.displayLabel
+    );
+    assert.equal(tips.length, 1, `expected tooltip payload for ${row.displayName} (${tier.effort}) ${benchId}`);
+    const data = api.buildCellTooltipData(tips[0]);
+    api.showCellTooltip(tooltipEl, tips[0]);
+    return { html, data, tipHtml: tooltipEl.innerHTML };
+  };
+
+  for (const method of ["zscore", "minmax"]) {
+    api.applyDefaultState();
+    state.method = method;
+    const rows = api.computeRows(registry, stats);
+    const byName = new Map(rows.map((r) => [r.displayName, r]));
+    const activeChannels = api.getScoringChannels(api.getActiveBenchmarks(api.getEnabledBenchmarks()));
+    const chIdx = (id) => activeChannels.findIndex((c) => c.id === id);
+
+    // 1. GPT-6.3 Astra (max) — 十项全能 (octathlon): Layer 2 with xhigh donor (92.1)
+    const astra = byName.get("GPT-6.3 Astra");
+    const astraPrimary = astra.qualifyingTiers[0];
+    assert.equal(astraPrimary.effort, "max");
+    const octRes = inspectCell(astra, astraPrimary, "octathlon");
+    assert.match(octRes.html, />—<\/td>/, "missing octathlon cell must render strictly as —");
+    assert.doesNotMatch(octRes.html, /~|94\.3|90\.0|92\.1/);
+    assert.equal(octRes.data.items.length, 1);
+    assert.equal(octRes.data.items[0].layer, "layer2");
+    const octEq = octRes.data.items[0].equivalent;
+    assert.ok(octEq, `expected Layer 2 equivalent for GPT-6.3 Astra octathlon (${method})`);
+    const jOct = chIdx("octathlon");
+    const expectedOctRaw =
+      method === "minmax"
+        ? api.invMinmaxScore(astraPrimary.source.virtualMM[jOct], stats.octathlon)
+        : api.zToClippedRaw(astraPrimary.source.virtualZ[jOct], stats.octathlon);
+    assert.ok(Math.abs(octEq.raw - expectedOctRaw) < 1e-12);
+    // Roundtrip check: equivalent raw reproduces exact active-mode blended value participating in composite
+    if (method === "zscore") {
+      assert.ok(Math.abs(api.calibratedZScore(octEq.raw, stats.octathlon) - astraPrimary.source.virtualZ[jOct]) < 1e-10);
+      assert.equal(octEq.formatted, "94.3");
+    } else {
+      assert.ok(Math.abs(api.minmaxScore(octEq.raw, stats.octathlon) - astraPrimary.source.virtualMM[jOct]) < 1e-10);
+      assert.equal(octEq.formatted, "90.0");
+    }
+    assert.match(
+      octRes.tipHtml,
+      new RegExp(`后台计权等效约 <strong class="tt-equiv-val">${octEq.formatted.replace(".", "\\.")}<\\/strong><span class="tt-equiv-note">（仅参与综合分权重，非实测）<\\/span>`)
+    );
+    assert.match(octRes.tipHtml, /xhigh 实测 92\.1/);
+    assert.match(octRes.tipHtml, /75\.0%/);
+    assert.match(octRes.tipHtml, /非负档位提升 \+0\.12σ/);
+
+    // 2. GPT-6.3 Astra (max) — 致知 (zhizhi): BOTH missing; Agentic = Layer 2 (high: 93.22), 推理 = Layer 1 (no donor)
+    const astraZz = inspectCell(astra, astraPrimary, "zhizhi");
+    assert.match(astraZz.html, />—<\/td>/, "full-missing zhizhi cell must render strictly as —");
+    assert.doesNotMatch(astraZz.html, /~|101\.9|98\.0|93\.2/);
+    assert.equal(astraZz.data.items.length, 2);
+    const [zzA, zzR] = astraZz.data.items;
+    assert.equal(zzA.layer, "layer2");
+    assert.equal(zzR.layer, "layer1");
+    assert.ok(zzA.equivalent);
+    assert.equal(zzR.equivalent, null, "Layer 1 zhizhi_logic sub-channel must expose NO equivalent");
+    const jZzA = chIdx("zhizhi_agentic");
+    const expectedZzARaw =
+      method === "minmax"
+        ? api.invMinmaxScore(astraPrimary.source.virtualMM[jZzA], stats.zhizhi_agentic)
+        : api.zToClippedRaw(astraPrimary.source.virtualZ[jZzA], stats.zhizhi_agentic);
+    assert.ok(Math.abs(zzA.equivalent.raw - expectedZzARaw) < 1e-12);
+    assert.equal(zzA.equivalent.formatted, method === "minmax" ? "98.0" : "101.9");
+    assert.match(
+      astraZz.tipHtml,
+      new RegExp(`Agentic 后台计权等效约 <strong class="tt-equiv-val">${zzA.equivalent.formatted.replace(".", "\\.")}<\\/strong>`)
+    );
+    assert.doesNotMatch(astraZz.tipHtml, /推理 后台计权等效约/);
+    assert.match(astraZz.tipHtml, /high 实测 93\.2/);
+    assert.match(astraZz.tipHtml, /无合格邻档/);
+
+    // 3. Partial zhizhi (Agentic observed, 推理 missing & Layer 2): Claude Opus 5.5 (max) & GPT-6 Astra (max)
+    const opus = byName.get("Claude Opus 5.5");
+    const opusZz = inspectCell(opus, opus.qualifyingTiers[0], "zhizhi");
+    assert.match(opusZz.html, /97\.9/);
+    assert.equal(opusZz.data.items[0].layer, "observed");
+    assert.equal(opusZz.data.items[0].equivalent, null);
+    assert.equal(opusZz.data.items[1].layer, "layer2");
+    assert.equal(opusZz.data.items[1].equivalent.formatted, "66.5");
+    assert.doesNotMatch(opusZz.tipHtml, /Agentic 后台计权等效约/);
+    assert.match(opusZz.tipHtml, /推理 后台计权等效约 <strong class="tt-equiv-val">66\.5<\/strong>/);
+
+    const astra6 = byName.get("GPT-6 Astra");
+    const astra6Zz = inspectCell(astra6, astra6.qualifyingTiers[0], "zhizhi");
+    assert.equal(astra6Zz.data.items[0].layer, "observed");
+    assert.equal(astra6Zz.data.items[1].layer, "layer2");
+    assert.equal(astra6Zz.data.items[1].equivalent.formatted, method === "minmax" ? "75.2" : "77.3");
+
+    // 4. Full-missing zhizhi where BOTH sub-channels are Layer 2: Claude Haiku 5.5 (max)
+    const haiku = byName.get("Claude Haiku 5.5");
+    const haikuZz = inspectCell(haiku, haiku.qualifyingTiers[0], "zhizhi");
+    assert.match(haikuZz.html, />—<\/td>/);
+    assert.equal(haikuZz.data.items[0].layer, "layer2");
+    assert.equal(haikuZz.data.items[1].layer, "layer2");
+    assert.equal(haikuZz.data.items[0].equivalent.formatted, "37.8");
+    assert.equal(haikuZz.data.items[1].equivalent.formatted, "30.9");
+    assert.match(haikuZz.tipHtml, /Agentic 后台计权等效约 <strong class="tt-equiv-val">37\.8<\/strong>/);
+    assert.match(haikuZz.tipHtml, /推理 后台计权等效约 <strong class="tt-equiv-val">30\.9<\/strong>/);
+
+    // 5. Partial zhizhi where missing sub-channel is Layer 1 (no donor): Gemini 4 Neon (xhigh)
+    const neon = byName.get("Gemini 4 Neon");
+    const neonZz = inspectCell(neon, neon.qualifyingTiers[0], "zhizhi");
+    assert.equal(neonZz.data.items[0].layer, "observed");
+    assert.equal(neonZz.data.items[1].layer, "layer1");
+    assert.equal(neonZz.data.items[1].equivalent, null);
+    assert.doesNotMatch(neonZz.tipHtml, /后台计权等效约|tt-equiv-line/);
+
+    // 6. Agent Arena (index 1-decimal) & multi-donor SWE-sweep on GPT-6.2 Astra (xhigh)
+    const astra62 = byName.get("GPT-6.2 Astra");
+    const astra62AA = inspectCell(astra62, astra62.qualifyingTiers[0], "agent_arena");
+    assert.equal(astra62AA.data.items[0].layer, "layer2");
+    assert.equal(astra62AA.data.items[0].equivalent.formatted, "1269.5");
+    assert.match(astra62AA.tipHtml, /后台计权等效约 <strong class="tt-equiv-val">1269\.5<\/strong>/);
+
+    const astra62Swe = inspectCell(astra62, astra62.qualifyingTiers[0], "swesweep");
+    assert.equal(astra62Swe.data.items[0].layer, "layer2");
+    assert.equal(astra62Swe.data.items[0].donors.length, 2);
+    assert.equal(astra62Swe.data.items[0].equivalent.formatted, method === "minmax" ? "12.0" : "11.9");
+  }
+
+  // 7. arenaofbias_curated (unit: "elo") formats Layer 2 equivalent raw score as an integer
+  const eloReg = structuredClone(registry);
+  const astraEntry = [...eloReg.values()].find((e) => e.displayName === "GPT-6.3 Astra");
+  delete astraEntry.tiers.get("max").arenaofbias_curated;
+  for (const method of ["zscore", "minmax"]) {
+    api.applyDefaultState();
+    state.method = method;
+    const eloRows = api.computeRows(eloReg, stats);
+    const astraElo = eloRows.find((r) => r.displayName === "GPT-6.3 Astra");
+    const res = inspectCell(astraElo, astraElo.qualifyingTiers[0], "arenaofbias_curated");
+    assert.match(res.html, />—<\/td>/);
+    assert.equal(res.data.items[0].layer, "layer2");
+    const eq = res.data.items[0].equivalent;
+    assert.ok(eq);
+    assert.match(eq.formatted, /^\d+$/, `elo equivalent must format as integer, got ${eq.formatted}`);
+    assert.equal(eq.formatted, String(Math.round(eq.raw)));
+    assert.match(res.tipHtml, new RegExp(`后台计权等效约 <strong class="tt-equiv-val">${eq.formatted}<\\/strong>`));
+  }
+});
+
+test("Layer 1 missing cells, zero-weight cells, and non-primary sub-rows expose NO equivalent score; all missing table cells stay clean '—'", () => {
+  const { api, tooltipEl, tbodyEl } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+  const benchmarks = api.getBenchmarks();
+  const benchById = new Map(benchmarks.map((b, idx) => [b.id, { bench: b, idx }]));
+
+  for (const method of ["zscore", "minmax"]) {
+    api.applyDefaultState();
+    state.method = method;
+    const rows = api.computeRows(registry, stats);
+    const byName = new Map(rows.map((r) => [r.displayName, r]));
+    const astra = byName.get("GPT-6.3 Astra");
+    const [astraMax, astraXhigh, astraMedium] = astra.qualifyingTiers;
+
+    // 1. Layer 1 missing cell on primary tier: GPT-6.3 Astra (max) SWE-sweep (no eligible donor)
+    {
+      const { bench, idx } = benchById.get("swesweep");
+      const tips = [];
+      const html = api.renderBenchCell(bench, idx, null, {}, {}, true, tips, astraMax, astra.displayName, astraMax.displayLabel);
+      assert.match(html, />—<\/td>/);
+      const data = api.buildCellTooltipData(tips[0]);
+      assert.equal(data.items[0].layer, "layer1");
+      assert.equal(data.items[0].equivalent, null);
+      api.showCellTooltip(tooltipEl, tips[0]);
+      assert.match(tooltipEl.innerHTML, /无合格邻档/);
+      assert.doesNotMatch(tooltipEl.innerHTML, /后台计权等效约|tt-equiv-line|10\.7/);
+    }
+
+    // 2. Full-missing Layer 1 zhizhi (no eligible donors on either sub-channel)
+    {
+      const layer1ZzRow = rows.find((r) => {
+        const t = r.qualifyingTiers[0].source;
+        const active = api.getScoringChannels(api.getActiveBenchmarks(api.getEnabledBenchmarks()));
+        const jA = active.findIndex((c) => c.id === "zhizhi_agentic");
+        const jR = active.findIndex((c) => c.id === "zhizhi_logic");
+        return !t.obs[jA] && !t.obs[jR] && t.donors[jA].length === 0 && t.donors[jR].length === 0;
+      });
+      assert.ok(layer1ZzRow, "expected at least one live model with Layer 1 full-missing zhizhi");
+      const { bench, idx } = benchById.get("zhizhi");
+      const primary = layer1ZzRow.qualifyingTiers[0];
+      const tips = [];
+      const html = api.renderBenchCell(bench, idx, null, {}, {}, true, tips, primary, layer1ZzRow.displayName, primary.displayLabel);
+      assert.match(html, />—<\/td>/);
+      const data = api.buildCellTooltipData(tips[0]);
+      assert.equal(data.items[0].layer, "layer1");
+      assert.equal(data.items[1].layer, "layer1");
+      assert.equal(data.items[0].equivalent, null);
+      assert.equal(data.items[1].equivalent, null);
+      api.showCellTooltip(tooltipEl, tips[0]);
+      assert.doesNotMatch(tooltipEl.innerHTML, /后台计权等效约|tt-equiv-line/);
+    }
+
+    // 3. Expanded non-primary effort sub-rows MUST NOT expose equivalent scores even when donors exist
+    {
+      const { bench: tbBench, idx: tbIdx } = benchById.get("terminal_bench_41");
+      const active = api.getScoringChannels(api.getActiveBenchmarks(api.getEnabledBenchmarks()));
+      const jTb = active.findIndex((c) => c.id === "terminal_bench_41");
+      assert.ok(astraXhigh.source.donors[jTb].length > 0, "xhigh has max as eligible TB 4.1 donor internally");
+      assert.equal(api.getLayer2ChannelEquivalent(astraXhigh, jTb, "terminal_bench_41", tbBench, stats, method), null);
+      const tips = [];
+      const html = api.renderBenchCell(tbBench, tbIdx, null, {}, {}, false, tips, astraXhigh, astra.displayName, astraXhigh.displayLabel);
+      assert.match(html, />—<\/td>/);
+      const data = api.buildCellTooltipData(tips[0]);
+      assert.equal(data.items[0].layer, "non-primary");
+      assert.equal(data.items[0].equivalent, null);
+      api.showCellTooltip(tooltipEl, tips[0]);
+      assert.match(tooltipEl.innerHTML, /不单独计综合分/);
+      assert.doesNotMatch(tooltipEl.innerHTML, /后台计权等效约|tt-equiv-line/);
+
+      const { bench: aobBench, idx: aobIdx } = benchById.get("arenaofbias_curated");
+      const jAob = active.findIndex((c) => c.id === "arenaofbias_curated");
+      assert.ok(astraMedium.source.donors[jAob].length > 0, "medium has xhigh as eligible elo donor internally");
+      assert.equal(api.getLayer2ChannelEquivalent(astraMedium, jAob, "arenaofbias_curated", aobBench, stats, method), null);
+      const medTips = [];
+      api.renderBenchCell(aobBench, aobIdx, null, {}, {}, false, medTips, astraMedium, astra.displayName, astraMedium.displayLabel);
+      api.showCellTooltip(tooltipEl, medTips[0]);
+      assert.doesNotMatch(tooltipEl.innerHTML, /后台计权等效约|tt-equiv-line/);
+    }
+
+    // 4. Zero-weight benchmark (arenaofbias_curated in science preset) exposes NO equivalent score
+    {
+      api.applyPreset("science");
+      state.method = method;
+      const sciRows = api.computeRows(registry, stats);
+      const missingAobRow = sciRows.find((r) => r.scoresByBench.arenaofbias_curated === undefined);
+      assert.ok(missingAobRow);
+      const { bench: aobBench, idx: aobIdx } = benchById.get("arenaofbias_curated");
+      const primary = missingAobRow.qualifyingTiers[0];
+      const tips = [];
+      api.renderBenchCell(aobBench, aobIdx, null, {}, {}, true, tips, primary, missingAobRow.displayName, primary.displayLabel);
+      const data = api.buildCellTooltipData(tips[0]);
+      assert.equal(data.items[0].layer, "inactive");
+      assert.equal(data.items[0].equivalent, null);
+      api.showCellTooltip(tooltipEl, tips[0]);
+      assert.doesNotMatch(tooltipEl.innerHTML, /后台计权等效约|tt-equiv-line/);
+      assert.match(tooltipEl.innerHTML, /权重为 0/);
+    }
+
+    // 5. Full rendered table (with expanded multi-effort sub-rows): EVERY missing cell strictly renders "—"
+    api.applyDefaultState();
+    state.method = method;
+    state.expanded[astra.key] = true;
+    api.renderTable();
+    const missingTds = [...tbodyEl.innerHTML.matchAll(/<td class="cell-score missing[^"]*"[^>]*>([\s\S]*?)<\/td>/g)];
+    assert.ok(missingTds.length > 0, "expected missing cells in rendered table");
+    for (const m of missingTds) {
+      assert.equal(m[1], "—", `every missing table cell must strictly render "—", got ${m[1]}`);
+    }
+    assert.doesNotMatch(tbodyEl.innerHTML, /~[0-9]/, "table body must never display ~predicted scores");
+  }
 });
 
 test("Performance: fixed-scale cached slider drags stay < 0.05 ms", () => {
