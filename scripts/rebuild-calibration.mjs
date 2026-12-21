@@ -25,4 +25,7 @@ for (const { id } of benchmarks) {
 }
 const snapshot = buildCalibration(benchmarks, data, aliases, version);
 writeFileSync(target, JSON.stringify({ ...snapshot, sources }, null, 2) + "\n");
-console.log(`已生成标尺 v${version}，共 ${Object.keys(snapshot.channels).length} 个通道`);
+console.log(
+  `已生成标尺 v${version}，共 ${Object.keys(snapshot.channels).length} 个通道、` +
+    `${Object.keys(snapshot.effortPotential || {}).length} 个可靠档位势能`
+);

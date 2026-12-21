@@ -6,7 +6,7 @@
 <title>BenchMix · AI聚合榜</title>
 <meta name="description" content="聚合各大 LLM Benchmark 榜单，支持自定义权重、跨榜潜因子校准与推理档位展开对比">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-<link rel="stylesheet" href="assets/style.css?v=18">
+<link rel="stylesheet" href="assets/style.css?v=19">
 </head>
 <body>
 <header class="topbar">
@@ -108,7 +108,7 @@
       <div class="scoring-controls">
         <div class="control-item">
           <label class="control-label" for="method-select">计分</label>
-          <select id="method-select" class="compact-select" title="固定标尺 · M3 本档基准与合格邻档同榜实测各占一半；无合格邻档时只用本档基准">
+          <select id="method-select" class="compact-select" title="固定标尺 · 无合格邻档用精度加权跨榜基准（M3）；有合格邻档用 75% 邻档实测（含非负档位提升校准）+ 25% 主档基准的经验混合权重">
             <option value="zscore">校准 Z-Score (推荐)</option>
             <option value="minmax">Min-Max 百分制</option>
           </select>
@@ -187,15 +187,15 @@
         <div class="methodology-body">
           <div class="method-item">
             <strong>1. C¹ 平移 Box-Cox 偏态矫正 + Huber-IRLS 跨榜潜因子校准（推荐）</strong>
-            <p>以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单榜取最高分一次，避免多档位拉偏分布）：先按主流池 <code>p05–p95</code> 拟合单调平滑的平移 Box-Cox 变换（<code>λ_j ∈ [0, 1]</code>），消除强右偏与零底压缩榜单的尺度失真；随后在重叠主流模型上运行带小样本岭收缩的 Huber-IRLS 联合潜因子校准（<code>T_{λ_j}(x_{ij}) ≈ a_j θ_i + b_j</code>），将各榜对齐到统一标准尺度（<code>50 分 = 主流池均值</code>，<code>±1σ = ±15 分</code>，截断于 <code>±3.5σ</code>），并估计各榜实证留一法噪声 <code>τ_j^LOO</code>。</p>
+            <p>以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单榜取最高分一次，避免多档位拉偏分布）：先按主流池 <code>p05–p95</code> 拟合单调平滑的平移 Box-Cox 变换（<code>λ_j ∈ [0, 1]</code>），消除强右偏与零底压缩榜单的尺度失真；随后在重叠主流模型上运行带小样本岭收缩的 Huber-IRLS 联合潜因子校准（<code>T_{λ_j}(x_{ij}) ≈ a_j θ_i + b_j</code>），将各榜对齐到统一标准尺度（<code>50 分 = 主流池均值</code>，<code>±1σ = ±15 分</code>，截断于 <code>±3.5σ</code>），并估计各榜实证留一法噪声 <code>τ_j^LOO</code>；同时离线基于同模型显式档位对（<code>1 ≤ d ≤ 2</code>，Huber <code>δ = 0.5</code>，锚定 <code>max = 0</code>）冻结可靠档位（<code>low/medium/high/xhigh/max</code>）的全局势能 <code>φ(e)</code>，并对各通道显式标注定义域物理上下界（绝不取历史样本极值）。</p>
           </div>
           <div class="method-item">
-            <strong>2. M3 本档基准 + 邻档同榜实测</strong>
-            <p>标尺按版本固定，日常刷新不重新拟合。本档实测直接计分；缺测不补零，也不计入覆盖。本档基准是有效实测校准分按稳定度 <code>1/τ²</code> 加权的均值。同一模型相隔 1–2 档的明确档位若实测了缺失项，且双方在该榜以外另有至少两个共同实测榜，则该项权重一半用本档基准，一半参考邻档该项实测；否则全部用本档基准。多个邻档按距离和稳定度加权，参考档不必达到展示门槛。Min-Max 下先将本档基准逆变换到该项百分制，再与邻档的百分制实测混合。</p>
+            <strong>2. 两层缺测估计：M3 本档基准 + 75%/25% 非负提升邻档融合</strong>
+            <p>标尺按版本固定，日常刷新不重新拟合。<strong>实测分一律原样采用</strong>（绝不截断、收缩或修改任何实测成绩）；缺测不补零，也不计入覆盖。<strong>第一层（无合格邻档）</strong>：采用精度加权跨榜基准（<strong>M3 本档基准</strong>，按实测通道稳定度 <code>1/τ²</code> 加权均值 <code>μ_{t*}</code>）。<strong>第二层（有合格邻档）</strong>：同一模型相隔 1–2 档的明确档位若实测了缺失项，且排除该父榜后另有 ≥ 2 个共同实测父榜，则按距离和稳定度加权计算非负档位提升校准估计 <code>A_j = Σ q_s (z_{sj} + max(0, φ(t*) − φ(s)))</code>（任一端为 <code>none</code>/<code>minimal</code> 或未收录档位时提升恒为 <code>0</code>），并以 <strong>75% 邻档实测 + 非负档位提升校准，25% 主档跨榜基准</strong>的<strong>经验混合权重</strong>融合。仅对有明确定义物理上下界的通道（如 <code>[0, 100]</code> 百分制/准确率榜）的<strong>缺测预测</strong>按 <code>[z_j(L_j), z_j(U_j)]</code> 做物理截断，无界尺度（如 <code>Agent Arena</code>、<code>亿模亿样</code> Elo、两向加性难度校正的 <code>致知 Agentic</code>）不截断。Min-Max 下先将 <code>A_j</code> 与 <code>μ_{t*}</code> 分别经逆 Box-Cox 还原、按物理上下界截断并映射到各榜百分制后，再做 <code>75%/25%</code> 混合。</p>
           </div>
           <div class="method-item">
-            <strong>3. 共测选主档、模型单一综合分与展开对照</strong>
-            <p>按模型和推理档位分别保存实测与覆盖（仅当某项全无显式档位行时才按既有规则归并至主旗舰档位）。每档须实测至少 5 个正权榜单（门槛只能调高，不随榜单数降低）。多档达标时，<strong>不按各档综合分直接比大小</strong>（避免不同覆盖组合导致辛普森悖论），也<strong>不硬编码 <code>max</code></strong>（尊重 <code>xhigh &gt; max</code> 等真实档位倒挂）；而是先取全部达标档位共同实测的正权通道，在当前归一化尺度（Z-Score 或 Min-Max）下按用户权重加权平均择优为主档，无共同交集时回退为两两共测正权通道的净加权平均优势（平局依次按覆盖数、单档综合分、档位高低打破）。每个模型仅以主档按 50/50 公式计算<strong>唯一综合分</strong>并原样保留主档实测，<strong>仅在模型主行显示综合分</strong>；展开后的全部档位子行（含<code>主榜</code>）留空综合分列，专用于各档原始分项与覆盖对比。缺测显示 —，不参与单榜排名或热力；致知拆为 60% Agentic（<code>A</code>）与 40% 推理（<code>R</code>），关闭或零权榜单完全退出估计、计分与覆盖。</p>
+            <strong>3. 纯实测共测选主档、模型单一综合分与展开对照</strong>
+            <p>按模型和推理档位分别保存实测与覆盖（仅当某项全无显式档位行时才按既有规则归并至主旗舰档位）。每档须实测至少 5 个正权榜单（门槛只能调高，不随榜单数降低）。多档达标时，<strong>不按各档综合分直接比大小</strong>（避免不同覆盖组合导致辛普森悖论），也<strong>不硬编码 <code>max</code></strong>（尊重 <code>xhigh &gt; max</code> 等真实档位倒挂）；而是先取全部达标档位共同实测的正权通道，在当前归一化尺度（Z-Score 或 Min-Max）下按用户权重加权平均择优为主档，无共同交集时回退为两两共测正权通道的净加权平均优势；<strong>平局严格按纯实测指标打破</strong>：依次比较有效实测覆盖数、正权实测通道的精度加权校准均值 <code>μ</code>，仍完全相同时按档位标识确定性排序（全程不依赖估计综合分或档位高低先验）。每个模型仅以主档计算<strong>唯一综合分</strong>并原样保留主档实测，<strong>仅在模型主行显示综合分</strong>；展开后的全部档位子行（含<code>主榜</code>）留空综合分列，专用于各档原始分项与覆盖对比。缺测显示 —，不参与单榜排名或热力；致知拆为 60% Agentic（<code>A</code>）与 40% 推理（<code>R</code>），关闭或零权榜单完全退出估计、计分与覆盖。</p>
           </div>
         </div>
       </details>
@@ -205,6 +205,6 @@
 
 <div id="bench-tooltip" class="bench-tooltip hidden" role="tooltip"></div>
 
-<script src="assets/app.js?v=24"></script>
+<script src="assets/app.js?v=25"></script>
 </body>
 </html>
