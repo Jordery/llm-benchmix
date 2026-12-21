@@ -788,6 +788,14 @@ function minmaxScore(raw, stat) {
   return clamp(((raw - stat.min) / (stat.max - stat.min)) * 100, 0, 100);
 }
 
+function invMinmaxScore(mmVal, stat) {
+  if (!stat || !Number.isFinite(mmVal) || !Number.isFinite(stat.min) || !Number.isFinite(stat.max)) {
+    return null;
+  }
+  if (stat.max <= stat.min) return stat.min;
+  return stat.min + (clamp(mmVal, 0, 100) / 100) * (stat.max - stat.min);
+}
+
 function getValidPhysicalBounds(stat) {
   const bounds = stat && Array.isArray(stat.physicalBounds) ? stat.physicalBounds : null;
   if (!bounds || bounds.length !== 2) return null;
@@ -1717,6 +1725,43 @@ function fmt(n, bench = null) {
   return rounded.toFixed(1);
 }
 
+function formatEquivalentRaw(raw, bench = null) {
+  if (raw === null || raw === undefined || !Number.isFinite(raw)) return "—";
+  if (bench && bench.unit === "elo") {
+    const roundedInt = Math.round(raw);
+    return String(Object.is(roundedInt, -0) ? 0 : roundedInt);
+  }
+  const rounded = Math.round(raw * 10) / 10;
+  return (Object.is(rounded, -0) ? 0 : rounded).toFixed(1);
+}
+
+// Compute the active-mode raw-scale equivalent for a Layer 2 (donor-backed) missing channel
+// on a primary tier ONLY. Returns null for observed cells, Layer 1 (no-donor) cells,
+// inactive/zero-weight channels, or non-primary effort tiers.
+function getLayer2ChannelEquivalent(tier, channelIndex, channelId, bench, stats = STATS, method = state.method) {
+  if (!tier || tier.isPrimary !== true || !tier.source) return null;
+  const src = tier.source;
+  if (channelIndex < 0 || channelIndex >= src.obs.length || src.obs[channelIndex]) return null;
+  const donors = src.donors[channelIndex];
+  if (!donors || !donors.length) return null;
+  const stat = stats?.[channelId];
+  if (!stat) return null;
+  const isMinmax = method === "minmax";
+  const blendedValue = isMinmax ? src.virtualMM[channelIndex] : src.virtualZ[channelIndex];
+  const raw = isMinmax
+    ? invMinmaxScore(blendedValue, stat)
+    : zToClippedRaw(blendedValue, stat);
+  if (raw === null || !Number.isFinite(raw)) return null;
+  return {
+    channelId,
+    method: isMinmax ? "minmax" : "zscore",
+    raw,
+    formatted: formatEquivalentRaw(raw, bench),
+    blendedValue,
+    donors,
+  };
+}
+
 function statusInfo(status) {
   if (status === "ok") return { cls: "status-ok", label: "正常" };
   if (status === "pending") return { cls: "status-empty", label: "还没抓取过" };
@@ -2155,51 +2200,110 @@ function showBenchTooltip(th, bench, idx) {
   positionFloatingTooltip(th, tip);
 }
 
-function showCellTooltip(td, payload) {
-  const tip = document.getElementById("bench-tooltip");
-  if (!tip || !payload) return;
-  tip.classList.add("is-wide");
+function buildCellTooltipData(payload) {
+  if (!payload) return null;
   const { bench, benchIdx, modelName, effortLabel, cellInfo, tier } = payload;
   const channels = getScoringChannels(getActiveBenchmarks(getEnabledBenchmarks()));
   const subs = getScoringChannels([bench]);
+  const isMinmax = state.method === "minmax";
+  const isActiveBench = (Number(state.weights[bench.id]) || 0) > 0 && Boolean(state.enabled[bench.id]);
+  const items = subs.map((sub) => {
+    const val = sub.key ? cellInfo?.subValues?.[sub.key] : cellInfo?.raw;
+    const hasVal = typeof val === "number" && Number.isFinite(val);
+    const j = channels.findIndex((ch) => ch.id === sub.id);
+    let layer = hasVal ? "observed" : "inactive";
+    let equivalent = null;
+    let donors = [];
+    let bounds = null;
+    if (!hasVal && j >= 0 && tier) {
+      if (tier.isPrimary !== true) {
+        layer = "non-primary";
+      } else {
+        donors = tier.source?.donors?.[j] || [];
+        bounds = getValidPhysicalBounds(STATS?.[sub.id]);
+        if (donors.length) {
+          layer = "layer2";
+          equivalent = getLayer2ChannelEquivalent(tier, j, sub.id, bench, STATS, state.method);
+        } else {
+          layer = "layer1";
+        }
+      }
+    }
+    return {
+      sub,
+      val: hasVal ? val : null,
+      hasVal,
+      channelIndex: j,
+      layer,
+      equivalent,
+      donors,
+      bounds,
+    };
+  });
+  return {
+    bench,
+    benchIdx,
+    modelName,
+    effortLabel,
+    cellInfo,
+    tier,
+    method: isMinmax ? "minmax" : "zscore",
+    isActiveBench,
+    items,
+  };
+}
+
+function showCellTooltip(td, payload) {
+  const tip = document.getElementById("bench-tooltip");
+  if (!tip || !payload) return;
+  const data = buildCellTooltipData(payload);
+  if (!data) return;
+  tip.classList.add("is-wide");
+  const { bench, benchIdx, modelName, effortLabel, cellInfo, tier, method, isActiveBench, items } = data;
   const meta = benchMeta(bench);
-  const rowsHtml = subs
-    .map((sub) => {
-      const val = cellInfo?.subValues?.[sub.key];
-      const hasVal = typeof val === "number" && Number.isFinite(val);
-      const j = channels.findIndex((ch) => ch.id === sub.id);
+  const methodLabel = method === "minmax" ? "Min-Max" : "Z-Score";
+  const rowsHtml = items
+    .map((item) => {
+      const { sub, val, hasVal, layer, equivalent, donors, bounds } = item;
       let taskNote = "";
-      if (hasVal && sub.key === "agentic" && cellInfo.observed !== null) {
+      if (hasVal && sub.key === "agentic" && cellInfo?.observed !== null && cellInfo?.observed !== undefined) {
         taskNote =
-          cellInfo.totalTasks !== null
+          cellInfo.totalTasks !== null && cellInfo.totalTasks !== undefined
             ? ` <span class="tt-sub-meta">(${cellInfo.observed}/${cellInfo.totalTasks} 题)</span>`
             : ` <span class="tt-sub-meta">(${cellInfo.observed} 题)</span>`;
       }
+      let equivHtml = "";
       let source = "";
-      if (!hasVal && j >= 0) {
-        if (tier.isPrimary === false) {
-          source = "该档位仅作分项实测对照，不单独计综合分；主档缺测时若满足邻档条件可作参考。";
-        } else {
-          const donors = tier.source.donors[j];
-          const bounds = getValidPhysicalBounds(STATS?.[sub.id]);
-          const boundNote = bounds
-            ? `；缺测预测按 [${bounds[0]}, ${bounds[1]}] 物理上下界截断`
-            : "";
-          const references = donors.map((d) => {
-            const liftNote = d.lift > 1e-9 ? `，非负档位提升 +${d.lift.toFixed(2)}σ` : "";
-            return `${escapeHTML(d.effort)} 实测 ${fmt(d.raw, bench)}（占该项 ${(LAYER2_DONOR_WEIGHT * 100 * d.weight).toFixed(1)}%${liftNote}）`;
-          }).join("、");
-          source = donors.length
-            ? `经验混合权重：75% 邻档实测 + 非负档位提升校准，25% 主档跨榜基准（M3）：${references}${boundNote}。本档实际高低未知，实测分一律原样采用。`
-            : `无合格邻档，该项权重全部使用主档精度加权跨榜基准（M3）${boundNote}。`;
+      if (layer === "non-primary") {
+        source = "该档位仅作分项实测对照，不单独计综合分；主档缺测时若满足邻档条件可作参考。";
+      } else if (layer === "layer2") {
+        const boundNote = bounds
+          ? `；缺测预测按 [${bounds[0]}, ${bounds[1]}] 物理上下界截断`
+          : "";
+        const references = donors.map((d) => {
+          const liftNote = d.lift > 1e-9 ? `，非负档位提升 +${d.lift.toFixed(2)}σ` : "";
+          return `${escapeHTML(d.effort)} 实测 ${fmt(d.raw, bench)}（占该项 ${(LAYER2_DONOR_WEIGHT * 100 * d.weight).toFixed(1)}%${liftNote}）`;
+        }).join("、");
+        if (equivalent) {
+          const prefix = sub.tag ? `${escapeHTML(sub.label)} ` : "";
+          equivHtml = `<div class="tt-equiv-line">${prefix}后台计权等效约 <strong class="tt-equiv-val">${escapeHTML(equivalent.formatted)}</strong><span class="tt-equiv-note">（仅参与综合分权重，非实测）</span></div>`;
         }
+        source = `经验混合权重：75% 邻档实测 + 非负档位提升校准，25% 主档跨榜基准（M3）：${references}${boundNote}。本档实际高低未知，实测分一律原样采用。`;
+      } else if (layer === "layer1") {
+        const boundNote = bounds
+          ? `；缺测预测按 [${bounds[0]}, ${bounds[1]}] 物理上下界截断`
+          : "";
+        source = `无合格邻档，该项权重全部使用主档精度加权跨榜基准（M3）${boundNote}。`;
       }
       return `
-        <div class="tt-sub-row">
-          <span class="tt-sub-label">${sub.tag ? `${escapeHTML(sub.label)} · ${sub.ratio * 100}%` : "本档"}</span>
-          <span class="tt-sub-val">${hasVal ? `实测 ${fmt(val, bench)}${taskNote}` : "未测 · 不计覆盖"}</span>
+        <div class="tt-sub-block">
+          <div class="tt-sub-row">
+            <span class="tt-sub-label">${sub.tag ? `${escapeHTML(sub.label)} · ${sub.ratio * 100}%` : "本档"}</span>
+            <span class="tt-sub-val">${hasVal ? `实测 ${fmt(val, bench)}${taskNote}` : "未测 · 不计覆盖"}</span>
+          </div>
+          ${equivHtml}
+          ${source ? `<div class="tt-source-note">${source}</div>` : ""}
         </div>
-        ${source ? `<div>${source}</div>` : ""}
       `;
     })
     .join("");
@@ -2211,10 +2315,10 @@ function showCellTooltip(td, payload) {
     </div>
     <div class="tt-sub-rows">${rowsHtml}</div>
     <div class="tt-foot">
-      <span>${state.weights[bench.id] > 0
-        ? tier.isPrimary === false
+      <span>${isActiveBench
+        ? tier?.isPrimary !== true
           ? `本档实测覆盖 ${formatCoverage(tier.coverage)} · 仅作分项对照，不单独计综合分`
-          : `本档实测覆盖 ${formatCoverage(tier.coverage)} · 估计不参与单榜排名`
+          : `本档实测覆盖 ${formatCoverage(tier.coverage)} · ${methodLabel} · 估计不参与单榜排名`
         : "权重为 0，仅展示，不参与估计、计分或覆盖"}</span>
     </div>
   `;
