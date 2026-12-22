@@ -153,13 +153,18 @@ function createAppHarness() {
       VENDOR_ALIASES,
       normalizeVendorGroup,
       vendorColor,
+      LAYER1_PSEUDO_HUBER_DELTA,
+      LAYER2_MU_PREC_SCALE,
       LAYER2_DONOR_WEIGHT,
       LAYER2_OWN_WEIGHT,
+      SPLINE_KNOTS,
+      SPLINE_SMOOTH,
       PRESETS,
       DEFAULT_PRESET,
       STORAGE_KEY,
       MAX_WEIGHT,
       DEFAULT_MIN_COVERAGE,
+      validateMonoSpline,
       validateCalibration,
       buildCalibration: module.exports,
       calibrateEffortPotential,
@@ -178,6 +183,16 @@ function createAppHarness() {
       scoringWeights,
       sortRows,
       compositeFromScores,
+      softplus,
+      sigmoid,
+      monoSplineBasis,
+      evalMonoSpline,
+      derivMonoSpline,
+      invertMonoSpline,
+      computeRidgeShrunkSlope,
+      fitMonoSpline,
+      evalChannelLink,
+      invertChannelLink,
       shiftedBoxCox,
       invShiftedBoxCox,
       fitShiftedBoxCox,
@@ -190,6 +205,7 @@ function createAppHarness() {
       buildImputationModel,
       getImputationModel,
       computeMleFromArrays,
+      computePseudoHuberMu,
       effortRank,
       getActiveBenchmarks,
       getEnabledBenchmarks,
@@ -418,7 +434,7 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
   assert.ok(appSrc.includes(expectedPhrase), "assets/app.js must include new methodology copy");
   assert.ok(htmlSrc.includes(expectedPhrase), "index.html must include new methodology copy");
   assert.ok(readmeSrc.includes(expectedPhrase), "README.md must include new methodology copy");
-  assert.ok(htmlSrc.includes("assets/app.js?v=27"), "index.html must bump app.js cache query");
+  assert.ok(htmlSrc.includes("assets/app.js?v=28"), "index.html must bump app.js cache query");
   assert.ok(htmlSrc.includes("assets/style.css?v=20"), "index.html must bump style.css cache query");
   assert.ok(htmlSrc.includes("经验混合权重"), "index.html must describe 75%/25% honestly as 经验混合权重");
   assert.ok(readmeSrc.includes("经验混合权重"), "README.md must describe 75%/25% honestly as 经验混合权重");
@@ -601,7 +617,7 @@ test("A new live observation does not move the frozen calibration", () => {
   }
 });
 
-test("M3 precision-weighted redistribution equivalence (zero shrinkage bias, no cross-tier donors)", () => {
+test("M3 Pseudo-Huber precision-weighted redistribution equivalence (zero shrinkage bias, no cross-tier donors)", () => {
   const { api } = createAppHarness();
   const chIds = ["c0", "c1", "c2", "c3"];
   const channels = makeChannels(chIds);
@@ -613,26 +629,31 @@ test("M3 precision-weighted redistribution equivalence (zero shrinkage bias, no 
   const mod = api.buildImputationModel(reg, stats, channels);
   const t = mod.tierMap.get("solo\0max");
   const prec = chIds.map((_, i) => mod.prec[i]);
-  const pObs = prec[1] + prec[2];
+  const delta = api.LAYER1_PSEUDO_HUBER_DELTA;
+  const effPrec1 = prec[1] / Math.sqrt(1 + ((t.z[1] - t.mle) / delta) ** 2);
+  const effPrec2 = prec[2] / Math.sqrt(1 + ((t.z[2] - t.mle) / delta) ** 2);
+  const pObsEff = effPrec1 + effPrec2;
   const wTotal = 50;
   const wMiss = wById.c0 + wById.c3;
 
-  // Formula 1: M3 redistributed weights directly onto observed channels
-  const eff1 = wById.c1 + wMiss * (prec[1] / pObs);
-  const eff2 = wById.c2 + wMiss * (prec[2] / pObs);
+  // Formula 1: M3 redistributed weights onto observed channels using Pseudo-Huber effective precision
+  const eff1 = wById.c1 + wMiss * (effPrec1 / pObsEff);
+  const eff2 = wById.c2 + wMiss * (effPrec2 / pObsEff);
   assert.ok(Math.abs(eff1 + eff2 - wTotal) < 1e-12);
   const meanRedist = (eff1 * t.z[1] + eff2 * t.z[2]) / wTotal;
 
-  // Formula 2: virtualZ using unshrunk theta_MLE
+  // Formula 2: virtualZ using unshrunk Pseudo-Huber μ
   let meanVirtual = 0;
   for (let i = 0; i < chIds.length; i += 1) {
     meanVirtual += (wById[chIds[i]] * t.virtualZ[i]) / wTotal;
   }
   assert.ok(Math.abs(meanRedist - meanVirtual) < 1e-12, `M3 equivalence violated: ${meanRedist} vs ${meanVirtual}`);
-  assert.ok(t.mle > 1.8 && t.mle < 2.2, `Expected unshrunk theta_MLE weighted toward higher-precision c1, got ${t.mle}`);
+  assert.ok(t.mle > 2.0 && t.mle < 2.2, `Expected unshrunk Pseudo-Huber μ weighted toward higher-precision c1, got ${t.mle}`);
+  // Observed-only linear precision mean remains preserved on obsMle for tie-breaking
+  assert.ok(Math.abs(t.obsMle - (prec[1] * 2.2 + prec[2] * 1.4) / (prec[1] + prec[2])) < 1e-12);
 });
 
-test("Only measured neighbors within two steps with two shared parent benchmarks contribute (MonoBlendPos_0.75)", () => {
+test("Only measured neighbors within two steps with two shared parent benchmarks contribute (MonoBlendPos_0.75 + L2-informed μ)", () => {
   const { api } = createAppHarness();
   const ch = makeChannels(["x", "a", "b", "c", "d"]);
   const stats = makeSyntheticLinearStats(ch.map(c => c.id));
@@ -656,11 +677,25 @@ test("Only measured neighbors within two steps with two shared parent benchmarks
   const lift1 = 0 - (-0.1); // max - xhigh = +0.1
   const lift2 = 0 - (-0.25); // max - high = +0.25
   const A_j = (q1 * (Math.log(5) + lift1) + q2 * (Math.log(3) + lift2)) / (q1 + q2);
-  const expectedZ = 0.75 * A_j + 0.25 * 1;
-  // Scale-consistent Min-Max: convert A_j and mu individually through inverse Box-Cox to raw -> Min-Max BEFORE 75/25 blend
+  // Eligible Layer-2 lifted donors on missing channels x (A_j from xhigh+high) and c (1 + lift2 from high)
+  // enter Pseudo-Huber μ at discounted precision 0.5 / τ_j²
+  const A_c = 1 + lift2;
+  const expectedMu = api.computePseudoHuberMu(
+    new Uint8Array([0, 1, 1, 0, 0]),
+    new Float64Array([0, 1, 1, 0, 0]),
+    [4, 4, 4, 4, 4],
+    -1,
+    new Float64Array([A_j, 0, 0, A_c, 0]),
+    new Float64Array([4 * api.LAYER2_MU_PREC_SCALE, 0, 0, 4 * api.LAYER2_MU_PREC_SCALE, 0])
+  ).theta;
+  assert.ok(expectedMu > 1 && expectedMu < A_j);
+  assert.ok(Math.abs(t.mle - expectedMu) < 1e-12);
+  assert.equal(t.obsOnlyMu, 1);
+  const expectedZ = 0.75 * A_j + 0.25 * expectedMu;
+  // Scale-consistent Min-Max: convert A_j and mu individually through forward link + inverse Box-Cox to raw -> Min-Max BEFORE 75/25 blend
   const expectedMM =
     0.75 * Math.min(100, Math.max(0, 10 * Math.expm1(A_j))) +
-    0.25 * Math.min(100, Math.max(0, 10 * Math.expm1(1)));
+    0.25 * Math.min(100, Math.max(0, 10 * Math.expm1(expectedMu)));
   assert.ok(Math.abs(t.virtualZ[0] - expectedZ) < 1e-12);
   assert.ok(Math.abs(t.virtualMM[0] - expectedMM) < 1e-12);
   assert.equal(t.virtualZ[1], 1);
@@ -677,14 +712,26 @@ test("Only measured neighbors within two steps with two shared parent benchmarks
   const tDown = api.buildImputationModel(downReg, stats, ch, ep).tierMap.get("m\0high");
   assert.equal(tDown.donors[0].length, 1);
   assert.equal(tDown.donors[0][0].lift, 0, "higher donor -> lower target must have non-negative lift = 0");
-  assert.ok(Math.abs(tDown.virtualZ[0] - (0.75 * Math.log(5) + 0.25 * 1)) < 1e-12);
-  assert.ok(Math.abs(tDown.virtualMM[0] - (0.75 * 40 + 0.25 * 10 * Math.expm1(1))) < 1e-12);
+  const expectedDownMu = api.computePseudoHuberMu(
+    new Uint8Array([0, 1, 1, 0, 0]),
+    new Float64Array([0, 1, 1, 0, 0]),
+    [4, 4, 4, 4, 4],
+    -1,
+    new Float64Array([Math.log(5), 0, 0, 0, 0]),
+    new Float64Array([4 * api.LAYER2_MU_PREC_SCALE, 0, 0, 0, 0])
+  ).theta;
+  assert.ok(Math.abs(tDown.virtualZ[0] - (0.75 * Math.log(5) + 0.25 * expectedDownMu)) < 1e-12);
+  assert.ok(Math.abs(tDown.virtualMM[0] - (0.75 * 40 + 0.25 * 10 * Math.expm1(expectedDownMu))) < 1e-12);
 
   const oneParent = ch.map(c => ["a", "b"].includes(c.id) ? { ...c, parentId: "ab" } : c);
   const sibling = ch.map(c => c.id === "a" ? { ...c, parentId: "x" } : c);
   for (const channels of [oneParent, sibling]) {
-    assert.equal(target(specs, channels).virtualZ[0], 1);
+    const tBlocked = target(specs, channels);
+    assert.equal(tBlocked.donors[0].length, 0);
+    assert.equal(tBlocked.virtualZ[0], tBlocked.mle);
+    assert.equal(tBlocked.obsOnlyMu, 1);
   }
+  assert.equal(target(specs, oneParent).mle, 1);
   const sparse = { max: specs.max, xhigh: { x: 40, a: 10, c: 20 } };
   assert.equal(target(sparse).donors[0].length, 0);
 });
@@ -877,8 +924,8 @@ test("7-0 dominance check on live data under user screenshot weights", () => {
 
   assert.ok(zAstra - zNeon > 3.5, `Expected GPT-6.3 Astra (max) ${zAstra} decisively > Gemini 4 Neon (xhigh) ${zNeon}`);
   assert.ok(zFable - zNeon > 3.5, `Expected Claude Fable 5.2 (max) ${zFable} decisively > Gemini 4 Neon (xhigh) ${zNeon}`);
-  // Opus isn't a 7-0 case; Neon remains narrowly ahead on this snapshot.
-  assert.ok(zNeon > zOpus && zNeon - zOpus < 0.5, `Neon ${zNeon}, Opus ${zOpus}`);
+  // Opus 5.5 vs Neon isn't a 7-0 case; both remain tightly matched (< 0.5 pt apart) on v3.
+  assert.ok(Math.abs(zOpus - zNeon) < 0.5, `Neon ${zNeon}, Opus ${zOpus}`);
 
   // Min-Max mode also keeps both 7-0 models decisively ahead
   state.method = "minmax";
@@ -901,7 +948,7 @@ test("Sol: shared-benchmark selects max as primary, neighboring scores affect on
   assert.equal(max.coverage, 7);
   assert.equal(xhigh.coverage, 6.4);
   assert.equal(xhigh.composite, null);
-  assert.ok(Math.abs(row.composite - 75.78911) < 1e-4, `Got Sol composite ${row.composite}`);
+  assert.ok(Math.abs(row.composite - 75.45378) < 1e-4, `Got Sol composite ${row.composite}`);
 
   // Raising a channel max already measured on xhigh cannot change max's composite.
   const changedShared = structuredClone(registry);
@@ -928,7 +975,7 @@ test("Sol: shared-benchmark selects max as primary, neighboring scores affect on
   assert.match(tooltipEl.innerHTML, /经验混合权重/);
   assert.match(tooltipEl.innerHTML, /xhigh 实测 74\.3/);
   assert.match(tooltipEl.innerHTML, /75\.0%/);
-  assert.match(tooltipEl.innerHTML, /非负档位提升 \+0\.12σ/);
+  assert.match(tooltipEl.innerHTML, /非负档位提升 \+0\.11σ/);
 
   // Non-primary subrow missing cell (TB 4.1 on xhigh) explains it is raw-only without a composite score.
   const tb = api.getBenchmarks().find(b => b.id === "terminal_bench_41");
@@ -1222,18 +1269,30 @@ test("Primary-tier MonoBlendPos_0.75 monotonicity and per-tier non-degradation u
             } else if (after.winningEffort === row.winningEffort) {
               assert.ok(after.composite >= row.composite - 1e-10, context);
             }
+            const beforeVirtualZ = new Map(
+              row.qualifyingTiers.map((t) => [t.effort, t.source.virtualZ.slice()])
+            );
+            const chIdx = channels.findIndex((c) => c.id === id);
             const deltas = new Map(
               after.qualifyingTiers.map((t) => [
                 t.effort,
                 api.scoreTier(t.source, scoring).unbounded - beforeSingle.get(t.effort),
               ])
             );
-            for (const delta of deltas.values()) {
+            for (const tAfter of after.qualifyingTiers) {
+              const delta = deltas.get(tAfter.effort);
               assert.ok(delta >= -1e-10, context);
-              // In Z-Score mode, a perturbed tier cannot lift another tier by more than itself.
-              // (In Min-Max mode, a donor already saturated at stat.max can have selfDelta ≈ mle-only while lifting a non-saturated neighbor.)
-              if (method === "zscore" && deltas.has(effort)) {
-                assert.ok(delta <= deltas.get(effort) + 1e-10, context);
+              // On the perturbed channel itself in Z-Score mode, a donor cannot lift a neighbor's
+              // virtualZ[j] by more than its own observed Δz[j] (since 0.75 + 0.25 * ∂μ/∂A_j < 1).
+              // (Aggregate composite delta on a much lower-coverage neighbor can exceed selfDelta
+              // when the neighbor's Layer-1 missing channels inherit the discounted 0.5/τ² μ shift.)
+              if (method === "zscore" && chIdx >= 0 && beforeVirtualZ.has(effort)) {
+                const selfTierAfter = after.qualifyingTiers.find((x) => x.effort === effort);
+                if (selfTierAfter) {
+                  const selfChDelta = selfTierAfter.source.virtualZ[chIdx] - beforeVirtualZ.get(effort)[chIdx];
+                  const otherChDelta = tAfter.source.virtualZ[chIdx] - beforeVirtualZ.get(tAfter.effort)[chIdx];
+                  assert.ok(otherChDelta <= selfChDelta + 1e-10, context);
+                }
               }
             }
           }
@@ -1910,13 +1969,18 @@ test("Physical bounds clip PREDICTED missing cells only (Layer 1 & 2, Z-Score & 
   const mod = api.buildImputationModel(reg, stats, channels, ep);
 
   // 1) Strong model:
-  //    bounded_hi (index 0): Layer 2 zHatRaw = 0.75 * (1.46 + 0.2) + 0.25 * 2.5 = 1.87 > z(100) = 1.5 -> clipped to 1.5!
-  //    bounded_lo (index 1): Layer 1 mle = 2.5 > z(100) = 1.5 -> clipped to 1.5!
-  //    unbounded (index 2): Layer 2 zHatRaw = 1.87 -> UNCLIPPED!
+  //    bounded_hi (index 0): Layer 2 zHatRaw > z(100) = 1.5 -> clipped to 1.5!
+  //    bounded_lo (index 1): Layer 1 mle > z(100) = 1.5 -> clipped to 1.5!
+  //    unbounded (index 2): Layer 2 zHatRaw = 0.75 * 1.66 + 0.25 * tStrong.mle -> UNCLIPPED (> 1.5)!
   const tStrong = mod.tierMap.get("strong\0max");
   assert.ok(Math.abs(tStrong.virtualZ[0] - 1.5) < 1e-12, `bounded_hi Layer 2 must clip to z(100)=1.5, got ${tStrong.virtualZ[0]}`);
   assert.ok(Math.abs(tStrong.virtualZ[1] - 1.5) < 1e-12, `bounded_lo Layer 1 must clip to z(100)=1.5, got ${tStrong.virtualZ[1]}`);
-  assert.ok(Math.abs(tStrong.virtualZ[2] - 1.87) < 1e-12, `unbounded Layer 2 must NOT clip, got ${tStrong.virtualZ[2]}`);
+  const expectedStrongUnboundedZ = 0.75 * 1.66 + 0.25 * tStrong.mle;
+  assert.ok(expectedStrongUnboundedZ > 1.8 && expectedStrongUnboundedZ < 1.9);
+  assert.ok(
+    Math.abs(tStrong.virtualZ[2] - expectedStrongUnboundedZ) < 1e-12,
+    `unbounded Layer 2 must NOT clip, got ${tStrong.virtualZ[2]} vs ${expectedStrongUnboundedZ}`
+  );
   //    In Min-Max, raw clipped to 100 maps to clamp((100-10)/(90-10)*100, 0, 100) = 100.
   assert.equal(tStrong.virtualMM[0], 100);
   assert.equal(tStrong.virtualMM[1], 100);
@@ -1957,9 +2021,7 @@ test("Physical bounds clip PREDICTED missing cells only (Layer 1 & 2, Z-Score & 
   };
   // For statsMix.x: raw = 50 * z. Physical bounds [0, 100] => z in [0, 2].
   // Donor xhigh has x = 95 => z = 1.9, plus lift(xhigh->max) = 0.2 => A_j = 2.1 => raw(A_j) = 105 -> clipped to 100 (mm = 100).
-  // Target max has a = 10, b = 10 => mle = 1.0 => raw(mu) = 50 (mm = 50).
-  // Notice: Z-blend first would give zHat = 0.75*2.1 + 0.25*1.0 = 1.825 => raw = 91.25 (WRONG for Min-Max!).
-  // Component-mapped Min-Max gives 0.75 * 100 + 0.25 * 50 = 87.5 (EXACT!).
+  // Target max has a = 10, b = 10 (z = 1.0) plus discounted donor A_j = 2.1 in Pseudo-Huber μ => raw(mu) = 50 * mu (unclipped < 100).
   const regMix = makeSyntheticRegistry([
     {
       key: "mix",
@@ -1970,10 +2032,14 @@ test("Physical bounds clip PREDICTED missing cells only (Layer 1 & 2, Z-Score & 
     },
   ]);
   const tMix = api.buildImputationModel(regMix, statsMix, makeChannels(["x", "a", "b"]), ep).tierMap.get("mix\0max");
-  assert.ok(Math.abs(tMix.virtualZ[0] - 1.825) < 1e-12);
+  const expectedMixZ = 0.75 * 2.1 + 0.25 * tMix.mle;
+  const expectedMixMM = 0.75 * 100 + 0.25 * (50 * tMix.mle);
+  const wrongZBlendFirstMM = 50 * expectedMixZ;
+  assert.ok(Math.abs(expectedMixMM - wrongZBlendFirstMM) > 1.0, "component mapping vs Z-blend-first must differ");
+  assert.ok(Math.abs(tMix.virtualZ[0] - expectedMixZ) < 1e-12);
   assert.ok(
-    Math.abs(tMix.virtualMM[0] - 87.5) < 1e-12,
-    `Min-Max must clip/map A_j and mu BEFORE 75/25 blend (expected 87.5, got ${tMix.virtualMM[0]})`
+    Math.abs(tMix.virtualMM[0] - expectedMixMM) < 1e-12,
+    `Min-Max must clip/map A_j and mu BEFORE 75/25 blend (expected ${expectedMixMM}, got ${tMix.virtualMM[0]})`
   );
 });
 
@@ -2115,10 +2181,10 @@ test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-
     // Roundtrip check: equivalent raw reproduces exact active-mode blended value participating in composite
     if (method === "zscore") {
       assert.ok(Math.abs(api.calibratedZScore(octEq.raw, stats.octathlon) - astraPrimary.source.virtualZ[jOct]) < 1e-10);
-      assert.equal(octEq.formatted, "94.3");
+      assert.equal(octEq.formatted, "94.4");
     } else {
       assert.ok(Math.abs(api.minmaxScore(octEq.raw, stats.octathlon) - astraPrimary.source.virtualMM[jOct]) < 1e-10);
-      assert.equal(octEq.formatted, "90.0");
+      assert.equal(octEq.formatted, "90.2");
     }
     assert.match(
       octRes.tipHtml,
@@ -2126,12 +2192,12 @@ test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-
     );
     assert.match(octRes.tipHtml, /xhigh 实测 92\.1/);
     assert.match(octRes.tipHtml, /75\.0%/);
-    assert.match(octRes.tipHtml, /非负档位提升 \+0\.12σ/);
+    assert.match(octRes.tipHtml, /非负档位提升 \+0\.11σ/);
 
     // 2. GPT-6.3 Astra (max) — 致知 (zhizhi): BOTH missing; Agentic = Layer 2 (high: 93.22), 推理 = Layer 1 (no donor)
     const astraZz = inspectCell(astra, astraPrimary, "zhizhi");
     assert.match(astraZz.html, />—<\/td>/, "full-missing zhizhi cell must render strictly as —");
-    assert.doesNotMatch(astraZz.html, /~|101\.9|98\.0|93\.2/);
+    assert.doesNotMatch(astraZz.html, /~|101\.3|97\.9|93\.2/);
     assert.equal(astraZz.data.items.length, 2);
     const [zzA, zzR] = astraZz.data.items;
     assert.equal(zzA.layer, "layer2");
@@ -2144,7 +2210,7 @@ test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-
         ? api.invMinmaxScore(astraPrimary.source.virtualMM[jZzA], stats.zhizhi_agentic)
         : api.zToClippedRaw(astraPrimary.source.virtualZ[jZzA], stats.zhizhi_agentic);
     assert.ok(Math.abs(zzA.equivalent.raw - expectedZzARaw) < 1e-12);
-    assert.equal(zzA.equivalent.formatted, method === "minmax" ? "98.0" : "101.9");
+    assert.equal(zzA.equivalent.formatted, method === "minmax" ? "97.9" : "101.3");
     assert.match(
       astraZz.tipHtml,
       new RegExp(`Agentic 后台计权等效约 <strong class="tt-equiv-val">${zzA.equivalent.formatted.replace(".", "\\.")}<\\/strong>`)
@@ -2160,15 +2226,15 @@ test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-
     assert.equal(opusZz.data.items[0].layer, "observed");
     assert.equal(opusZz.data.items[0].equivalent, null);
     assert.equal(opusZz.data.items[1].layer, "layer2");
-    assert.equal(opusZz.data.items[1].equivalent.formatted, "66.6");
+    assert.equal(opusZz.data.items[1].equivalent.formatted, "66.2");
     assert.doesNotMatch(opusZz.tipHtml, /Agentic 后台计权等效约/);
-    assert.match(opusZz.tipHtml, /推理 后台计权等效约 <strong class="tt-equiv-val">66\.6<\/strong>/);
+    assert.match(opusZz.tipHtml, /推理 后台计权等效约 <strong class="tt-equiv-val">66\.2<\/strong>/);
 
     const astra6 = byName.get("GPT-6 Astra");
     const astra6Zz = inspectCell(astra6, astra6.qualifyingTiers[0], "zhizhi");
     assert.equal(astra6Zz.data.items[0].layer, "observed");
     assert.equal(astra6Zz.data.items[1].layer, "layer2");
-    assert.equal(astra6Zz.data.items[1].equivalent.formatted, method === "minmax" ? "75.1" : "77.3");
+    assert.equal(astra6Zz.data.items[1].equivalent.formatted, method === "minmax" ? "75.5" : "77.5");
 
     // 4. Full-missing zhizhi where BOTH sub-channels are Layer 2: Claude Haiku 5.5 (max)
     const haiku = byName.get("Claude Haiku 5.5");
@@ -2176,10 +2242,10 @@ test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-
     assert.match(haikuZz.html, />—<\/td>/);
     assert.equal(haikuZz.data.items[0].layer, "layer2");
     assert.equal(haikuZz.data.items[1].layer, "layer2");
-    assert.equal(haikuZz.data.items[0].equivalent.formatted, "37.8");
-    assert.equal(haikuZz.data.items[1].equivalent.formatted, "30.9");
-    assert.match(haikuZz.tipHtml, /Agentic 后台计权等效约 <strong class="tt-equiv-val">37\.8<\/strong>/);
-    assert.match(haikuZz.tipHtml, /推理 后台计权等效约 <strong class="tt-equiv-val">30\.9<\/strong>/);
+    assert.equal(haikuZz.data.items[0].equivalent.formatted, "37.3");
+    assert.equal(haikuZz.data.items[1].equivalent.formatted, "30.5");
+    assert.match(haikuZz.tipHtml, /Agentic 后台计权等效约 <strong class="tt-equiv-val">37\.3<\/strong>/);
+    assert.match(haikuZz.tipHtml, /推理 后台计权等效约 <strong class="tt-equiv-val">30\.5<\/strong>/);
 
     // 5. Partial zhizhi where missing sub-channel is Layer 1 (no donor): Gemini 4 Neon (xhigh)
     const neon = byName.get("Gemini 4 Neon");
@@ -2189,17 +2255,32 @@ test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-
     assert.equal(neonZz.data.items[1].equivalent, null);
     assert.doesNotMatch(neonZz.tipHtml, /后台计权等效约|tt-equiv-line/);
 
-    // 6. Agent Arena (index 1-decimal) & multi-donor SWE-sweep on GPT-6.2 Astra (xhigh)
+    // 6. Agent Arena (index 1-decimal) & multi-donor SWE-sweep on GPT-6.2 Astra (xhigh), plus Claude Opus 5.6 Octathlon
     const astra62 = byName.get("GPT-6.2 Astra");
     const astra62AA = inspectCell(astra62, astra62.qualifyingTiers[0], "agent_arena");
     assert.equal(astra62AA.data.items[0].layer, "layer2");
-    assert.equal(astra62AA.data.items[0].equivalent.formatted, "1270.4");
-    assert.match(astra62AA.tipHtml, /后台计权等效约 <strong class="tt-equiv-val">1270\.4<\/strong>/);
+    assert.equal(astra62AA.data.items[0].equivalent.formatted, method === "minmax" ? "1269.6" : "1269.3");
+    assert.match(
+      astra62AA.tipHtml,
+      new RegExp(`后台计权等效约 <strong class="tt-equiv-val">${astra62AA.data.items[0].equivalent.formatted.replace(".", "\\.")}<\\/strong>`)
+    );
 
     const astra62Swe = inspectCell(astra62, astra62.qualifyingTiers[0], "swesweep");
     assert.equal(astra62Swe.data.items[0].layer, "layer2");
     assert.equal(astra62Swe.data.items[0].donors.length, 2);
-    assert.equal(astra62Swe.data.items[0].equivalent.formatted, "11.9");
+    assert.equal(astra62Swe.data.items[0].equivalent.formatted, method === "minmax" ? "12.0" : "11.9");
+
+    const opus56 = byName.get("Claude Opus 5.6");
+    const opus56Oct = inspectCell(opus56, opus56.qualifyingTiers[0], "octathlon");
+    assert.match(opus56Oct.html, />—<\/td>/);
+    assert.equal(opus56Oct.data.items[0].layer, "layer2");
+    const opus56OctEq = opus56Oct.data.items[0].equivalent;
+    assert.equal(opus56OctEq.formatted, method === "minmax" ? "90.3" : "92.9");
+    if (method === "zscore") {
+      assert.ok(Math.abs(api.calibratedZScore(opus56OctEq.raw, stats.octathlon) - opus56.qualifyingTiers[0].source.virtualZ[jOct]) < 1e-10);
+    } else {
+      assert.ok(Math.abs(api.minmaxScore(opus56OctEq.raw, stats.octathlon) - opus56.qualifyingTiers[0].source.virtualMM[jOct]) < 1e-10);
+    }
   }
 
   // 7. arenaofbias_curated (unit: "elo") formats Layer 2 equivalent raw score as an integer
@@ -2455,6 +2536,359 @@ test("Provider normalization maps Kimi/Moonshot and other lab aliases cleanly, a
       `qualifying model ${row.displayName} (${row.vendor}) must have a dedicated provider dot color`
     );
   }
+});
+
+test("InvMonoSpline: C∞ monotonicity, linear tail asymptotes, basis partition, and machine-precision Newton round-trip", () => {
+  const { api } = createAppHarness();
+  const { stats } = loadLiveFixture(api);
+  const channels = api.getScoringChannels(api.getBenchmarks());
+
+  // 1. Basis partition of unity sum_m phi_m(t) === t across extreme tails without cancellation
+  const knots = [0.0, 1.15];
+  const smooth = 0.35;
+  for (const t of [-1e6, -500, -10, -1.5, 0, 0.575, 1.15, 3.5, 500, 1e6]) {
+    const phi = api.monoSplineBasis(t, knots, smooth);
+    const sum = phi.reduce((a, b) => a + b, 0);
+    assert.ok(
+      Math.abs(sum - t) <= 1e-11 * Math.max(1, Math.abs(t)),
+      `basis partition failed at t=${t}: sum=${sum}`
+    );
+  }
+
+  // 2. Synthetic curved spline: strict monotonicity, bounded C∞ derivative, exact linear tails, and <1e-12 round-trip
+  const synth = { knots: [0.0, 1.15], smooth: 0.35, b0: 1.75, slopes: [3.2, 1.4, 0.65] };
+  const sMin = Math.min(...synth.slopes);
+  const sMax = Math.max(...synth.slopes);
+  let prevY = -Infinity;
+  for (const t of [-500, -25, -3.5, -1, -0.2, 0, 0.4, 1.15, 2.0, 3.5, 25, 500]) {
+    const y = api.evalMonoSpline(t, synth);
+    const d = api.derivMonoSpline(t, synth);
+    assert.ok(Number.isFinite(y) && y > prevY, `strictly increasing at t=${t}`);
+    assert.ok(d >= sMin - 1e-12 && d <= sMax + 1e-12, `derivative in [sMin, sMax] at t=${t}: ${d}`);
+    // Finite-difference derivative matches analytic derivative
+    const eps = 1e-6;
+    const fd = (api.evalMonoSpline(t + eps, synth) - api.evalMonoSpline(t - eps, synth)) / (2 * eps);
+    assert.ok(Math.abs(fd - d) < 1e-6, `analytic vs numeric derivative mismatch at t=${t}: ${d} vs ${fd}`);
+    const tBack = api.invertMonoSpline(y, synth);
+    assert.ok(
+      Math.abs(tBack - t) < 1e-12 * Math.max(1, Math.abs(t)),
+      `Newton round-trip failed at t=${t}: got ${tBack}`
+    );
+    prevY = y;
+  }
+  // Linear tail asymptotes: derivative approaches slopes[0] as t -> -∞ and slopes[2] as t -> +∞
+  assert.ok(Math.abs(api.derivMonoSpline(-50, synth) - synth.slopes[0]) < 1e-12);
+  assert.ok(Math.abs(api.derivMonoSpline(50, synth) - synth.slopes[2]) < 1e-12);
+
+  // 3. All 11 live v3 channels: g(g^-1(y)) === y AND raw -> calibratedZScore -> zToClippedRaw round-trip
+  for (const ch of channels) {
+    const s = stats[ch.id];
+    assert.ok(s.spline, `v3 channel ${ch.id} must have spline`);
+    assert.deepEqual(s.spline.knots, [0, 1.15]);
+    assert.equal(s.spline.smooth, 0.35);
+    assert.equal(s.spline.slopes.length, 3);
+    assert.ok(s.spline.slopes.every((sl) => Number.isFinite(sl) && sl > 0));
+    for (const z of [-3.0, -1.5, -0.5, 0.0, 0.7, 1.15, 1.8, 2.5, 3.0]) {
+      const y = api.evalChannelLink(z, s);
+      const zBack = api.invertChannelLink(y, s);
+      assert.ok(Math.abs(zBack - z) < 1e-12, `${ch.id} spline round-trip failed at z=${z}: ${zBack}`);
+      const yBack = api.evalChannelLink(zBack, s);
+      assert.ok(Math.abs(yBack - y) < 1e-12 * Math.max(1, Math.abs(y)), `${ch.id} g(g^-1(y)) mismatch`);
+    }
+    // Raw interior round-trip across [min, max]
+    for (const frac of [0.15, 0.35, 0.5, 0.7, 0.85, 0.95]) {
+      const raw = s.min + frac * (s.max - s.min);
+      const z = api.calibratedZScore(raw, s);
+      if (Math.abs(z) < 3.49) {
+        const rawBack = api.zToClippedRaw(z, s);
+        assert.ok(
+          Math.abs(rawBack - raw) < 1e-9 * Math.max(1, Math.abs(raw)),
+          `${ch.id} raw->z->raw round-trip mismatch at raw=${raw}: got ${rawBack}`
+        );
+      }
+    }
+  }
+});
+
+test("Stage 2 ridge-prior fix eliminates downward range-restriction bias when sd(theta_obs) < 1", () => {
+  const { api } = createAppHarness();
+  // Range-restricted channel observed only on models with sd(theta) = 0.5 and exact true slope a = 4.0:
+  // varT = n * 0.25, varY = n * 4.0, covTY = n * 1.0 => olsA = 4.0, sd(Y) = 2.0, sd(Y)/sd(theta) = 4.0.
+  // Old buggy prior (marginalSd = 2.0) shrunk a toward 2.0 (giving 3.80 for n=27, 3.40 for n=7);
+  // fixed prior (sd(Y)/sd(theta) = 4.0) stays identically unbiased at 4.0!
+  for (const sw of [7, 15, 25]) {
+    const varT = sw * 0.25;
+    const varY = sw * 4.0;
+    const covTY = sw * 1.0;
+    const fixedSlope = api.computeRidgeShrunkSlope(covTY, varT, varY, sw, 3.0);
+    assert.ok(Math.abs(fixedSlope - 4.0) < 1e-12, `fixed prior must stay at 4.0 for sw=${sw}, got ${fixedSlope}`);
+    const oldBuggySlope = (sw / (sw + 3.0)) * 4.0 + (3.0 / (sw + 3.0)) * Math.sqrt(varY / sw);
+    assert.ok(fixedSlope - oldBuggySlope > 0.2, `fixed prior should eliminate range-restriction bias vs old ${oldBuggySlope}`);
+  }
+  assert.equal(api.computeRidgeShrunkSlope(1, 0, 1, 10), null);
+  assert.equal(api.computeRidgeShrunkSlope(1, 1, 1, 0), null);
+
+  // End-to-end check inside computeStatsByBenchmark on a noiseless synthetic dataset where one channel
+  // is range-restricted to the top half of models (sd(theta_obs) ≈ 0.5): recovered slope must stay close to truth.
+  const bIds = ["b0", "b1", "b2", "restricted"];
+  const benches = bIds.map((id) => ({ id, name: id, default_weight: 10 }));
+  const data = Object.fromEntries(bIds.map((id) => [id, { status: "ok", models: [] }]));
+  const n = 24;
+  for (let i = 0; i < n; i += 1) {
+    const th = -1.7 + (3.4 * i) / (n - 1);
+    const name = `M${i}`;
+    data.b0.models.push({ model: name, vendor: "T", score: 50 + 15 * th });
+    data.b1.models.push({ model: name, vendor: "T", score: 50 + 15 * th });
+    data.b2.models.push({ model: name, vendor: "T", score: 50 + 15 * th });
+    if (i >= n / 2) {
+      data.restricted.models.push({ model: name, vendor: "T", score: 50 + 15 * th });
+    }
+  }
+  const { stats: synStats } = api.loadFixture(benches, data, {});
+  // On the range-restricted channel, z(50 + 15*th) must align closely with b0's z at the same score
+  for (const score of [55, 65, 75]) {
+    const zFull = api.calibratedZScore(score, synStats.b0);
+    const zRestr = api.calibratedZScore(score, synStats.restricted);
+    assert.ok(
+      Math.abs(zRestr - zFull) < 0.05,
+      `range-restricted calibration drifted at score=${score}: full=${zFull}, restr=${zRestr}`
+    );
+  }
+});
+
+test("Pseudo-Huber μ + discounted L2-in-μ: outlier resistance, strict monotonicity, zero circularity, and observed-only tie-breaking", () => {
+  const { api } = createAppHarness();
+  const obs = new Uint8Array([1, 1, 1, 1, 1, 0]);
+  const prec = [10, 10, 10, 10, 10, 10];
+  const baseZ = new Float64Array([2.0, 2.0, 2.0, 2.0, 2.0, 0]);
+
+  // 1. Outlier resistance: a single +1.5σ outlier lifts Pseudo-Huber μ far less than linear mean (+0.30σ)
+  const outlierZ = new Float64Array([2.0, 2.0, 2.0, 2.0, 3.5, 0]);
+  const linMu = api.computeMleFromArrays(obs, outlierZ, prec, -1).theta;
+  const phMu = api.computePseudoHuberMu(obs, outlierZ, prec, -1).theta;
+  assert.ok(Math.abs(linMu - 2.3) < 1e-12);
+  assert.ok(phMu > 2.0 && phMu < 2.12, `Pseudo-Huber should suppress +1.5σ outlier leverage: got ${phMu}`);
+
+  // 2. Strict monotonicity everywhere (even far into the outlier tail: ∂μ/∂z_k > 0)
+  let prev = api.computePseudoHuberMu(obs, baseZ, prec, -1).theta;
+  for (const zOut of [2.1, 2.5, 3.0, 3.5, 5.0, 10.0]) {
+    const zArr = new Float64Array([2.0, 2.0, 2.0, 2.0, zOut, 0]);
+    const next = api.computePseudoHuberMu(obs, zArr, prec, -1).theta;
+    assert.ok(next > prev, `Pseudo-Huber μ must be strictly increasing at zOut=${zOut}: ${prev} -> ${next}`);
+    prev = next;
+  }
+
+  // 3. Zero circularity & discounted L2-in-μ monotonicity:
+  //    Target `max` observes {a,b,c,d,e}, misses {x, y}. Donor `xhigh` observes {x,a,b,c,d,e} (misses y).
+  //    - Raising donor's SHARED channel (e.g. a, b) must NOT change max's donors, max.mle, or max.virtualZ!
+  //    - Raising donor's REAL OBSERVED score on max's MISSING channel (x) strictly increases max.mle AND max.virtualZ[y] (Layer 1)!
+  const chIds = ["x", "y", "a", "b", "c", "d", "e"];
+  const channels = makeChannels(chIds);
+  const stats = makeSyntheticLinearStats(chIds);
+  const ep = { low: -0.8, medium: -0.45, high: -0.23, xhigh: -0.11, max: 0 };
+  const makeTier = (xDonor, aDonor) => {
+    const reg = makeSyntheticRegistry([
+      {
+        key: "m",
+        tiers: {
+          max: scoresFromZ({ a: 2.0, b: 2.0, c: 2.0, d: 2.0, e: 2.0 }),
+          xhigh: scoresFromZ({ x: xDonor, a: aDonor, b: 1.8, c: 1.8, d: 1.8, e: 1.8 }),
+        },
+      },
+    ]);
+    return api.buildImputationModel(reg, stats, channels, ep).tierMap.get("m\0max");
+  };
+
+  const t0 = makeTier(2.5, 1.8);
+  const tSharedChanged = makeTier(2.5, 3.4); // huge +1.6σ jump on donor's shared channel `a`
+  assert.equal(tSharedChanged.mle, t0.mle, "donor shared channel must not change target μ (zero circularity)");
+  assert.equal(tSharedChanged.virtualZ[0], t0.virtualZ[0]);
+  assert.equal(tSharedChanged.virtualZ[1], t0.virtualZ[1]);
+  assert.equal(t0.obsOnlyMu, 2.0);
+  assert.ok(t0.mle > 2.0, "high L2 donor x=2.5 (+0.11 lift) must lift target μ above obsOnlyMu=2.0");
+
+  const tDonorRaised = makeTier(2.9, 1.8);
+  assert.ok(tDonorRaised.mle > t0.mle, "raising donor real observed score on missing channel must strictly raise μ");
+  assert.ok(tDonorRaised.virtualZ[0] > t0.virtualZ[0], "Layer-2 cell must strictly increase");
+  assert.ok(tDonorRaised.virtualZ[1] > t0.virtualZ[1], "Layer-1 cell (y) must strictly increase via L2-informed μ");
+  // Discounted precision check: donor x contributes strictly LESS to μ than an own observed score at the same z
+  const regOwnObs = makeSyntheticRegistry([
+    { key: "m", tiers: { max: scoresFromZ({ x: 2.61, a: 2.0, b: 2.0, c: 2.0, d: 2.0, e: 2.0 }) } },
+  ]);
+  const tOwnObs = api.buildImputationModel(regOwnObs, stats, channels, ep).tierMap.get("m\0max");
+  assert.ok(t0.mle < tOwnObs.mle, `discounted L2 donor μ (${t0.mle}) must weigh less than own observed (${tOwnObs.mle})`);
+});
+
+test("validateCalibration v3 schema requires valid strictly monotone spline and freezes nested arrays", () => {
+  const { api } = createAppHarness();
+  const { stats } = loadLiveFixture(api);
+  const snapshot = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "config/calibration.json"), "utf8"));
+  assert.equal(snapshot.version, 3);
+
+  const validated = api.validateCalibration(structuredClone(snapshot));
+  for (const ch of api.getScoringChannels(api.getBenchmarks())) {
+    const sp = validated[ch.id].spline;
+    assert.ok(sp && Object.isFrozen(sp));
+    assert.ok(Object.isFrozen(sp.knots) && Object.isFrozen(sp.slopes));
+  }
+
+  // Version >= 3 rejects missing or malformed spline
+  const badSplines = [
+    undefined,
+    null,
+    { knots: [], smooth: 0.35, b0: 0, slopes: [1] },
+    { knots: [1.15, 0.0], smooth: 0.35, b0: 0, slopes: [1, 1, 1] }, // not strictly increasing
+    { knots: [0.0, 0.0], smooth: 0.35, b0: 0, slopes: [1, 1, 1] },  // duplicate knot
+    { knots: [0.0, 1.15], smooth: 0, b0: 0, slopes: [1, 1, 1] },   // smooth <= 0
+    { knots: [0.0, 1.15], smooth: 0.35, b0: Number.NaN, slopes: [1, 1, 1] },
+    { knots: [0.0, 1.15], smooth: 0.35, b0: 0, slopes: [1, 1] },   // wrong slope count
+    { knots: [0.0, 1.15], smooth: 0.35, b0: 0, slopes: [1, 0, 1] },// non-positive slope
+    { knots: [0.0, 1.15], smooth: 0.35, b0: 0, slopes: [1, -0.5, 1] },
+  ];
+  for (const badSp of badSplines) {
+    const copy = structuredClone(snapshot);
+    if (badSp === undefined) delete copy.channels.hle_diamond.spline;
+    else copy.channels.hle_diamond.spline = badSp;
+    assert.throws(() => api.validateCalibration(copy), /hle_diamond/, `should reject invalid spline ${JSON.stringify(badSp)}`);
+  }
+
+  // Version < 3 remains backward-compatible without spline
+  const v2Copy = structuredClone(snapshot);
+  v2Copy.version = 2;
+  for (const ch of Object.values(v2Copy.channels)) delete ch.spline;
+  assert.doesNotThrow(() => api.validateCalibration(v2Copy));
+});
+
+test("Composite tooltip baseline reflects true own-tier-only score and baseline + delta === unbounded", () => {
+  const { api } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  const state = api.getState();
+
+  for (const method of ["zscore", "minmax"]) {
+    api.applyDefaultState();
+    state.method = method;
+    const rows = api.computeRows(registry, stats);
+    for (const row of rows) {
+      const primary = row.qualifyingTiers[0];
+      const account = api.buildCompositeTooltipData(primary);
+      assert.ok(
+        Math.abs(account.baseline + account.delta - primary.unbounded) < 1e-10,
+        `${method} ${row.displayName}: baseline(${account.baseline}) + delta(${account.delta}) != unbounded(${primary.unbounded})`
+      );
+      if (account.neighbor === 0) {
+        assert.ok(Math.abs(account.delta) < 1e-12, `${row.displayName} with no donors must have delta === 0`);
+      }
+    }
+    // Claude Opus 5.6 (max) has high Octathlon xhigh donor (89.9) lifting both Octathlon and Layer-1 μ => positive delta
+    const opus56 = rows.find((r) => r.displayName === "Claude Opus 5.6");
+    const opusAcc = api.buildCompositeTooltipData(opus56.qualifyingTiers[0]);
+    assert.ok(opusAcc.neighbor > 0.10, "Opus 5.6 must show Octathlon neighbor weight share");
+    assert.ok(opusAcc.delta > 0.2, `Opus 5.6 Octathlon 89.9 donor should give positive neighbor delta (${method}), got ${opusAcc.delta}`);
+  }
+});
+
+test("Live v3 calibration fixes Opus 5.6 vs Fable 5.2 inversion, compresses frontier residuals, and cuts Hide-Comp3 LSO bias > 65%", () => {
+  const { api } = createAppHarness();
+  const { registry, stats } = loadLiveFixture(api);
+  api.applyDefaultState();
+  const rows = api.sortRows(api.computeRows(registry, stats), stats);
+  const byName = new Map(rows.map((r) => [r.displayName, r]));
+
+  // 1. Live top-3 ordering under 综合推荐 (Z-Score)
+  const astra63 = byName.get("GPT-6.3 Astra");
+  const opus56 = byName.get("Claude Opus 5.6");
+  const fable52 = byName.get("Claude Fable 5.2");
+  assert.ok(astra63 && opus56 && fable52);
+  assert.equal(rows[0].displayName, "GPT-6.3 Astra");
+  assert.equal(rows[1].displayName, "Claude Opus 5.6");
+  assert.equal(rows[2].displayName, "Claude Fable 5.2");
+  assert.ok(opus56.composite - fable52.composite > 0.3, `Expected Opus 5.6 > Fable 5.2 by >0.3 pts, got ${opus56.composite - fable52.composite}`);
+
+  // 2. Per-channel frontier residuals E[z - μ_LOO | μ_LOO > 1.5] on the 4 previously distorted core channels
+  const active = api.getActiveBenchmarks(api.getEnabledBenchmarks());
+  const channels = api.getScoringChannels(active);
+  const prec = channels.map((c) => 1 / (stats[c.id].tauLOO ** 2));
+  for (const chId of ["frontiercode_2_0", "hle_diamond", "terminal_bench_41", "terminal_bench_science_01"]) {
+    const j = channels.findIndex((c) => c.id === chId);
+    const res = [];
+    for (const r of rows) {
+      const t = r.qualifyingTiers[0].source;
+      if (!t.obs[j]) continue;
+      const muLoo = api.computePseudoHuberMu(t.obs, t.z, prec, j).theta;
+      if (muLoo > 1.5) res.push(t.z[j] - muLoo);
+    }
+    const meanRes = res.reduce((a, b) => a + b, 0) / res.length;
+    assert.ok(
+      Math.abs(meanRes) < 0.08,
+      `${chId} frontier residual E[z - μ_LOO | >1.5] should be < 0.08σ under v3, got ${meanRes.toFixed(4)}`
+    );
+  }
+
+  // 3. Leave-subset-out bias reduction on Hide Comp3 = {terminal_bench_41, frontiercode_2_0, hle_diamond}
+  //    (v2 baseline on Fr13: mean bias = +1.555 pts, RMSE = 2.021 pts; v3 must stay < +0.50 bias / < 0.70 RMSE)
+  const fr13 = new Set([
+    "GPT-6.3 Astra", "Claude Fable 5.2", "Claude Opus 5.6", "GPT-6.2 Astra",
+    "Claude Sonnet 5.6", "Gemini 4 Neon", "Claude Opus 5.5", "GPT-6 Astra",
+    "GPT-6.2 Sol", "Gemini 4 Carbon", "Gemini 4 Helium", "Claude Sonnet 5.5", "GPT-6.1 Sol",
+  ]);
+  const hideComp3 = new Set(["terminal_bench_41", "frontiercode_2_0", "hle_diamond"]);
+  const scoring = api.scoringWeights(channels);
+  const shifts = [];
+  for (const r of rows) {
+    if (!fr13.has(r.displayName)) continue;
+    const t0 = r.qualifyingTiers[0].source;
+    if (![...hideComp3].every((id) => id in t0.scoresByBench)) continue;
+    const entry = registry.get(r.key);
+    const maskedTiers = new Map();
+    for (const [eff, sc] of entry.tiers) {
+      const copy = {};
+      for (const [k, v] of Object.entries(sc)) if (!hideComp3.has(k)) copy[k] = v;
+      maskedTiers.set(eff, copy);
+    }
+    const maskedReg = new Map([[r.key, { ...entry, tiers: maskedTiers }]]);
+    const maskedMod = api.buildImputationModel(maskedReg, stats, channels);
+    const maskedTier = maskedMod.tierMap.get(`${r.key}\0${r.winningEffort}`);
+    const maskedComp = api.scoreTier(maskedTier, scoring).composite;
+    shifts.push(maskedComp - r.composite);
+  }
+  assert.ok(shifts.length >= 10, `expected >= 10 Fr13 models with Comp3 observed, got ${shifts.length}`);
+  const meanBias = shifts.reduce((a, b) => a + b, 0) / shifts.length;
+  const rmse = Math.sqrt(shifts.reduce((a, b) => a + b * b, 0) / shifts.length);
+  assert.ok(Math.abs(meanBias) < 0.5, `Hide-Comp3 Fr13 mean bias must be < 0.50 pts (v2 was +1.555), got ${meanBias.toFixed(3)}`);
+  assert.ok(rmse < 0.7, `Hide-Comp3 Fr13 RMSE must be < 0.70 pts (v2 was 2.021), got ${rmse.toFixed(3)}`);
+
+  // 4. Exhaustive donor-cell monotonicity across all 61 primary tiers in both Z-Score and Min-Max
+  let donorChecks = 0;
+  for (const method of ["zscore", "minmax"]) {
+    api.applyDefaultState();
+    api.getState().method = method;
+    const methodScoring = api.scoringWeights(channels);
+    const mRows = api.computeRows(registry, stats);
+    for (const r of mRows) {
+      const entry = registry.get(r.key);
+      const t0 = r.qualifyingTiers[0].source;
+      for (let j = 0; j < channels.length; j += 1) {
+        const ch = channels[j];
+        for (const d of (t0.donors[j] || [])) {
+          donorChecks += 1;
+          const delta = Math.max(0.5, 0.01 * (stats[ch.id].max - stats[ch.id].min));
+          const modTiers = new Map();
+          for (const [eff, sc] of entry.tiers) {
+            const copy = { ...sc };
+            if (eff === d.effort) copy[ch.id] += delta;
+            modTiers.set(eff, copy);
+          }
+          const mReg = new Map([[r.key, { ...entry, tiers: modTiers }]]);
+          const mt = api.buildImputationModel(mReg, stats, channels).tierMap.get(`${r.key}\0${r.winningEffort}`);
+          const mc = api.scoreTier(mt, methodScoring).composite;
+          assert.ok(mt.mle >= t0.mle - 1e-12, `${method} ${r.displayName} donor ${d.effort}.${ch.id} decreased mu`);
+          assert.ok(mt.virtualZ[j] >= t0.virtualZ[j] - 1e-12, `${method} ${r.displayName} donor ${d.effort}.${ch.id} decreased virtualZ`);
+          assert.ok(mc >= r.composite - 1e-12, `${method} ${r.displayName} donor ${d.effort}.${ch.id} decreased composite`);
+        }
+      }
+    }
+  }
+  assert.ok(donorChecks >= 80, `expected >= 80 live donor perturbations across Z-Score & Min-Max, got ${donorChecks}`);
 });
 
 test("Performance: fixed-scale cached slider drags stay < 0.05 ms", () => {

@@ -1,7 +1,7 @@
 // BenchMix 前端：加载各榜单数据，支持自定义权重、预设和最低覆盖过滤。
 //
-// 固定标尺 + 两层缺测处理（Layer 1：M3 精度加权跨榜基准；Layer 2：MonoBlendPos_0.75
-// 75% 同模型邻档非负档位提升校准 + 25% 主档跨榜基准，经验混合权重，仅对有明确定义物理上下界
+// 固定标尺 + 两层缺测处理（Layer 1：M3 本档基准 — Pseudo-Huber 稳健精度加权估计，并按 0.5/τ² 折减纳入合格邻档实测；
+// Layer 2：MonoBlendPos_0.75，75% 同模型邻档非负档位提升校准 + 25% 主档跨榜基准，经验混合权重，仅对有明确定义物理上下界
 // 的缺测预测做截断；主档实测分一律原样采用）；表内仅显示本档实测。
 // 模型对齐：先走与 scripts/common.py 一致的规范化（保留日期数字、补全 Claude/GPT 前缀），
 // 再查 config/model_aliases.json。按 (model, effort) 分开保留实测和覆盖；
@@ -32,12 +32,25 @@ const FACTOR_Z_CLAMP = 3.5;
 const FACTOR_TAU_MIN = 0.15;
 const FACTOR_TAU_MAX = 1.5;
 const FACTOR_PREC_TAU_FLOOR = 0.25;
+const SPLINE_KNOTS = Object.freeze([0.0, 1.15]);
+const SPLINE_SMOOTH = 0.35;
+const SPLINE_REG = 0.05;
+const SPLINE_MIN_SLOPE_RATIO = 0.25;
+const SPLINE_MAX_ITER = 20;
+const SPLINE_IRLS_STEPS = 5;
+const SPLINE_CD_STEPS = 80;
+const SPLINE_NEWTON_MAX_ITER = 30;
+const SPLINE_NEWTON_TOL = 1e-13;
 const EFFORT_POTENTIAL_HUBER_DELTA = 0.5;
 const EFFORT_POTENTIAL_MAX_ITER = 100;
 const EFFORT_POTENTIAL_TOL = 1e-10;
 const RELIABLE_EFFORT_TIERS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
 const RELIABLE_EFFORT_SET = new Set(RELIABLE_EFFORT_TIERS);
 const ZERO_LIFT_EFFORTS = new Set(["none", "minimal"]);
+const LAYER1_PSEUDO_HUBER_DELTA = 0.35;
+const LAYER1_PSEUDO_HUBER_MAX_ITER = 50;
+const LAYER1_PSEUDO_HUBER_TOL = 1e-12;
+const LAYER2_MU_PREC_SCALE = 0.5;
 const LAYER2_DONOR_WEIGHT = 0.75;
 const LAYER2_OWN_WEIGHT = 0.25;
 
@@ -818,6 +831,240 @@ function fitShiftedBoxCox(values) {
   return { lo, scale, lam: bestLam };
 }
 
+function softplus(u) {
+  if (u > 35) return u;
+  if (u < -35) return Math.exp(u);
+  return Math.log1p(Math.exp(u));
+}
+
+function sigmoid(u) {
+  if (u > 35) return 1;
+  if (u < -35) return 0;
+  return 1 / (1 + Math.exp(-u));
+}
+
+// Cancellation-free C∞ strictly monotone softplus spline basis satisfying sum_m phi_m(t) === t.
+function monoSplineBasis(t, knots, smooth) {
+  const K = knots.length;
+  const phi = new Array(K + 1);
+  phi[0] = knots[0] - smooth * softplus((knots[0] - t) / smooth);
+  for (let m = 1; m < K; m += 1) {
+    const kPrev = knots[m - 1];
+    const kCurr = knots[m];
+    if (t <= 0.5 * (kPrev + kCurr)) {
+      phi[m] = smooth * (softplus((t - kPrev) / smooth) - softplus((t - kCurr) / smooth));
+    } else {
+      phi[m] = (kCurr - kPrev) + smooth * (softplus((kPrev - t) / smooth) - softplus((kCurr - t) / smooth));
+    }
+  }
+  phi[K] = smooth * softplus((t - knots[K - 1]) / smooth);
+  return phi;
+}
+
+function evalMonoSpline(t, spline) {
+  const phi = monoSplineBasis(t, spline.knots, spline.smooth);
+  let val = spline.b0;
+  for (let m = 0; m < spline.slopes.length; m += 1) {
+    val += spline.slopes[m] * phi[m];
+  }
+  return val;
+}
+
+function derivMonoSpline(t, spline) {
+  const { knots, smooth, slopes } = spline;
+  const K = knots.length;
+  const sigs = new Array(K);
+  for (let m = 0; m < K; m += 1) {
+    sigs[m] = sigmoid((t - knots[m]) / smooth);
+  }
+  let d = slopes[0] * (1 - sigs[0]);
+  for (let m = 1; m < K; m += 1) {
+    d += slopes[m] * (sigs[m - 1] - sigs[m]);
+  }
+  d += slopes[K] * sigs[K - 1];
+  return d;
+}
+
+// Deterministic safeguarded Newton inverse z = g^{-1}(y) to machine precision.
+// Because every slope > 0 and g'(t) in [min(slopes), max(slopes)], g is a C∞ bijection R -> R.
+function invertMonoSpline(y, spline) {
+  if (!Number.isFinite(y)) return 0;
+  const { knots, slopes } = spline;
+  const kLo = knots[0];
+  const kHi = knots[knots.length - 1];
+  const yLo = evalMonoSpline(kLo, spline);
+  const yHi = evalMonoSpline(kHi, spline);
+  let t;
+  if (y < yLo) {
+    t = kLo + (y - yLo) / slopes[0];
+  } else if (y > yHi) {
+    t = kHi + (y - yHi) / slopes[slopes.length - 1];
+  } else if (yHi > yLo) {
+    t = kLo + ((y - yLo) / (yHi - yLo)) * (kHi - kLo);
+  } else {
+    t = kLo;
+  }
+
+  let lo = -Infinity;
+  let hi = Infinity;
+  const yScale = Math.max(1, Math.abs(y));
+  for (let iter = 0; iter < SPLINE_NEWTON_MAX_ITER; iter += 1) {
+    const f = evalMonoSpline(t, spline) - y;
+    const d = Math.max(derivMonoSpline(t, spline), 1e-12);
+    const tScale = Math.max(1, Math.abs(t));
+    if (Math.abs(f) <= SPLINE_NEWTON_TOL * yScale && Math.abs(f) <= SPLINE_NEWTON_TOL * d * tScale) break;
+    if (f < 0) lo = Math.max(lo, t);
+    else hi = Math.min(hi, t);
+    let next = t - f / d;
+    if (Number.isFinite(lo) && Number.isFinite(hi) && (next <= lo || next >= hi)) {
+      next = 0.5 * (lo + hi);
+    }
+    const step = Math.abs(next - t);
+    t = next;
+    if (step <= SPLINE_NEWTON_TOL * Math.max(1, Math.abs(t))) break;
+  }
+  return t;
+}
+
+// Fixed small-sample ridge prior: shrink OLS slope toward sd(Y)/sd(theta) on the observed subset
+// (accounting for range restriction) rather than raw marginal sd(Y).
+function computeRidgeShrunkSlope(covTY, varT, varY, sw, n0 = FACTOR_RIDGE_N0) {
+  if (varT <= 1e-8 || sw <= 0) return null;
+  const olsA = covTY / varT;
+  const sdT = Math.sqrt(varT / sw);
+  const sdY = Math.sqrt(Math.max(varY, 0) / sw);
+  const priorSlope = sdT > 1e-6 ? sdY / sdT : sdY;
+  const shrink = sw / (sw + n0);
+  return shrink * olsA + (1 - shrink) * priorSlope;
+}
+
+function makeLinearSpline(a, b, knots = SPLINE_KNOTS, smooth = SPLINE_SMOOTH) {
+  const slope = a > 1e-6 ? a : 1;
+  return {
+    knots: Array.from(knots),
+    smooth,
+    b0: Number.isFinite(b) ? b : 0,
+    slopes: new Array(knots.length + 1).fill(slope),
+  };
+}
+
+function fitMonoSpline(
+  thetas,
+  ys,
+  {
+    knots = SPLINE_KNOTS,
+    smooth = SPLINE_SMOOTH,
+    reg = SPLINE_REG,
+    minSlopeRatio = SPLINE_MIN_SLOPE_RATIO,
+    fallbackA = 1,
+    fallbackB = 0,
+  } = {}
+) {
+  const n = thetas.length;
+  const M = knots.length + 1;
+  if (n < 4) return makeLinearSpline(fallbackA, fallbackB, knots, smooth);
+
+  const phis = thetas.map((t) => monoSplineBasis(t, knots, smooth));
+  let mt = 0;
+  let my = 0;
+  for (let i = 0; i < n; i += 1) {
+    mt += thetas[i];
+    my += ys[i];
+  }
+  mt /= n;
+  my /= n;
+  let covTY = 0;
+  let varT = 0;
+  let varY = 0;
+  for (let i = 0; i < n; i += 1) {
+    const dt = thetas[i] - mt;
+    const dy = ys[i] - my;
+    covTY += dt * dy;
+    varT += dt * dt;
+    varY += dy * dy;
+  }
+  const sLinRaw = computeRidgeShrunkSlope(covTY, varT, varY, n, FACTOR_RIDGE_N0);
+  const sLin = sLinRaw !== null && sLinRaw > 1e-6 ? sLinRaw : Math.max(fallbackA, 1e-4);
+  const sMin = minSlopeRatio * sLin;
+
+  let b0 = my - sLin * mt;
+  const slopes = new Array(M).fill(sLin);
+  const w = new Array(n).fill(1);
+  const effReg = reg * (30 / Math.max(15, n));
+
+  for (let irls = 0; irls < SPLINE_IRLS_STEPS; irls += 1) {
+    if (irls > 0) {
+      let s2 = 0;
+      const res = new Array(n);
+      for (let i = 0; i < n; i += 1) {
+        let g = b0;
+        for (let m = 0; m < M; m += 1) g += slopes[m] * phis[i][m];
+        res[i] = ys[i] - g;
+        s2 += res[i] * res[i];
+      }
+      const rSd = Math.max(1e-6, Math.sqrt(s2 / Math.max(1, n - 3)));
+      for (let i = 0; i < n; i += 1) {
+        const r = Math.abs(res[i]) / rSd;
+        w[i] = r <= FACTOR_HUBER_DELTA ? 1 : FACTOR_HUBER_DELTA / r;
+      }
+    }
+    let sw = 0;
+    for (let i = 0; i < n; i += 1) sw += w[i];
+    if (sw <= 1e-9) break;
+
+    for (let cd = 0; cd < SPLINE_CD_STEPS; cd += 1) {
+      let sr = 0;
+      for (let i = 0; i < n; i += 1) {
+        let f = 0;
+        for (let m = 0; m < M; m += 1) f += slopes[m] * phis[i][m];
+        sr += w[i] * (ys[i] - f);
+      }
+      b0 = sr / sw;
+
+      for (let m = 0; m < M; m += 1) {
+        let num = 0;
+        let den = 0;
+        for (let i = 0; i < n; i += 1) {
+          let other = b0;
+          for (let k = 0; k < M; k += 1) {
+            if (k !== m) other += slopes[k] * phis[i][k];
+          }
+          const p = phis[i][m];
+          num += w[i] * p * (ys[i] - other);
+          den += w[i] * p * p;
+        }
+        num /= sw;
+        den /= sw;
+        if (m > 0) {
+          num += effReg * slopes[m - 1];
+          den += effReg;
+        }
+        if (m < M - 1) {
+          num += effReg * slopes[m + 1];
+          den += effReg;
+        }
+        slopes[m] = Math.max(sMin, num / Math.max(den, 1e-9));
+      }
+    }
+  }
+
+  return { knots: Array.from(knots), smooth, b0, slopes };
+}
+
+function evalChannelLink(zVal, stat) {
+  if (stat && stat.spline) return evalMonoSpline(zVal, stat.spline);
+  const a = stat && stat.factorA > 1e-9 ? stat.factorA : 1;
+  const b = stat && Number.isFinite(stat.factorB) ? stat.factorB : 0;
+  return a * zVal + b;
+}
+
+function invertChannelLink(yVal, stat) {
+  if (stat && stat.spline) return invertMonoSpline(yVal, stat.spline);
+  const a = stat && stat.factorA > 1e-9 ? stat.factorA : 1;
+  const b = stat && Number.isFinite(stat.factorB) ? stat.factorB : 0;
+  return (yVal - b) / a;
+}
+
 function transformRawScore(raw, stat) {
   const u = (raw - stat.bcLo) / (stat.bcScale || 1);
   return shiftedBoxCox(u, stat.bcLam);
@@ -826,9 +1073,7 @@ function transformRawScore(raw, stat) {
 function calibratedZScore(raw, stat) {
   if (!stat || stat.max <= stat.min) return 0;
   const y = transformRawScore(raw, stat);
-  const a = stat.factorA > 1e-9 ? stat.factorA : 1;
-  const b = Number.isFinite(stat.factorB) ? stat.factorB : 0;
-  return clamp((y - b) / a, -FACTOR_Z_CLAMP, FACTOR_Z_CLAMP);
+  return clamp(invertChannelLink(y, stat), -FACTOR_Z_CLAMP, FACTOR_Z_CLAMP);
 }
 
 function minmaxScore(raw, stat) {
@@ -877,10 +1122,11 @@ function clipPredictedZ(zVal, stat) {
   return clamp(zVal, calibratedZScore(bounds[0], stat), calibratedZScore(bounds[1], stat));
 }
 
-// Map a PREDICTED Z-value through inverse Box-Cox to raw scale and clip to physicalBounds if defined.
+// Map a PREDICTED Z-value through the exact forward channel link y = g_j(z) and inverse Box-Cox
+// to raw scale, clipping to physicalBounds if defined.
 function zToClippedRaw(zVal, stat) {
   let raw = invShiftedBoxCox(
-    stat.factorA * zVal + stat.factorB,
+    evalChannelLink(zVal, stat),
     stat.bcLo,
     stat.bcScale,
     stat.bcLam
@@ -940,6 +1186,7 @@ function computeStatsByBenchmark(registry) {
         bcLam: 1,
         factorA: 1,
         factorB: 0,
+        spline: makeLinearSpline(1, 0),
         tau: 0.4,
         tauLOO: 0.4,
         overlapCount: 0,
@@ -953,6 +1200,7 @@ function computeStatsByBenchmark(registry) {
     const bc = fitShiftedBoxCox(scaleValues);
     const transformed = scaleValues.map((v) => shiftedBoxCox((v - bc.lo) / (bc.scale || 1), bc.lam));
     const { mean: tMean, sd: tSd } = meanStd(transformed);
+    const initA = tSd > 1e-6 ? tSd : 1;
 
     stats[ch.id] = {
       min,
@@ -960,8 +1208,9 @@ function computeStatsByBenchmark(registry) {
       bcLo: bc.lo,
       bcScale: bc.scale,
       bcLam: bc.lam,
-      factorA: tSd > 1e-6 ? tSd : 1,
+      factorA: initA,
       factorB: tMean,
+      spline: makeLinearSpline(initA, tMean),
       tau: 0.4,
       tauLOO: 0.4,
       overlapCount: mainstreamValues.length,
@@ -969,7 +1218,7 @@ function computeStatsByBenchmark(registry) {
     };
   }
 
-  // Stage 2: Huber-IRLS Joint Latent-Factor calibration T_{λ_j}(x_{ij}) ≈ a_j θ_i + b_j.
+  // Stage 2a: Huber-IRLS linear latent-factor warm-start with range-restriction-corrected ridge prior.
   const mainstreamPool = bestByModel.filter((m) => m.count >= ANCHOR_MIN_BENCHMARKS - 1e-9);
   const anchorPool =
     mainstreamPool.length >= ANCHOR_MIN_POOL
@@ -990,7 +1239,6 @@ function computeStatsByBenchmark(registry) {
 
     const a = {};
     const b = {};
-    const marginalSd = {};
     const residSd = {};
     const tau = {};
     for (const j of benchIds) {
@@ -1006,7 +1254,6 @@ function computeStatsByBenchmark(registry) {
         b[j] = stats[j].factorB;
         a[j] = stats[j].factorA;
       }
-      marginalSd[j] = a[j];
       residSd[j] = a[j] * 0.4;
       tau[j] = 0.4;
     }
@@ -1048,21 +1295,21 @@ function computeStatsByBenchmark(registry) {
         const my = sy / sw;
         let covTY = 0;
         let varT = 0;
+        let varY = 0;
         for (let p = 0; p < pts.length; p += 1) {
           const [th, y, w] = pts[p];
-          covTY += w * (th - mt) * (y - my);
-          varT += w * (th - mt) * (th - mt);
+          const dt = th - mt;
+          const dy = y - my;
+          covTY += w * dt * dy;
+          varT += w * dt * dt;
+          varY += w * dy * dy;
         }
-        if (varT > 1e-8) {
-          const olsA = covTY / varT;
-          const shrink = sw / (sw + FACTOR_RIDGE_N0);
-          const aNew = shrink * olsA + (1 - shrink) * marginalSd[j];
-          if (aNew > 1e-6) {
-            const bNew = my - aNew * mt;
-            maxChange = Math.max(maxChange, Math.abs(aNew - a[j]), Math.abs(bNew - b[j]));
-            a[j] = aNew;
-            b[j] = bNew;
-          }
+        const aNew = computeRidgeShrunkSlope(covTY, varT, varY, sw, FACTOR_RIDGE_N0);
+        if (aNew !== null && aNew > 1e-6) {
+          const bNew = my - aNew * mt;
+          maxChange = Math.max(maxChange, Math.abs(aNew - a[j]), Math.abs(bNew - b[j]));
+          a[j] = aNew;
+          b[j] = bNew;
         }
         let s2 = 0;
         for (let p = 0; p < pts.length; p += 1) {
@@ -1106,9 +1353,73 @@ function computeStatsByBenchmark(registry) {
       if (maxChange < FACTOR_TOL && iter >= 5) break;
     }
 
+    // Stage 2b: Generative inverse-regression smooth 2-knot monotone softplus spline y_j = g_j(θ) + ε_j.
+    const splines = {};
+    const fitChannelSpline = (j) => {
+      const ths = [];
+      const ys = [];
+      for (let i = 0; i < nModels; i += 1) {
+        if (j in Y[i]) {
+          ths.push(theta[i]);
+          ys.push(Y[i][j]);
+        }
+      }
+      const sp = fitMonoSpline(ths, ys, {
+        knots: SPLINE_KNOTS,
+        smooth: SPLINE_SMOOTH,
+        reg: SPLINE_REG,
+        minSlopeRatio: SPLINE_MIN_SLOPE_RATIO,
+        fallbackA: a[j],
+        fallbackB: b[j],
+      });
+      let s2 = 0;
+      for (let k = 0; k < ths.length; k += 1) {
+        const diff = invertMonoSpline(ys[k], sp) - ths[k];
+        s2 += diff * diff;
+      }
+      const tVal =
+        ths.length >= 4
+          ? clamp(Math.sqrt(s2 / Math.max(1, ths.length - 3)), FACTOR_TAU_MIN, FACTOR_TAU_MAX)
+          : tau[j];
+      return { spline: sp, tau: tVal };
+    };
+
+    for (let iter = 0; iter < SPLINE_MAX_ITER; iter += 1) {
+      for (const j of benchIds) {
+        const fitted = fitChannelSpline(j);
+        splines[j] = fitted.spline;
+        tau[j] = fitted.tau;
+      }
+
+      for (let i = 0; i < nModels; i += 1) {
+        let num = 0;
+        let den = 0;
+        for (const j of benchIds) {
+          if (!(j in Y[i])) continue;
+          const z = clamp(invertMonoSpline(Y[i][j], splines[j]), -FACTOR_Z_CLAMP, FACTOR_Z_CLAMP);
+          const t = Math.max(tau[j], FACTOR_PREC_TAU_FLOOR);
+          const r = Math.abs(z - theta[i]) / t;
+          const w = (1 / (t * t)) * (r <= FACTOR_HUBER_DELTA ? 1 : FACTOR_HUBER_DELTA / r);
+          num += w * z;
+          den += w;
+        }
+        if (den > 0) theta[i] = num / den;
+      }
+
+      const { mean: mt, sd: st } = meanStd(theta);
+      if (st > 1e-6) {
+        for (let i = 0; i < nModels; i += 1) theta[i] = (theta[i] - mt) / st;
+      }
+    }
+
+    // Final spline fit aligned to the final standardized θ (mean 0, sd 1).
     for (const j of benchIds) {
+      const fitted = fitChannelSpline(j);
+      splines[j] = fitted.spline;
+      tau[j] = fitted.tau;
       stats[j].factorA = a[j];
       stats[j].factorB = b[j];
+      stats[j].spline = splines[j];
       stats[j].tau = tau[j];
     }
 
@@ -1275,6 +1586,38 @@ function calibrateEffortPotential(registry, stats, benchmarks = BENCHMARKS) {
   return out;
 }
 
+function validateMonoSpline(spline, channelId) {
+  if (!spline || typeof spline !== "object" || Array.isArray(spline)) {
+    throw new Error(`校准标尺样条参数缺失或无效：${channelId}，请重建标尺`);
+  }
+  const { knots, smooth, b0, slopes } = spline;
+  if (
+    !Array.isArray(knots) ||
+    knots.length < 1 ||
+    !knots.every((k) => Number.isFinite(k))
+  ) {
+    throw new Error(`校准标尺样条节点无效：${channelId}，请重建标尺`);
+  }
+  for (let i = 1; i < knots.length; i += 1) {
+    if (!(knots[i] > knots[i - 1])) {
+      throw new Error(`校准标尺样条节点必须严格递增：${channelId}，请重建标尺`);
+    }
+  }
+  if (!Number.isFinite(smooth) || smooth <= 0 || !Number.isFinite(b0)) {
+    throw new Error(`校准标尺样条平滑或截距无效：${channelId}，请重建标尺`);
+  }
+  if (
+    !Array.isArray(slopes) ||
+    slopes.length !== knots.length + 1 ||
+    !slopes.every((sl) => Number.isFinite(sl) && sl > 1e-9)
+  ) {
+    throw new Error(`校准标尺样条斜率必须严格为正：${channelId}，请重建标尺`);
+  }
+  Object.freeze(knots);
+  Object.freeze(slopes);
+  Object.freeze(spline);
+}
+
 function validateCalibration(snapshot, benchmarks = BENCHMARKS) {
   if (!Number.isSafeInteger(snapshot?.version) || snapshot.version < 1) {
     throw new Error("校准标尺版本无效");
@@ -1286,6 +1629,9 @@ function validateCalibration(snapshot, benchmarks = BENCHMARKS) {
         s.bcScale <= 0 || s.bcLam < 0 || s.bcLam > 1 || s.factorA <= 1e-9 ||
         s.tauLOO < FACTOR_TAU_MIN || s.tauLOO > FACTOR_TAU_MAX) {
       throw new Error(`校准标尺缺失或无效：${id}，请重建标尺`);
+    }
+    if (snapshot.version >= 3 || s.spline !== undefined) {
+      validateMonoSpline(s.spline, id);
     }
     if (s.physicalBounds !== undefined && s.physicalBounds !== null) {
       if (
@@ -1346,6 +1692,70 @@ function computeMleFromArrays(obsFlags, zArr, precArr, excludeIdx) {
   return { theta: num / precSum, precSum };
 }
 
+// Strictly convex, C∞ strictly monotone Pseudo-Huber M-estimator for Layer-1 μ.
+// Optional (extraZ, extraPrec) injects eligible Layer-2 lifted donors at discounted precision
+// without ever feeding back virtualZ or tier baselines (strictly non-circular DAG).
+function computePseudoHuberMu(
+  obsFlags,
+  zArr,
+  precArr,
+  excludeIdx = -1,
+  extraZ = null,
+  extraPrec = null,
+  delta = LAYER1_PSEUDO_HUBER_DELTA
+) {
+  let num = 0;
+  let precSum = 0;
+  let count = 0;
+  for (let k = 0; k < obsFlags.length; k += 1) {
+    if (k === excludeIdx) continue;
+    if (obsFlags[k] && precArr[k] > 0) {
+      num += precArr[k] * zArr[k];
+      precSum += precArr[k];
+      count += 1;
+    } else if (!obsFlags[k] && extraPrec && extraPrec[k] > 0) {
+      num += extraPrec[k] * extraZ[k];
+      precSum += extraPrec[k];
+      count += 1;
+    }
+  }
+  if (precSum === 0) return { theta: 0, precSum: 0 };
+  let mu = num / precSum;
+  if (count <= 1 || !Number.isFinite(delta) || delta <= 0) {
+    return { theta: mu, precSum };
+  }
+  const invDelta = 1 / delta;
+  for (let iter = 0; iter < LAYER1_PSEUDO_HUBER_MAX_ITER; iter += 1) {
+    let wNum = 0;
+    let wDen = 0;
+    for (let k = 0; k < obsFlags.length; k += 1) {
+      if (k === excludeIdx) continue;
+      let p = 0;
+      let zk = 0;
+      if (obsFlags[k] && precArr[k] > 0) {
+        p = precArr[k];
+        zk = zArr[k];
+      } else if (!obsFlags[k] && extraPrec && extraPrec[k] > 0) {
+        p = extraPrec[k];
+        zk = extraZ[k];
+      }
+      if (p <= 0) continue;
+      const r = (zk - mu) * invDelta;
+      const w = p / Math.sqrt(1 + r * r);
+      wNum += w * zk;
+      wDen += w;
+    }
+    if (wDen <= 0) break;
+    const next = wNum / wDen;
+    if (Math.abs(next - mu) <= LAYER1_PSEUDO_HUBER_TOL) {
+      mu = next;
+      break;
+    }
+    mu = next;
+  }
+  return { theta: mu, precSum };
+}
+
 function measuredTier(effort, scoresByBench, tierMeta, model) {
   const { channels, stats, prec } = model;
   const n = channels.length;
@@ -1361,10 +1771,12 @@ function measuredTier(effort, scoresByBench, tierMeta, model) {
     z[j] = calibratedZScore(raw, stats[ch.id]);
     mm[j] = minmaxScore(raw, stats[ch.id]);
   });
-  const { theta: mle, precSum } = computeMleFromArrays(obs, z, prec, -1);
+  const { theta: obsMle, precSum } = computeMleFromArrays(obs, z, prec, -1);
+  const { theta: obsOnlyMu } = computePseudoHuberMu(obs, z, prec, -1);
   return {
     effort, rank: effortRank(effort), displayLabel: effort === UNLABELED_EFFORT ? "未标注" : effort,
-    scoresByBench, tierMeta, obs, z, mm, mle, precSum, coverage: roundCoverage(coverage),
+    scoresByBench, tierMeta, obs, z, mm, obsMle, obsOnlyMu, mle: obsOnlyMu, precSum,
+    coverage: roundCoverage(coverage),
     virtualZ: z.slice(), virtualMM: mm.slice(), donors: new Array(n),
   };
 }
@@ -1405,26 +1817,48 @@ function channelDonors(target, tiers, j, model) {
 }
 
 function completeTier(t, tiers, model) {
+  const n = model.channels.length;
+  const liftedDonorZByChannel = new Float64Array(n);
+  const donorMuPrec = new Float64Array(n);
+  let hasAnyDonor = false;
+
+  // Pass 1 (strictly non-circular): resolve eligible Layer-2 donors from observed masks and real donor scores only.
   model.channels.forEach((ch, j) => {
     // Real observed scores are SACRED: never clip, shrink, or modify them.
     if (t.obs[j]) return;
-    const stat = model.stats[ch.id];
     const donors = channelDonors(t, tiers, j, model);
     t.donors[j] = donors;
-    if (!donors.length) {
-      // Layer 1: M3 precision-weighted observed mean, clipped to physical bounds if defined.
+    if (donors.length) {
+      let liftedDonorZ = 0;
+      for (const donor of donors) {
+        liftedDonorZ += donor.weight * donor.liftedZ;
+      }
+      liftedDonorZByChannel[j] = liftedDonorZ;
+      donorMuPrec[j] = LAYER2_MU_PREC_SCALE * model.prec[j];
+      hasAnyDonor = true;
+    }
+  });
+
+  // Pass 2: Compute Layer-1 baseline μ via strictly monotone Pseudo-Huber M-estimator over
+  // own observed channels plus eligible Layer-2 lifted donors at discounted precision (0.5 / τ_j²).
+  t.mle = hasAnyDonor
+    ? computePseudoHuberMu(t.obs, t.z, model.prec, -1, liftedDonorZByChannel, donorMuPrec).theta
+    : t.obsOnlyMu;
+
+  // Pass 3: Populate missing-cell virtual Z and Min-Max predictions (physicalBounds clip missing cells ONLY).
+  model.channels.forEach((ch, j) => {
+    if (t.obs[j]) return;
+    const stat = model.stats[ch.id];
+    const donors = t.donors[j];
+    if (!donors || !donors.length) {
       t.virtualZ[j] = clipPredictedZ(t.mle, stat);
       t.virtualMM[j] = predictedZToMM(t.mle, stat);
       return;
     }
-    // Layer 2 (MonoBlendPos_0.75): 75% non-negative lifted donor + 25% primary M3 baseline.
-    let liftedDonorZ = 0;
-    for (const donor of donors) {
-      liftedDonorZ += donor.weight * donor.liftedZ;
-    }
+    const liftedDonorZ = liftedDonorZByChannel[j];
     const zHatRaw = LAYER2_DONOR_WEIGHT * liftedDonorZ + LAYER2_OWN_WEIGHT * t.mle;
     t.virtualZ[j] = clipPredictedZ(zHatRaw, stat);
-    // Min-Max scale-consistent blending: map each component through inverse Box-Cox,
+    // Min-Max scale-consistent blending: map each component through exact forward spline + inverse Box-Cox,
     // clip to physicalBounds if defined, and convert to Min-Max [0, 100] before blending.
     t.virtualMM[j] =
       LAYER2_DONOR_WEIGHT * predictedZToMM(liftedDonorZ, stat) +
@@ -1656,7 +2090,7 @@ function rankQualifyingTiers(qualifyingTiers, channels, prec, scoring) {
     if (Math.abs(selDiff) > 1e-12) return selDiff;
     const covDiff = b.coverage - a.coverage;
     if (Math.abs(covDiff) > 1e-9) return covDiff;
-    const mleDiff = b.source.mle - a.source.mle;
+    const mleDiff = b.source.obsMle - a.source.obsMle;
     if (Math.abs(mleDiff) > 1e-12) return mleDiff;
     return a.effort < b.effort ? -1 : a.effort > b.effort ? 1 : 0;
   });
@@ -2385,6 +2819,7 @@ function buildCompositeTooltipData(tier) {
   const channels = getScoringChannels(active);
   const { weights, total, minmax } = scoringWeights(channels);
   const values = minmax ? t.virtualMM : t.virtualZ;
+  const ownOnlyMu = Number.isFinite(t.obsOnlyMu) ? t.obsOnlyMu : t.mle;
   let measured = 0;
   let neighbor = 0;
   let delta = 0;
@@ -2394,15 +2829,17 @@ function buildCompositeTooltipData(tier) {
     let source = "实测";
     if (t.obs[j]) {
       measured += share;
-    } else if (t.donors[j].length) {
-      source = "邻档 75% / 基准 25%";
-      neighbor += LAYER2_DONOR_WEIGHT * share;
-      const base = minmax
-        ? predictedZToMM(t.mle, STATS[ch.id])
-        : clipPredictedZ(t.mle, STATS[ch.id]);
-      delta += share * (values[j] - base) * (minmax ? 1 : 15);
     } else {
-      source = "M3 本档基准";
+      const ownBase = minmax
+        ? predictedZToMM(ownOnlyMu, STATS[ch.id])
+        : clipPredictedZ(ownOnlyMu, STATS[ch.id]);
+      delta += share * (values[j] - ownBase) * (minmax ? 1 : 15);
+      if (t.donors[j].length) {
+        source = "邻档 75% / 基准 25%";
+        neighbor += LAYER2_DONOR_WEIGHT * share;
+      } else {
+        source = "M3 本档基准";
+      }
     }
     return { label, share, source };
   });
@@ -2439,7 +2876,7 @@ function showCompositeTooltip(td, { modelName, tier }) {
         <span class="tt-comp-name">${escapeHTML(item.label)}</span>
         <span class="tt-comp-val">${item.source} · ${pct(item.share)}</span>
       </div>`).join("")}</div>
-    <div class="tt-comp-note">${primaryNote}无合格邻档用精度加权跨榜基准（M3）；有合格邻档用 75% 邻档实测 + 非负档位提升校准、25% 主档跨榜基准（经验混合权重${data.minmax ? "，先逆变换、按物理上下界截断并映射到各榜百分制再混合" : "，仅对有明确定义上下界的缺测预测做物理截断"}）。实测分一律原样采用，估计不计覆盖。</div>
+    <div class="tt-comp-note">${primaryNote}无合格邻档用稳健跨榜基准（M3 本档基准，Pseudo-Huber 精度加权并按 0.5/τ² 折减纳入合格邻档）；有合格邻档用 75% 邻档实测 + 非负档位提升校准、25% 主档跨榜基准（经验混合权重${data.minmax ? "，先经单调样条与逆 Box-Cox 还原、按物理上下界截断并映射到各榜百分制再混合" : "，仅对有明确定义上下界的缺测预测做物理截断"}）。实测分一律原样采用，估计不计覆盖。</div>
     <div class="tt-foot">仅本档 ${data.baseline.toFixed(3)} · 邻档调整 ${data.delta >= 0 ? "+" : ""}${data.delta.toFixed(3)}${tier.unbounded !== tier.composite ? " · 限至 0–100" : ""}</div>
   `;
   positionFloatingTooltip(td, tip);

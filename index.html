@@ -108,7 +108,7 @@
       <div class="scoring-controls">
         <div class="control-item">
           <label class="control-label" for="method-select">计分</label>
-          <select id="method-select" class="compact-select" title="固定标尺 · 无合格邻档用精度加权跨榜基准（M3）；有合格邻档用 75% 邻档实测（含非负档位提升校准）+ 25% 主档基准的经验混合权重">
+          <select id="method-select" class="compact-select" title="固定标尺 · 无合格邻档用稳健跨榜基准（M3 本档基准，Pseudo-Huber 精度加权并按 0.5/τ² 折减纳入合格邻档）；有合格邻档用 75% 邻档实测（含非负档位提升校准）+ 25% 主档基准的经验混合权重">
             <option value="zscore">校准 Z-Score (推荐)</option>
             <option value="minmax">Min-Max 百分制</option>
           </select>
@@ -186,12 +186,12 @@
         </summary>
         <div class="methodology-body">
           <div class="method-item">
-            <strong>1. C¹ 平移 Box-Cox 偏态矫正 + Huber-IRLS 跨榜潜因子校准（推荐）</strong>
-            <p>以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单榜取最高分一次，避免多档位拉偏分布）：先按主流池 <code>p05–p95</code> 拟合单调平滑的平移 Box-Cox 变换（<code>λ_j ∈ [0, 1]</code>），消除强右偏与零底压缩榜单的尺度失真；随后在重叠主流模型上运行带小样本岭收缩的 Huber-IRLS 联合潜因子校准（<code>T_{λ_j}(x_{ij}) ≈ a_j θ_i + b_j</code>），将各榜对齐到统一标准尺度（<code>50 分 = 主流池均值</code>，<code>±1σ = ±15 分</code>，截断于 <code>±3.5σ</code>），并估计各榜实证留一法噪声 <code>τ_j^LOO</code>；同时离线基于同模型显式档位对（<code>1 ≤ d ≤ 2</code>，Huber <code>δ = 0.5</code>，锚定 <code>max = 0</code>）冻结可靠档位（<code>low/medium/high/xhigh/max</code>）的全局势能 <code>φ(e)</code>，并对各通道显式标注定义域物理上下界（绝不取历史样本极值）。</p>
+            <strong>1. C¹ 平移 Box-Cox 偏态矫正 + 2 结平滑单调样条跨榜潜因子校准（推荐）</strong>
+            <p>以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单榜取最高分一次，避免多档位拉偏分布）：先按主流池 <code>p05–p95</code> 拟合单调平滑的平移 Box-Cox 变换（<code>λ_j ∈ [0, 1]</code>），消除强右偏与零底压缩榜单的尺度失真；随后在重叠主流模型上先以修正范围限制的岭收缩（先验 <code>sd(Y)/sd(θ)</code>）做线性 Huber-IRLS 热启动，再交替拟合 <strong>2 结 C∞ 严格单调 Softplus 样条</strong>（<code>y_{ij} = g_j(θ_i) + ε_{ij}</code>，节点 <code>θ ∈ {0.0, 1.15}</code>，平滑度 <code>0.35</code>，相邻斜率差 L2 正则 <code>0.05</code>，正斜率与线性尾部外推），直接矫正有界百分制顶底压缩与无界 Elo 上尾曲率，并通过确定性 Newton 法精确求逆 <code>z_{ij} = g_j⁻¹(y_{ij})</code> 将各榜对齐到统一标准尺度（<code>50 分 = 主流池均值</code>，<code>±1σ = ±15 分</code>，截断于 <code>±3.5σ</code>），同时估计实证留一法噪声 <code>τ_j^LOO</code>；离线基于同模型显式档位对（<code>1 ≤ d ≤ 2</code>，Huber <code>δ = 0.5</code>，锚定 <code>max = 0</code>）冻结可靠档位（<code>low/medium/high/xhigh/max</code>）的全局势能 <code>φ(e)</code>，并对各通道显式标注定义域物理上下界（绝不取历史样本极值）。</p>
           </div>
           <div class="method-item">
-            <strong>2. 两层缺测估计：M3 本档基准 + 75%/25% 非负提升邻档融合</strong>
-            <p>标尺按版本固定，日常刷新不重新拟合。<strong>实测分一律原样采用</strong>（绝不截断、收缩或修改任何实测成绩）；缺测不补零，也不计入覆盖。<strong>第一层（无合格邻档）</strong>：采用精度加权跨榜基准（<strong>M3 本档基准</strong>，按实测通道稳定度 <code>1/τ²</code> 加权均值 <code>μ_{t*}</code>）。<strong>第二层（有合格邻档）</strong>：同一模型相隔 1–2 档的明确档位若实测了缺失项，且排除该父榜后另有 ≥ 2 个共同实测父榜，则按距离和稳定度加权计算非负档位提升校准估计 <code>A_j = Σ q_s (z_{sj} + max(0, φ(t*) − φ(s)))</code>（任一端为 <code>none</code>/<code>minimal</code> 或未收录档位时提升恒为 <code>0</code>），并以 <strong>75% 邻档实测 + 非负档位提升校准，25% 主档跨榜基准</strong>的<strong>经验混合权重</strong>融合。仅对有明确定义物理上下界的通道（如 <code>[0, 100]</code> 百分制/准确率榜）的<strong>缺测预测</strong>按 <code>[z_j(L_j), z_j(U_j)]</code> 做物理截断，无界尺度（如 <code>Agent Arena</code>、<code>亿模亿样</code> Elo、两向加性难度校正的 <code>致知 Agentic</code>）不截断。Min-Max 下先将 <code>A_j</code> 与 <code>μ_{t*}</code> 分别经逆 Box-Cox 还原、按物理上下界截断并映射到各榜百分制后，再做 <code>75%/25%</code> 混合。</p>
+            <strong>2. 两层缺测估计：稳健 M3 本档基准 + 75%/25% 非负提升邻档融合</strong>
+            <p>标尺按版本固定，日常刷新不重新拟合。<strong>实测分一律原样采用</strong>（绝不截断、收缩或修改任何实测成绩）；缺测不补零，也不计入覆盖。<strong>第一层（无合格邻档）</strong>：采用严格单调的 <strong>Pseudo-Huber 稳健 M 估计</strong>（<code>δ = 0.35</code>）计算跨榜基准 <strong>M3 本档基准</strong>（<code>μ_{t*}</code>），既保留全部实测精度权重又抑制单榜极端离群值对基准的杠杆，并将主档已存在的合格第二层邻档非负提升估计 <code>A_j</code> 按折减精度 <code>0.5/τ_j²</code> 单向无环纳入 <code>μ_{t*}</code>。<strong>第二层（有合格邻档）</strong>：同一模型相隔 1–2 档的明确档位若实测了缺失项，且排除该父榜后另有 ≥ 2 个共同实测父榜，则按距离和稳定度加权计算非负档位提升校准估计 <code>A_j = Σ q_s (z_{sj} + max(0, φ(t*) − φ(s)))</code>（任一端为 <code>none</code>/<code>minimal</code> 或未收录档位时提升恒为 <code>0</code>），并以 <strong>75% 邻档实测 + 非负档位提升校准，25% 主档跨榜基准</strong>的<strong>经验混合权重</strong>融合。仅对有明确定义物理上下界的通道（如 <code>[0, 100]</code> 百分制/准确率榜）的<strong>缺测预测</strong>按 <code>[z_j(L_j), z_j(U_j)]</code> 做物理截断，无界尺度（如 <code>Agent Arena</code>、<code>亿模亿样</code> Elo、两向加性难度校正的 <code>致知 Agentic</code>）不截断。Min-Max 与第二层悬停等效原分均经精确正向样条 <code>y = g_j(z)</code> 与逆 Box-Cox 还原、按物理上下界截断并映射，保证 <code>g_j(g_j⁻¹(y)) = y</code> 机器精度一致。</p>
           </div>
           <div class="method-item">
             <strong>3. 纯实测共测选主档、模型单一综合分与展开对照</strong>
@@ -205,6 +205,6 @@
 
 <div id="bench-tooltip" class="bench-tooltip hidden" role="tooltip"></div>
 
-<script src="assets/app.js?v=27"></script>
+<script src="assets/app.js?v=28"></script>
 </body>
 </html>
