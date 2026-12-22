@@ -2,7 +2,7 @@
 
 [![Live Site](https://img.shields.io/badge/Live-GitHub%20Pages-4f46e5?style=flat-square)](https://jordery.github.io/llm-benchmix/)
 [![Benchmarks](https://img.shields.io/badge/Benchmarks-10%20Boards%20%2F%2011%20Channels-2563eb?style=flat-square)](#数据来源与-10-榜--11-通道阵容)
-[![Calibration](https://img.shields.io/badge/Calibration-Fixed%20Scale%20v2-0ea5e9?style=flat-square)](#3-版本化固定跨榜校准)
+[![Calibration](https://img.shields.io/badge/Calibration-Fixed%20Scale%20v3-0ea5e9?style=flat-square)](#3-版本化固定跨榜校准)
 [![Refresh](https://img.shields.io/badge/Data%20Refresh-Daily%20UTC%2020%3A00-10b981?style=flat-square)](#自动化与部署)
 [![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=flat-square)](LICENSE)
 
@@ -64,12 +64,16 @@
 
 ### 3. 版本化固定跨榜校准
 
-网页只加载仓库中锁定的 `config/calibration.json`（当前 `v2`），日常抓取新成绩**不会**在线重新拟合标尺，避免因个别榜单刷新或新模型入榜引发全榜标尺漂移。离线标尺拟合（`scripts/rebuild-calibration.mjs`）包含四个部分：
+网页只加载仓库中锁定的 `config/calibration.json`（当前 `v3`），日常抓取新成绩**不会**在线重新拟合标尺，避免因个别榜单刷新或新模型入榜引发全榜标尺漂移。离线标尺拟合（`scripts/rebuild-calibration.mjs`）包含四个部分：
 
-1. **C¹ 平移 Box-Cox 偏态矫正**：以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单通道仅取最高分一次，避免多档位拉偏分布），基于主流池 `p05–p95` 尺度通过正则化轮廓似然拟合严格单调、平滑且无上界的平移 Box-Cox 变换 $`T_{\lambda_j}(x)`$（$`\lambda_j \in [0, 1]`$），拉直强右偏与零底压缩榜单的尺度失真。
-2. **Huber-IRLS 联合潜因子校准**：在重叠主流模型上交替求解单因子模型 $`T_{\lambda_j}(x_{ij}) \approx a_j \theta_i + b_j`$（Huber 稳健加权 + 小样本岭收缩），并将潜能力 $`\theta`$ 标准化为零均值、单位方差，使各通道校准分对齐到统一标准语义：
+1. **C¹ 平移 Box-Cox 偏态矫正**：以覆盖 ≥ 3 个榜单的主流模型为锚点池（每模型单通道仅取最高分一次，避免多档位拉偏分布），基于主流池 `p05–p95` 尺度通过正则化轮廓似然拟合严格单调、平滑且无上界的平移 Box-Cox 变换 $`y_{ij} = T_{\lambda_j}(x_{ij})`$（$`\lambda_j \in [0, 1]`$），初步拉直强右偏与零底压缩榜单的尺度失真。
+2. **2 结平滑单调 Softplus 样条潜因子校准（`InvMonoSpline`）**：在重叠主流模型上先以修正范围限制的岭收缩（先验 $`\mathrm{sd}(Y_j) / \mathrm{sd}(\theta_{\mathrm{obs},j})`$）做线性 Huber-IRLS 热启动，随后交替拟合生成式逆回归 2 结 $`C^\infty`$ 严格单调 Softplus 样条（节点 $`\theta \in \{0.0,\; 1.15\}`$，平滑度 $`s = 0.35`$，相邻段斜率差 L2 正则 $`0.05`$，正斜率下界与线性尾部外推）：
 
-   $`\displaystyle z_{ij} = \mathrm{clamp}\!\left(\frac{T_{\lambda_j}(x_{ij}) - b_j}{a_j},\; -3.5,\; 3.5\right)`$
+   $`\displaystyle y_{ij} = g_j(\theta_i) + \varepsilon_{ij} = b_{0j} + \sum_{m=0}^{2} c_{jm}\,\phi_m(\theta_i) + \varepsilon_{ij},\quad c_{jm} > 0`$
+
+   将潜能力 $`\theta`$ 标准化为零均值、单位方差，通过确定性 Newton 法精确求逆 $`g_j^{-1}`$ 将各通道校准分对齐到统一标准语义，消除有界百分制上尾天花板压缩、零底堆积斜率偏移与无界 Elo 上尾曲率失真：
+
+   $`\displaystyle z_{ij} = \mathrm{clamp}\!\left(g_j^{-1}\!\bigl(T_{\lambda_j}(x_{ij})\bigr),\; -3.5,\; 3.5\right)`$
 
 3. **实证留一法噪声估计**：基于主流锚点池计算各通道留一法 RMSE $`\tau_j^{\mathrm{LOO}} \in [0.15, 1.5]`$，定义通道稳定度（精度）为 $`p_j = (\tau_j^{\mathrm{LOO}})^{-2}`$。
 4. **冻结全局档位势能与通道物理边界**：
@@ -78,7 +82,7 @@
 
 前端同时支持两种归一化尺度：
 - **校准 Z-Score（推荐）**：在统一标准尺度下按用户权重加权平均得到 $`\bar{z}`$，再经 $`\mathrm{clamp}(50 + 15 \times \bar{z},\; 0,\; 100)`$ 映射（`50 分 = 主流池均值`，`±1σ = ±15 分`）。
-- **Min-Max 百分制**：基于固定标尺的列极值 $`[\min_j, \max_j]`$ 将各通道线性映射到 `0–100`；缺测项先将各估计分量（$`A_j`$ 与 $`\mu_{t^*}`$）分别经列因子与逆 Box-Cox 还原为原始尺度、按通道 `physicalBounds`（若存在）截断并线性映射到该榜 Min-Max 百分制，**然后再**按 `75% / 25%` 做同尺度混合（第一层缺测同样在 Min-Max 映射前遵守物理上下界）。
+- **Min-Max 百分制**：基于固定标尺的列极值 $`[\min_j, \max_j]`$ 将各通道线性映射到 `0–100`；缺测项先将各估计分量（$`A_j`$ 与 $`\mu_{t^*}`$）分别经精确正向样条 $`y = g_j(z)`$ 与逆 Box-Cox 还原为原始尺度（与 Newton 求逆满足 $`g_j(g_j^{-1}(y)) = y`$ 机器精度一致）、按通道 `physicalBounds`（若存在）截断并线性映射到该榜 Min-Max 百分制，**然后再**按 `75% / 25%` 做同尺度混合（第一层缺测同样在 Min-Max 映射前遵守物理上下界）。
 
 ### 4. 纯实测共测主档择优（`主档`）
 
@@ -93,11 +97,11 @@
 仅使用选出的**主档** $`t^*`$ 计算该模型唯一的综合分：
 
 - **实测分一律原样采用**：只要主档 $`t^*`$ 在通道 $`j`$ 有实测成绩，无论其是否触及满分或低于其他档位，一律 100% 原样计分，**绝不截断、收缩或修改任何实测分**。
-- **第一层（无合格邻档）— M3 精度加权跨榜基准**：按主档全部有效实测通道的精度 $`p_k = (\tau_k^{\mathrm{LOO}})^{-2}`$ 计算本档基准：
+- **第一层（无合格邻档）— M3 稳健精度加权跨榜基准**：先独立解析全部合格第二层邻档的非负提升估计 $`A_j`$（仅依赖实测掩码、邻档真实实测分与冻结势能，完全无环），再在主档全部有效实测通道（精度 $`p_k = (\tau_k^{\mathrm{LOO}})^{-2}`$）与合格第二层邻档通道（折减精度 $`0.5\,p_j`$）上求解严格凸、$`C^\infty`$ 严格单调的 **Pseudo-Huber M 估计**（$`\delta = 0.35`$），抑制单榜极端离群值对跨榜基准的过度杠杆：
 
-  $`\displaystyle \mu_{t^*} = \frac{\sum_{k \in \mathrm{obs}(t^*)} p_k z_{t^*k}}{\sum_{k \in \mathrm{obs}(t^*)} p_k}`$
+  $`\displaystyle \mu_{t^*} = \arg\min_{\mu}\;\sum_{k \in \mathrm{obs}(t^*)} p_k\,\delta^2\!\left(\sqrt{1 + \left(\frac{z_{t^*k} - \mu}{\delta}\right)^2} - 1\right) + \sum_{j \in L_2(t^*)} 0.5\,p_j\,\delta^2\!\left(\sqrt{1 + \left(\frac{A_j - \mu}{\delta}\right)^2} - 1\right)`$
 
-  无合格邻档时直接取 $`\hat{z}_{t^*j}^{\mathrm{raw}} = \mu_{t^*}`$。
+  无合格邻档时直接取 $`\hat{z}_{t^*j}^{\mathrm{raw}} = \mu_{t^*}`$（且上述主档平局打破仍严格使用纯实测精度均值，不引入任何邻档信息）。
 - **第二层（有合格邻档）— 75%/25% 非负提升经验混合（`MonoBlendPos_0.75`）**：对主档（显式档位 $`t^*`$）缺失的正权通道 $`j`$，若同一模型存在显式档位 $`s \in D(t^*, j)`$ 满足：(a) 档位距离 $`d = |\mathrm{rank}(t^*) - \mathrm{rank}(s)| \in \{1, 2\}`$，(b) 实测了通道 $`j`$，且 (c) 在排除通道 $`j`$ 所属父榜后与主档另有至少 **2 个共同实测父榜**（参考档无需满足 ≥ 5 的展示门槛），则按 $`q_s \propto \exp(-d/2) / \bigl((\tau_j^{\mathrm{LOO}})^2 + 1/P_{s,-j}\bigr)`$ 归一化加权（$`P_{s,-j}`$ 为参考档其余有效实测通道的精度和），先构造非负档位提升校准的邻档估计：
 
   $`\displaystyle L_+(s \to t^*) = \begin{cases} \max\!\bigl(0,\; \phi(t^*) - \phi(s)\bigr), & t^*, s \text{ 均在可靠冻结势能表内} \\ 0, & \text{任一端为 } \mathrm{none}/\mathrm{minimal} \text{ 或未收录档位} \end{cases}`$
@@ -110,7 +114,7 @@
 
   > 说明：`75% / 25%` 为跨榜经验混合权重，并非对所有榜单均可证明最优的 BLUP；在跨档配对数为 0 的榜单（如 `AI十项全能挑战赛`、`致知`）上，全局势能 $`\phi(e)`$ 仅作为来自其余榜单的经验迁移先验。
 
-- **仅对缺测预测做物理上下界截断**：无论第一层还是第二层，若通道 $`j`$ 在标尺中定义了物理上下界 $`[L_j, U_j]`$，则仅对**缺测预测**使用该通道同一套 Box-Cox + Z-Score 变换截断至定义域区间：
+- **仅对缺测预测做物理上下界截断**：无论第一层还是第二层，若通道 $`j`$ 在标尺中定义了物理上下界 $`[L_j, U_j]`$，则仅对**缺测预测**使用该通道同一套 Box-Cox + 单调样条校准变换截断至定义域区间：
 
   $`\displaystyle \hat{z}_{t^*j} = \mathrm{clamp}\!\bigl(\hat{z}_{t^*j}^{\mathrm{raw}},\; z_j(L_j),\; z_j(U_j)\bigr)`$
 
@@ -159,7 +163,7 @@ llm-benchmix/
 │   └── style.css                     响应式样式（桌面 10 榜零横向滚动，窄屏粘性模型列）
 ├── config/
 │   ├── benchmarks.json               10 个榜单元数据、默认权重与官方来源
-│   ├── calibration.json              版本化固定校准标尺（v2，含冻结档位势能与通道物理边界）
+│   ├── calibration.json              版本化固定校准标尺（v3，含 2 结单调样条、冻结档位势能与通道物理边界）
 │   └── model_aliases.json            跨榜单模型别名映射表
 ├── data/
 │   ├── index.json                    榜单数据索引
@@ -227,7 +231,7 @@ python3 scripts/run_all.py octathlon
 常规每日数据刷新**不会**改动 `config/calibration.json`。仅当需要升级标尺或新增通道时，在确认全部榜单数据最新后手动递增版本号重建，并在提交前审查参数与测试结果：
 
 ```bash
-node scripts/rebuild-calibration.mjs 3
+node scripts/rebuild-calibration.mjs 4
 node --test tests/scoring.test.mjs
 ```
 
