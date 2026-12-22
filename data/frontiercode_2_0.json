@@ -687,7 +687,7 @@
     },
     {
       "model": "Kimi K3.2 Flash",
-      "vendor": "Kimi",
+      "vendor": "Moonshot AI",
       "score": 30.33,
       "rank": 69,
       "extra": {
@@ -747,7 +747,7 @@
     },
     {
       "model": "Grok 4.7",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 28.88,
       "rank": 75,
       "extra": {
@@ -846,7 +846,7 @@
     },
     {
       "model": "Grok 4.7",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 27.54,
       "rank": 85,
       "extra": {
@@ -975,7 +975,7 @@
     },
     {
       "model": "Kimi K3.1 Pro",
-      "vendor": "Kimi",
+      "vendor": "Moonshot AI",
       "score": 25.45,
       "rank": 98,
       "extra": {
@@ -985,7 +985,7 @@
     },
     {
       "model": "Inkling 2 Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 25.35,
       "rank": 99,
       "extra": {
@@ -1182,7 +1182,7 @@
     },
     {
       "model": "Grok 4.7",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 21.82,
       "rank": 119,
       "extra": {
@@ -1241,7 +1241,7 @@
     },
     {
       "model": "Grok 4.6",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 19.75,
       "rank": 125,
       "extra": {
@@ -1467,7 +1467,7 @@
     },
     {
       "model": "Inkling 2 Mini",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 15.1,
       "rank": 148,
       "extra": {
@@ -1594,7 +1594,7 @@
     },
     {
       "model": "Kimi K3",
-      "vendor": "Kimi",
+      "vendor": "Moonshot AI",
       "score": 10.9,
       "rank": 161,
       "extra": {
@@ -1769,7 +1769,7 @@
     },
     {
       "model": "Inkling Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 4.77,
       "rank": 179,
       "extra": {
@@ -1796,7 +1796,7 @@
     },
     {
       "model": "Inkling",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 3.92,
       "rank": 182,
       "extra": {
@@ -1825,7 +1825,7 @@
     },
     {
       "model": "Inkling",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 2.83,
       "rank": 185,
       "extra": {
@@ -1893,7 +1893,7 @@
     },
     {
       "model": "Inkling Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 1.5,
       "rank": 192,
       "extra": {

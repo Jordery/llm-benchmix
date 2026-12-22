@@ -736,7 +736,7 @@
     },
     {
       "model": "Kimi K3.2 Flash",
-      "vendor": "Kimi",
+      "vendor": "Moonshot AI",
       "score": 39.3,
       "rank": 74,
       "extra": {
@@ -776,7 +776,7 @@
     },
     {
       "model": "Kimi K3.1 Pro",
-      "vendor": "Kimi",
+      "vendor": "Moonshot AI",
       "score": 37.3,
       "rank": 78,
       "extra": {
@@ -1045,7 +1045,7 @@
     },
     {
       "model": "Inkling 2 Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 28.7,
       "rank": 105,
       "extra": {
@@ -1095,7 +1095,7 @@
     },
     {
       "model": "Kimi K3",
-      "vendor": "Kimi",
+      "vendor": "Moonshot AI",
       "score": 26.9,
       "rank": 110,
       "extra": {
@@ -1244,7 +1244,7 @@
     },
     {
       "model": "Grok 4.7",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 23.6,
       "rank": 125,
       "extra": {
@@ -1264,7 +1264,7 @@
     },
     {
       "model": "Grok 4.7",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 23.2,
       "rank": 127,
       "extra": {
@@ -1294,7 +1294,7 @@
     },
     {
       "model": "Grok 4.6",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 21.5,
       "rank": 130,
       "extra": {
@@ -1422,7 +1422,7 @@
     },
     {
       "model": "Grok 4.7",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 18.5,
       "rank": 143,
       "extra": {
@@ -1605,7 +1605,7 @@
     },
     {
       "model": "Inkling 2 Mini",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 15.2,
       "rank": 162,
       "extra": {
@@ -1642,7 +1642,7 @@
     },
     {
       "model": "Kimi K2.7 Code",
-      "vendor": "Kimi",
+      "vendor": "Moonshot AI",
       "score": 14.8,
       "rank": 166,
       "extra": {
@@ -1700,7 +1700,7 @@
     },
     {
       "model": "Kimi K3",
-      "vendor": "Kimi",
+      "vendor": "Moonshot AI",
       "score": 14.0,
       "rank": 172,
       "extra": {
@@ -1776,7 +1776,7 @@
     },
     {
       "model": "Inkling Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 12.1,
       "rank": 180,
       "extra": {
@@ -1803,7 +1803,7 @@
     },
     {
       "model": "LongCat 2.0",
-      "vendor": "LongCat",
+      "vendor": "Meituan",
       "score": 11.5,
       "rank": 183,
       "extra": {
@@ -1831,7 +1831,7 @@
     },
     {
       "model": "Inkling",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 10.6,
       "rank": 186,
       "extra": {
@@ -1910,7 +1910,7 @@
     },
     {
       "model": "Inkling",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 9.8,
       "rank": 194,
       "extra": {
@@ -1987,7 +1987,7 @@
     },
     {
       "model": "Inkling Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 8.4,
       "rank": 202,
       "extra": {
