@@ -2,7 +2,7 @@
   "id": "terminal_bench_41",
   "name": "Terminal-Bench 4.1",
   "source_url": "https://www.tbench.ai/",
-  "fetched_at": "2026-12-22T06:49:10Z",
+  "fetched_at": "2026-12-22T17:41:21Z",
   "status": "ok",
   "models": [
     {
@@ -16,10 +16,30 @@
       }
     },
     {
+      "model": "Claude Opus 5.6",
+      "vendor": "Anthropic",
+      "score": 70.3,
+      "rank": 2,
+      "extra": {
+        "agent": "Claude Code",
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.6",
+      "vendor": "Anthropic",
+      "score": 69.39,
+      "rank": 3,
+      "extra": {
+        "agent": "Claude Code",
+        "effort": "max"
+      }
+    },
+    {
       "model": "GPT-6.3 Astra",
       "vendor": "OpenAI",
       "score": 68.18,
-      "rank": 2,
+      "rank": 4,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -29,7 +49,7 @@
       "model": "Claude Opus 5.5",
       "vendor": "Anthropic",
       "score": 65.76,
-      "rank": 3,
+      "rank": 5,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -39,7 +59,7 @@
       "model": "Claude Fable 5.2",
       "vendor": "Anthropic",
       "score": 65.76,
-      "rank": 4,
+      "rank": 6,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -49,7 +69,7 @@
       "model": "Gemini 4 Carbon",
       "vendor": "Google",
       "score": 64.55,
-      "rank": 5,
+      "rank": 7,
       "extra": {
         "agent": "Antigravity CLI",
         "effort": "high"
@@ -59,7 +79,7 @@
       "model": "Claude Sonnet 5.5",
       "vendor": "Anthropic",
       "score": 63.94,
-      "rank": 6,
+      "rank": 8,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -69,7 +89,7 @@
       "model": "GPT-6.2 Astra",
       "vendor": "OpenAI",
       "score": 62.12,
-      "rank": 7,
+      "rank": 9,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -79,7 +99,7 @@
       "model": "GPT-6.2 Sol",
       "vendor": "OpenAI",
       "score": 61.52,
-      "rank": 8,
+      "rank": 10,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -89,7 +109,7 @@
       "model": "Gemini 4 Neon",
       "vendor": "Google",
       "score": 61.21,
-      "rank": 9,
+      "rank": 11,
       "extra": {
         "agent": "Antigravity CLI",
         "effort": "xhigh"
@@ -99,7 +119,7 @@
       "model": "GPT-6.1 Sol",
       "vendor": "OpenAI",
       "score": 60.91,
-      "rank": 10,
+      "rank": 12,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -109,7 +129,7 @@
       "model": "Gemini 4 Helium",
       "vendor": "Google",
       "score": 60.61,
-      "rank": 11,
+      "rank": 13,
       "extra": {
         "agent": "Antigravity CLI",
         "effort": "xhigh"
@@ -119,7 +139,7 @@
       "model": "GPT-6 Astra",
       "vendor": "OpenAI",
       "score": 60.3,
-      "rank": 12,
+      "rank": 14,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -129,7 +149,7 @@
       "model": "GPT-6 Astra",
       "vendor": "OpenAI",
       "score": 60.0,
-      "rank": 13,
+      "rank": 15,
       "extra": {
         "agent": "Codex",
         "effort": "high"
@@ -139,7 +159,7 @@
       "model": "GPT-6 Astra",
       "vendor": "OpenAI",
       "score": 59.7,
-      "rank": 14,
+      "rank": 16,
       "extra": {
         "agent": "Codex",
         "effort": "xhigh"
@@ -149,7 +169,7 @@
       "model": "Kimi K3.1 Pro",
       "vendor": "Moonshot AI",
       "score": 59.7,
-      "rank": 15,
+      "rank": 17,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -159,7 +179,7 @@
       "model": "Claude Fable 5.1",
       "vendor": "Anthropic",
       "score": 57.58,
-      "rank": 16,
+      "rank": 18,
       "extra": {
         "agent": "Claude Code",
         "effort": "xhigh"
@@ -169,7 +189,7 @@
       "model": "Claude Fable 5.1",
       "vendor": "Anthropic",
       "score": 57.27,
-      "rank": 17,
+      "rank": 19,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -179,7 +199,7 @@
       "model": "DeepSeek V4.1 Flash 1214",
       "vendor": "DeepSeek",
       "score": 56.97,
-      "rank": 18,
+      "rank": 20,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -189,7 +209,7 @@
       "model": "Gemini 4 Hydrogen",
       "vendor": "Google",
       "score": 56.36,
-      "rank": 19,
+      "rank": 21,
       "extra": {
         "agent": "Antigravity CLI",
         "effort": "high"
@@ -199,7 +219,7 @@
       "model": "Gemini 4 Argon",
       "vendor": "Google",
       "score": 55.45,
-      "rank": 20,
+      "rank": 22,
       "extra": {
         "agent": "Antigravity CLI",
         "effort": "high"
@@ -209,7 +229,7 @@
       "model": "GPT-6 Astra",
       "vendor": "OpenAI",
       "score": 55.15,
-      "rank": 21,
+      "rank": 23,
       "extra": {
         "agent": "Codex",
         "effort": "medium"
@@ -219,7 +239,7 @@
       "model": "Claude Fable 5.1",
       "vendor": "Anthropic",
       "score": 54.85,
-      "rank": 22,
+      "rank": 24,
       "extra": {
         "agent": "Claude Code",
         "effort": "high"
@@ -229,7 +249,7 @@
       "model": "Claude Fable 5.1",
       "vendor": "Anthropic",
       "score": 53.94,
-      "rank": 23,
+      "rank": 25,
       "extra": {
         "agent": "Claude Code",
         "effort": "medium"
@@ -239,7 +259,7 @@
       "model": "Claude Opus 5",
       "vendor": "Anthropic",
       "score": 53.33,
-      "rank": 24,
+      "rank": 26,
       "extra": {
         "agent": "Claude Code",
         "effort": "xhigh"
@@ -249,7 +269,7 @@
       "model": "GPT-6.1 Terra",
       "vendor": "OpenAI",
       "score": 53.33,
-      "rank": 25,
+      "rank": 27,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -259,7 +279,7 @@
       "model": "Claude Opus 5",
       "vendor": "Anthropic",
       "score": 52.12,
-      "rank": 26,
+      "rank": 28,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -269,7 +289,7 @@
       "model": "GPT-6 Astra",
       "vendor": "OpenAI",
       "score": 50.91,
-      "rank": 27,
+      "rank": 29,
       "extra": {
         "agent": "Codex",
         "effort": "low"
@@ -279,7 +299,7 @@
       "model": "GPT-6 Sol",
       "vendor": "OpenAI",
       "score": 50.3,
-      "rank": 28,
+      "rank": 30,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -289,7 +309,7 @@
       "model": "Claude Opus 5",
       "vendor": "Anthropic",
       "score": 49.7,
-      "rank": 29,
+      "rank": 31,
       "extra": {
         "agent": "Claude Code",
         "effort": "high"
@@ -299,7 +319,7 @@
       "model": "Muse Ember 1.1",
       "vendor": "Meta",
       "score": 47.27,
-      "rank": 30,
+      "rank": 32,
       "extra": {
         "agent": "Muse Code",
         "effort": "xhigh"
@@ -309,7 +329,7 @@
       "model": "Muse Wonder 1.0",
       "vendor": "Meta",
       "score": 46.97,
-      "rank": 31,
+      "rank": 33,
       "extra": {
         "agent": "Muse Code",
         "effort": "xhigh"
@@ -319,7 +339,7 @@
       "model": "Claude Opus 5",
       "vendor": "Anthropic",
       "score": 45.15,
-      "rank": 32,
+      "rank": 34,
       "extra": {
         "agent": "Claude Code",
         "effort": "medium"
@@ -329,7 +349,7 @@
       "model": "Qwen4 Max",
       "vendor": "Alibaba",
       "score": 45.15,
-      "rank": 33,
+      "rank": 35,
       "extra": {
         "agent": "mini-swe-agent",
         "effort": "xhigh"
@@ -339,7 +359,7 @@
       "model": "Claude Fable 5",
       "vendor": "Anthropic",
       "score": 44.85,
-      "rank": 34,
+      "rank": 36,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -349,7 +369,7 @@
       "model": "GLM 5.4",
       "vendor": "Z.ai",
       "score": 44.24,
-      "rank": 35,
+      "rank": 37,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -359,7 +379,7 @@
       "model": "Claude Fable 5.1",
       "vendor": "Anthropic",
       "score": 43.33,
-      "rank": 36,
+      "rank": 38,
       "extra": {
         "agent": "Claude Code",
         "effort": "low"
@@ -369,7 +389,7 @@
       "model": "GLM 5.3",
       "vendor": "Z.ai",
       "score": 41.21,
-      "rank": 37,
+      "rank": 39,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -379,7 +399,7 @@
       "model": "Claude Haiku 5.5",
       "vendor": "Anthropic",
       "score": 40.0,
-      "rank": 38,
+      "rank": 40,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -389,7 +409,7 @@
       "model": "Grok 4.7",
       "vendor": "xAI",
       "score": 38.79,
-      "rank": 39,
+      "rank": 41,
       "extra": {
         "agent": "Grok Build",
         "effort": "xhigh"
@@ -399,7 +419,7 @@
       "model": "GPT-5.6 Sol",
       "vendor": "OpenAI",
       "score": 38.48,
-      "rank": 40,
+      "rank": 42,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -409,7 +429,7 @@
       "model": "DeepSeek V4.1 Flash 1017",
       "vendor": "DeepSeek",
       "score": 38.48,
-      "rank": 41,
+      "rank": 43,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -419,7 +439,7 @@
       "model": "Hy4",
       "vendor": "Tencent",
       "score": 37.88,
-      "rank": 42,
+      "rank": 44,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -429,7 +449,7 @@
       "model": "GLM 5.3 Flash",
       "vendor": "Z.ai",
       "score": 36.97,
-      "rank": 43,
+      "rank": 45,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -439,7 +459,7 @@
       "model": "GLM 5.3 Flash",
       "vendor": "Z.ai",
       "score": 35.45,
-      "rank": 44,
+      "rank": 46,
       "extra": {
         "agent": "Claude Code"
       }
@@ -448,7 +468,7 @@
       "model": "Claude Opus 5",
       "vendor": "Anthropic",
       "score": 34.85,
-      "rank": 45,
+      "rank": 47,
       "extra": {
         "agent": "Claude Code",
         "effort": "low"
@@ -458,7 +478,7 @@
       "model": "Amazon Ergo 1.0",
       "vendor": "Amazon",
       "score": 33.94,
-      "rank": 46,
+      "rank": 48,
       "extra": {
         "agent": "mini-swe-agent",
         "effort": "max"
@@ -468,7 +488,7 @@
       "model": "Muse Ember",
       "vendor": "Meta",
       "score": 30.61,
-      "rank": 47,
+      "rank": 49,
       "extra": {
         "agent": "Muse Code",
         "effort": "xhigh"
@@ -478,7 +498,7 @@
       "model": "Mistral Large 4",
       "vendor": "Mistral",
       "score": 27.58,
-      "rank": 48,
+      "rank": 50,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -488,7 +508,7 @@
       "model": "Qwen3.8 Max 0902",
       "vendor": "Alibaba",
       "score": 26.97,
-      "rank": 49,
+      "rank": 51,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -498,7 +518,7 @@
       "model": "MiMo V2.6 Pro",
       "vendor": "Xiaomi",
       "score": 26.97,
-      "rank": 50,
+      "rank": 52,
       "extra": {
         "agent": "mini-swe-agent"
       }
@@ -507,7 +527,7 @@
       "model": "Claude Opus 4.8",
       "vendor": "Anthropic",
       "score": 23.64,
-      "rank": 51,
+      "rank": 53,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -517,7 +537,7 @@
       "model": "Kimi K3",
       "vendor": "Moonshot AI",
       "score": 23.03,
-      "rank": 52,
+      "rank": 54,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -527,7 +547,7 @@
       "model": "Ember 1",
       "vendor": "Fireworks",
       "score": 21.82,
-      "rank": 53,
+      "rank": 55,
       "extra": {
         "agent": "mini-swe-agent"
       }
@@ -536,7 +556,7 @@
       "model": "GPT-5.6 Terra",
       "vendor": "OpenAI",
       "score": 21.52,
-      "rank": 54,
+      "rank": 56,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -546,7 +566,7 @@
       "model": "Grok 4.6",
       "vendor": "xAI",
       "score": 19.7,
-      "rank": 55,
+      "rank": 57,
       "extra": {
         "agent": "Grok Build",
         "effort": "high"
@@ -556,7 +576,7 @@
       "model": "Hy4 Preview",
       "vendor": "Tencent",
       "score": 19.09,
-      "rank": 56,
+      "rank": 58,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -566,7 +586,7 @@
       "model": "Gemini 3.8 Flash",
       "vendor": "Google",
       "score": 18.18,
-      "rank": 57,
+      "rank": 59,
       "extra": {
         "agent": "mini-SWE-agent",
         "effort": "high"
@@ -576,7 +596,7 @@
       "model": "GPT-5.6 Luna",
       "vendor": "OpenAI",
       "score": 17.58,
-      "rank": 58,
+      "rank": 60,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -586,7 +606,7 @@
       "model": "MiMo V2.6 Flash",
       "vendor": "Xiaomi",
       "score": 16.06,
-      "rank": 59,
+      "rank": 61,
       "extra": {
         "agent": "mini-swe-agent"
       }
@@ -595,7 +615,7 @@
       "model": "GPT-6 Luna",
       "vendor": "OpenAI",
       "score": 15.15,
-      "rank": 60,
+      "rank": 62,
       "extra": {
         "agent": "Codex",
         "effort": "max"
@@ -605,7 +625,7 @@
       "model": "Muse Spark 1.3",
       "vendor": "Meta",
       "score": 14.85,
-      "rank": 61,
+      "rank": 63,
       "extra": {
         "agent": "Muse Code",
         "effort": "xhigh"
@@ -615,7 +635,7 @@
       "model": "Inkling 2 Small",
       "vendor": "Thinking Machines Lab",
       "score": 13.03,
-      "rank": 62,
+      "rank": 64,
       "extra": {
         "agent": "mini-swe-agent",
         "effort": "xhigh"
@@ -625,7 +645,7 @@
       "model": "Gemini 3.7 Flash",
       "vendor": "Google",
       "score": 12.42,
-      "rank": 63,
+      "rank": 65,
       "extra": {
         "agent": "mini-SWE-agent",
         "effort": "high"
@@ -635,7 +655,7 @@
       "model": "Grok 4.5",
       "vendor": "xAI",
       "score": 12.42,
-      "rank": 64,
+      "rank": 66,
       "extra": {
         "agent": "Grok Build",
         "effort": "high"
@@ -645,7 +665,7 @@
       "model": "Claude Sonnet 5",
       "vendor": "Anthropic",
       "score": 12.12,
-      "rank": 65,
+      "rank": 67,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -655,7 +675,7 @@
       "model": "Hy4 Flash",
       "vendor": "Tencent",
       "score": 11.82,
-      "rank": 66,
+      "rank": 68,
       "extra": {
         "agent": "mini-swe-agent"
       }
@@ -664,7 +684,7 @@
       "model": "MiniMax M3",
       "vendor": "MiniMax",
       "score": 7.58,
-      "rank": 67,
+      "rank": 69,
       "extra": {
         "agent": "mini-swe-agent"
       }
@@ -673,7 +693,7 @@
       "model": "DeepSeek V4 Pro 0813",
       "vendor": "DeepSeek",
       "score": 6.67,
-      "rank": 68,
+      "rank": 70,
       "extra": {
         "agent": "Claude Code",
         "effort": "max"
@@ -683,7 +703,7 @@
       "model": "Beam 1.0",
       "vendor": "Reflection",
       "score": 6.36,
-      "rank": 69,
+      "rank": 71,
       "extra": {
         "agent": "mini-swe-agent"
       }
@@ -692,7 +712,7 @@
       "model": "Gemini 3.1 Pro",
       "vendor": "Google",
       "score": 2.73,
-      "rank": 70,
+      "rank": 72,
       "extra": {
         "agent": "Antigravity CLI",
         "effort": "high"
@@ -702,7 +722,7 @@
       "model": "GPT-5.4 Mini",
       "vendor": "OpenAI",
       "score": 1.82,
-      "rank": 71,
+      "rank": 73,
       "extra": {
         "agent": "Codex",
         "effort": "xhigh"
@@ -712,7 +732,7 @@
       "model": "Inkling Small",
       "vendor": "Thinking Machines Lab",
       "score": 0.91,
-      "rank": 72,
+      "rank": 74,
       "extra": {
         "agent": "mini-swe-agent"
       }
@@ -721,7 +741,7 @@
       "model": "Nemotron 3.5 Super VL",
       "vendor": "NVIDIA",
       "score": 0.3,
-      "rank": 73,
+      "rank": 75,
       "extra": {
         "agent": "mini-swe-agent"
       }
@@ -730,7 +750,7 @@
       "model": "Inkling",
       "vendor": "Thinking Machines Lab",
       "score": 0.0,
-      "rank": 74,
+      "rank": 76,
       "extra": {
         "agent": "mini-swe-agent"
       }

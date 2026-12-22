@@ -2,7 +2,7 @@
   "id": "zhizhi",
   "name": "致知｜llm2014 智力长期追踪",
   "source_url": "https://llm2014.github.io/llm_benchmark/",
-  "fetched_at": "2026-12-22T06:49:12Z",
+  "fetched_at": "2026-12-22T17:41:23Z",
   "status": "ok",
   "models": [
     {
@@ -604,10 +604,23 @@
       }
     },
     {
+      "model": "LongCat 2.6 Flash Preview",
+      "vendor": "",
+      "score": 3.8,
+      "rank": 47,
+      "extra": {
+        "agentic": null,
+        "logic": 3.8,
+        "observed": null,
+        "total_tasks": null,
+        "effort": "max"
+      }
+    },
+    {
       "model": "Mistral Large 4",
       "vendor": "",
       "score": 2.95,
-      "rank": 47,
+      "rank": 48,
       "extra": {
         "agentic": null,
         "logic": 2.95,
