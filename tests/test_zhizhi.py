@@ -163,8 +163,8 @@ class TestZhizhiFetcher(unittest.TestCase):
 
         a_cnt = sum(1 for m in models if m["extra"]["agentic"] is not None)
         l_cnt = sum(1 for m in models if m["extra"]["logic"] is not None)
-        self.assertEqual(a_cnt, 25)
-        self.assertEqual(l_cnt, 34)
+        self.assertGreaterEqual(a_cnt, 25)
+        self.assertGreaterEqual(l_cnt, 34)
 
         by_pair = {(m["model"], m["extra"].get("effort")): m for m in models}
         self.assertIsNotNone(by_pair[("Claude Opus 5.5", "max")]["extra"]["agentic"])

@@ -129,6 +129,53 @@ const VENDOR_COLORS = {
   Amazon: "#d97706",
   "Thinking Machines Lab": "#6366f1",
   Reflection: "#059669",
+  NVIDIA: "#76b900",
+  InclusionAI: "#0d9488",
+};
+
+const VENDOR_ALIASES = {
+  anthropic: "Anthropic",
+  openai: "OpenAI",
+  google: "Google",
+  deepseek: "DeepSeek",
+  alibaba: "Alibaba",
+  kimi: "Moonshot AI",
+  moonshot: "Moonshot AI",
+  "moonshot ai": "Moonshot AI",
+  moonshotai: "Moonshot AI",
+  "z.ai": "Z.ai",
+  zai: "Z.ai",
+  zhipu: "Z.ai",
+  "zhipu ai": "Z.ai",
+  zhipuai: "Z.ai",
+  minimax: "MiniMax",
+  meta: "Meta",
+  mistral: "Mistral",
+  "mistral ai": "Mistral",
+  xai: "xAI",
+  spacexai: "xAI",
+  "spacex ai": "xAI",
+  tencent: "Tencent",
+  xiaomi: "Xiaomi",
+  amazon: "Amazon",
+  nvidia: "NVIDIA",
+  thinky: "Thinking Machines Lab",
+  "thinking machines": "Thinking Machines Lab",
+  "thinking machines lab": "Thinking Machines Lab",
+  upstage: "Upstage",
+  stepfun: "StepFun",
+  reflection: "Reflection",
+  "reflection ai": "Reflection",
+  inclusionai: "InclusionAI",
+  "inclusion ai": "InclusionAI",
+  bytedance: "ByteDance",
+  "bytedance seed": "ByteDance",
+  meituan: "Meituan",
+  longcat: "Meituan",
+  xiaohongshu: "Xiaohongshu",
+  "rednote hilab": "Xiaohongshu",
+  baidu: "Baidu",
+  synlan: "Synlan",
 };
 
 const FEATURED_VENDORS = [
@@ -605,16 +652,17 @@ function buildUnifiedTable() {
       const key = normalizeKey(canonicalDisplay);
       if (!key) continue;
       const effort = normalizeVendorEffort(canonicalDisplay, extractEffortFromRow(row)) || UNLABELED_EFFORT;
+      const normalizedVendor = normalizeVendorGroup(row.vendor);
       if (!registry.has(key)) {
         registry.set(key, {
           displayName: canonicalDisplay,
-          vendor: row.vendor || "",
+          vendor: normalizedVendor,
           tiers: new Map(), // effort -> { [channelId]: maxScoreWithinThatEffort }
           tierMeta: new Map(), // effort -> { [benchId]: metadata }
         });
       }
       const entry = registry.get(key);
-      if (!entry.vendor && row.vendor) entry.vendor = row.vendor;
+      if (!entry.vendor && normalizedVendor) entry.vendor = normalizedVendor;
       if (!entry.tiers.has(effort)) entry.tiers.set(effort, {});
       if (!entry.tierMeta.has(effort)) entry.tierMeta.set(effort, {});
       const scoresByBench = entry.tiers.get(effort);
@@ -1783,10 +1831,9 @@ function benchMeta(bench) {
 }
 
 function normalizeVendorGroup(vendor) {
-  const v = String(vendor || "").trim();
+  const v = String(vendor || "").replace(/\s+/g, " ").trim();
   if (!v) return "";
-  if (v === "Mistral AI") return "Mistral";
-  return v;
+  return VENDOR_ALIASES[v.toLowerCase()] || v;
 }
 
 function vendorColor(vendor) {
@@ -2864,6 +2911,7 @@ function renderTable() {
             ? "coverage-tag is-full"
             : "coverage-tag";
         const modelTdCls = r.hasMultipleEfforts ? "col-model model-name is-expandable" : "col-model model-name";
+        const vendorLabel = normalizeVendorGroup(r.vendor);
 
         const mainRow = `
           <tr class="${rowCls}" data-key="${r.key}" data-effort="${escapeHTML(r.winningEffort)}">
@@ -2871,12 +2919,12 @@ function renderTable() {
             <td class="${modelTdCls}" ${r.hasMultipleEfforts ? `data-expand-key="${r.key}"` : ""}>
               <div class="model-cell-inner">
                 <div class="model-title-line">
-                  <span class="vendor-dot" style="background:${vendorColor(r.vendor)}" aria-hidden="true"></span>
+                  <span class="vendor-dot" style="background:${vendorColor(vendorLabel)}" aria-hidden="true"></span>
                   <span class="model-title" title="${escapeHTML(r.displayName)}">${escapeHTML(r.displayName)}</span>
                 </div>
                 <div class="model-meta-line">
                   ${effortEl}
-                  ${r.vendor ? `<span class="vendor-tag" title="${escapeHTML(r.vendor)}">${escapeHTML(r.vendor)}</span>` : ""}
+                  ${vendorLabel ? `<span class="vendor-tag" title="${escapeHTML(vendorLabel)}">${escapeHTML(vendorLabel)}</span>` : ""}
                 </div>
               </div>
             </td>

@@ -1662,7 +1662,7 @@
     },
     {
       "model": "Ling 3.2 Flash",
-      "vendor": "inclusionAI",
+      "vendor": "InclusionAI",
       "score": 922.0,
       "rank": 112,
       "extra": {
@@ -1691,7 +1691,7 @@
     },
     {
       "model": "Seed 2.1 Pro",
-      "vendor": "ByteDance Seed",
+      "vendor": "ByteDance",
       "score": 917.0,
       "rank": 114,
       "extra": {
@@ -1764,7 +1764,7 @@
     },
     {
       "model": "Seed 2.1 Pro",
-      "vendor": "ByteDance Seed",
+      "vendor": "ByteDance",
       "score": 895.0,
       "rank": 119,
       "extra": {
@@ -1779,7 +1779,7 @@
     },
     {
       "model": "Seed 2.1 Pro",
-      "vendor": "ByteDance Seed",
+      "vendor": "ByteDance",
       "score": 895.0,
       "rank": 120,
       "extra": {
@@ -1926,7 +1926,7 @@
     },
     {
       "model": "Beam 1.0",
-      "vendor": "Reflection AI",
+      "vendor": "Reflection",
       "score": 857.0,
       "rank": 130,
       "extra": {
@@ -1971,7 +1971,7 @@
     },
     {
       "model": "Seed 2.1 Lite",
-      "vendor": "ByteDance Seed",
+      "vendor": "ByteDance",
       "score": 842.0,
       "rank": 133,
       "extra": {
@@ -2119,7 +2119,7 @@
     },
     {
       "model": "Ling 3.1 Flash",
-      "vendor": "inclusionAI",
+      "vendor": "InclusionAI",
       "score": 794.0,
       "rank": 143,
       "extra": {
@@ -2164,7 +2164,7 @@
     },
     {
       "model": "Dots3 Note Preview",
-      "vendor": "rednote hilab",
+      "vendor": "Xiaohongshu",
       "score": 762.0,
       "rank": 146,
       "extra": {

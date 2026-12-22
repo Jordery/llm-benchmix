@@ -176,7 +176,7 @@
     },
     {
       "model": "Kimi K3.2 Flash",
-      "vendor": "Moonshot",
+      "vendor": "Moonshot AI",
       "score": 1244.53,
       "rank": 14,
       "extra": {
@@ -345,7 +345,7 @@
     },
     {
       "model": "Kimi K3.1 Pro",
-      "vendor": "Moonshot",
+      "vendor": "Moonshot AI",
       "score": 1156.54,
       "rank": 27,
       "extra": {
@@ -501,7 +501,7 @@
     },
     {
       "model": "Inkling 2 Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 1102.65,
       "rank": 39,
       "extra": {
@@ -540,7 +540,7 @@
     },
     {
       "model": "Grok 4.7",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 1100.05,
       "rank": 42,
       "extra": {
@@ -579,7 +579,7 @@
     },
     {
       "model": "Kimi K3",
-      "vendor": "Moonshot",
+      "vendor": "Moonshot AI",
       "score": 1098.29,
       "rank": 45,
       "extra": {
@@ -683,7 +683,7 @@
     },
     {
       "model": "Grok 4.6",
-      "vendor": "SpaceXAI",
+      "vendor": "xAI",
       "score": 1074.22,
       "rank": 53,
       "extra": {
@@ -839,7 +839,7 @@
     },
     {
       "model": "Inkling 2 Mini",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 1003.03,
       "rank": 65,
       "extra": {
@@ -969,7 +969,7 @@
     },
     {
       "model": "NVIDIA Nemotron 3.5 Super VL 120B A12B",
-      "vendor": "Nvidia",
+      "vendor": "NVIDIA",
       "score": 881.04,
       "rank": 75,
       "extra": {
@@ -982,7 +982,7 @@
     },
     {
       "model": "Nemotron 3 Ultra",
-      "vendor": "Nvidia",
+      "vendor": "NVIDIA",
       "score": 864.52,
       "rank": 76,
       "extra": {
@@ -1008,7 +1008,7 @@
     },
     {
       "model": "Inkling",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 797.09,
       "rank": 78,
       "extra": {
@@ -1021,7 +1021,7 @@
     },
     {
       "model": "Inkling Small",
-      "vendor": "Thinking Machines",
+      "vendor": "Thinking Machines Lab",
       "score": 788.3,
       "rank": 79,
       "extra": {

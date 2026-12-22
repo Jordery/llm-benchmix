@@ -476,7 +476,7 @@
     },
     {
       "model": "Mistral Large 4",
-      "vendor": "Mistral AI",
+      "vendor": "Mistral",
       "score": 27.58,
       "rank": 48,
       "extra": {

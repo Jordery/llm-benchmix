@@ -183,7 +183,7 @@
     },
     {
       "model": "GLM 5.3",
-      "vendor": "Zhipu AI",
+      "vendor": "Z.ai",
       "score": 1.0,
       "rank": 21,
       "extra": {
@@ -192,7 +192,7 @@
     },
     {
       "model": "GLM 5.3",
-      "vendor": "Zhipu AI",
+      "vendor": "Z.ai",
       "score": 0.9,
       "rank": 22,
       "extra": {
@@ -210,7 +210,7 @@
     },
     {
       "model": "GLM 5.3 Flash",
-      "vendor": "Zhipu AI",
+      "vendor": "Z.ai",
       "score": 0.7,
       "rank": 24,
       "extra": {
@@ -228,7 +228,7 @@
     },
     {
       "model": "GLM 5.3 Flash",
-      "vendor": "Zhipu AI",
+      "vendor": "Z.ai",
       "score": 0.6,
       "rank": 26,
       "extra": {

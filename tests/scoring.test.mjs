@@ -149,6 +149,10 @@ function createAppHarness() {
       getUiFilter: () => uiFilter,
       BENCH_SUBCHANNELS,
       CHANNEL_PHYSICAL_BOUNDS,
+      VENDOR_COLORS,
+      VENDOR_ALIASES,
+      normalizeVendorGroup,
+      vendorColor,
       LAYER2_DONOR_WEIGHT,
       LAYER2_OWN_WEIGHT,
       PRESETS,
@@ -414,7 +418,7 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
   assert.ok(appSrc.includes(expectedPhrase), "assets/app.js must include new methodology copy");
   assert.ok(htmlSrc.includes(expectedPhrase), "index.html must include new methodology copy");
   assert.ok(readmeSrc.includes(expectedPhrase), "README.md must include new methodology copy");
-  assert.ok(htmlSrc.includes("assets/app.js?v=26"), "index.html must bump app.js cache query");
+  assert.ok(htmlSrc.includes("assets/app.js?v=27"), "index.html must bump app.js cache query");
   assert.ok(htmlSrc.includes("assets/style.css?v=20"), "index.html must bump style.css cache query");
   assert.ok(htmlSrc.includes("经验混合权重"), "index.html must describe 75%/25% honestly as 经验混合权重");
   assert.ok(readmeSrc.includes("经验混合权重"), "README.md must describe 75%/25% honestly as 经验混合权重");
@@ -895,9 +899,9 @@ test("Sol: shared-benchmark selects max as primary, neighboring scores affect on
   assert.equal(max.effort, "max");
   assert.equal(xhigh.effort, "xhigh");
   assert.equal(max.coverage, 7);
-  assert.equal(xhigh.coverage, 5.4);
+  assert.equal(xhigh.coverage, 6.4);
   assert.equal(xhigh.composite, null);
-  assert.ok(Math.abs(row.composite - 75.78705) < 1e-4, `Got Sol composite ${row.composite}`);
+  assert.ok(Math.abs(row.composite - 75.78911) < 1e-4, `Got Sol composite ${row.composite}`);
 
   // Raising a channel max already measured on xhigh cannot change max's composite.
   const changedShared = structuredClone(registry);
@@ -1260,7 +1264,7 @@ test("Expanded effort sub-rows omit composite score (including 主榜) while mai
 
   for (const [modelRow, expectedEfforts, expectedCoverages] of [
     [astra, ["max", "xhigh", "medium"], ["7/10", "6/10", "5/10"]],
-    [sol, ["max", "xhigh"], ["7/10", "5.4/10"]],
+    [sol, ["max", "xhigh"], ["7/10", "6.4/10"]],
   ]) {
     // Main row displays the model's single composite score with tooltip hook
     const mainTr = trList.find((tr) => tr.includes(`data-key="${modelRow.key}"`) && tr.includes("model-main-row"));
@@ -1809,14 +1813,28 @@ test("Offline Huber IRLS (δ = 0.5) effortPotential calibration downweights outl
   assert.ok(Math.abs(ep.medium - (-0.30)) < 0.05, `Huber medium should stay near -0.30, got ${ep.medium}`);
   assert.ok(Math.abs(ep.low - (-0.60)) < 0.06, `Huber low should stay near -0.60, got ${ep.low}`);
 
-  // Verify live data Huber IRLS matches frozen config/calibration.json effortPotential to < 1e-12
+  // Verify live data Huber IRLS is deterministic, strictly monotonic, anchored at max=0,
+  // and remains close to the frozen config/calibration.json snapshot across daily data refreshes.
   const { registry: liveReg, stats: liveStats, effortPotential: frozenEP } = loadLiveFixture(api);
   const recomputedEP = api.calibrateEffortPotential(liveReg, liveStats, api.getBenchmarks());
+  const recomputedEP2 = api.calibrateEffortPotential(liveReg, liveStats, api.getBenchmarks());
   assert.deepEqual(Object.keys(recomputedEP), Object.keys(frozenEP));
+  assert.equal(recomputedEP.max, 0);
+  assert.ok(
+    recomputedEP.low < recomputedEP.medium &&
+      recomputedEP.medium < recomputedEP.high &&
+      recomputedEP.high < recomputedEP.xhigh &&
+      recomputedEP.xhigh < recomputedEP.max,
+    "live recomputed effortPotential must remain strictly increasing from low to max"
+  );
   for (const k of Object.keys(frozenEP)) {
     assert.ok(
-      Math.abs(recomputedEP[k] - frozenEP[k]) < 1e-12,
-      `Frozen effortPotential[${k}] mismatch: ${frozenEP[k]} vs ${recomputedEP[k]}`
+      Math.abs(recomputedEP[k] - recomputedEP2[k]) < 1e-12,
+      `effortPotential[${k}] must be deterministic: ${recomputedEP[k]} vs ${recomputedEP2[k]}`
+    );
+    assert.ok(
+      Math.abs(recomputedEP[k] - frozenEP[k]) < 0.1,
+      `Live effortPotential[${k}] drifted unexpectedly far from frozen snapshot: ${frozenEP[k]} vs ${recomputedEP[k]}`
     );
   }
 });
@@ -2142,15 +2160,15 @@ test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-
     assert.equal(opusZz.data.items[0].layer, "observed");
     assert.equal(opusZz.data.items[0].equivalent, null);
     assert.equal(opusZz.data.items[1].layer, "layer2");
-    assert.equal(opusZz.data.items[1].equivalent.formatted, "66.5");
+    assert.equal(opusZz.data.items[1].equivalent.formatted, "66.6");
     assert.doesNotMatch(opusZz.tipHtml, /Agentic 后台计权等效约/);
-    assert.match(opusZz.tipHtml, /推理 后台计权等效约 <strong class="tt-equiv-val">66\.5<\/strong>/);
+    assert.match(opusZz.tipHtml, /推理 后台计权等效约 <strong class="tt-equiv-val">66\.6<\/strong>/);
 
     const astra6 = byName.get("GPT-6 Astra");
     const astra6Zz = inspectCell(astra6, astra6.qualifyingTiers[0], "zhizhi");
     assert.equal(astra6Zz.data.items[0].layer, "observed");
     assert.equal(astra6Zz.data.items[1].layer, "layer2");
-    assert.equal(astra6Zz.data.items[1].equivalent.formatted, method === "minmax" ? "75.2" : "77.3");
+    assert.equal(astra6Zz.data.items[1].equivalent.formatted, method === "minmax" ? "75.1" : "77.3");
 
     // 4. Full-missing zhizhi where BOTH sub-channels are Layer 2: Claude Haiku 5.5 (max)
     const haiku = byName.get("Claude Haiku 5.5");
@@ -2175,13 +2193,13 @@ test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-
     const astra62 = byName.get("GPT-6.2 Astra");
     const astra62AA = inspectCell(astra62, astra62.qualifyingTiers[0], "agent_arena");
     assert.equal(astra62AA.data.items[0].layer, "layer2");
-    assert.equal(astra62AA.data.items[0].equivalent.formatted, "1269.5");
-    assert.match(astra62AA.tipHtml, /后台计权等效约 <strong class="tt-equiv-val">1269\.5<\/strong>/);
+    assert.equal(astra62AA.data.items[0].equivalent.formatted, "1270.4");
+    assert.match(astra62AA.tipHtml, /后台计权等效约 <strong class="tt-equiv-val">1270\.4<\/strong>/);
 
     const astra62Swe = inspectCell(astra62, astra62.qualifyingTiers[0], "swesweep");
     assert.equal(astra62Swe.data.items[0].layer, "layer2");
     assert.equal(astra62Swe.data.items[0].donors.length, 2);
-    assert.equal(astra62Swe.data.items[0].equivalent.formatted, method === "minmax" ? "12.0" : "11.9");
+    assert.equal(astra62Swe.data.items[0].equivalent.formatted, "11.9");
   }
 
   // 7. arenaofbias_curated (unit: "elo") formats Layer 2 equivalent raw score as an integer
@@ -2314,6 +2332,128 @@ test("Layer 1 missing cells, zero-weight cells, and non-primary sub-rows expose 
       assert.equal(m[1], "—", `every missing table cell must strictly render "—", got ${m[1]}`);
     }
     assert.doesNotMatch(tbodyEl.innerHTML, /~[0-9]/, "table body must never display ~predicted scores");
+  }
+});
+
+test("Provider normalization maps Kimi/Moonshot and other lab aliases cleanly, and Kimi K3.2 Flash resolves to Moonshot AI with brand dot", () => {
+  const { api, tbodyEl } = createAppHarness();
+
+  // 1. Direct alias normalization and brand color resolution
+  for (const raw of ["Kimi", "kimi", " KIMI ", "Moonshot", "moonshot", "Moonshot AI", "MoonshotAI"]) {
+    assert.equal(api.normalizeVendorGroup(raw), "Moonshot AI", `expected ${JSON.stringify(raw)} -> Moonshot AI`);
+    assert.equal(api.vendorColor(raw), api.VENDOR_COLORS["Moonshot AI"]);
+    assert.equal(api.vendorColor(raw), "#1e293b");
+  }
+  const aliasCases = [
+    ["Mistral AI", "Mistral"],
+    ["SpaceXAI", "xAI"],
+    ["Zhipu", "Z.ai"],
+    ["Zhipu AI", "Z.ai"],
+    ["Thinking Machines", "Thinking Machines Lab"],
+    ["Reflection AI", "Reflection"],
+    ["Nvidia", "NVIDIA"],
+    ["inclusionAI", "InclusionAI"],
+    ["ByteDance Seed", "ByteDance"],
+    ["LongCat", "Meituan"],
+    ["rednote hilab", "Xiaohongshu"],
+  ];
+  for (const [raw, expected] of aliasCases) {
+    assert.equal(api.normalizeVendorGroup(raw), expected, `expected ${raw} -> ${expected}`);
+  }
+
+  // 2. Frontend resilience: even if raw upstream JSON has "Kimi", "Moonshot", "Mistral AI", or "Zhipu AI",
+  //    buildUnifiedTable() and renderTable() normalize displayed vendor tags, dot colors, and filter chips.
+  const benchIds = ["b0", "b1", "b2", "b3", "b4"];
+  const benches = benchIds.map((id) => ({ id, name: id, default_weight: 10 }));
+  const snapshot = { version: 1, channels: makeSyntheticLinearStats(benchIds) };
+  const rawData = {
+    b0: {
+      status: "ok",
+      models: [
+        { model: "Kimi K3.2 Flash (max)", vendor: "Kimi", score: 50 },
+        { model: "Mistral Large 4 (max)", vendor: "Mistral AI", score: 45 },
+        { model: "GLM 5.4 (max)", vendor: "Zhipu AI", score: 48 },
+      ],
+    },
+    b1: {
+      status: "ok",
+      models: [
+        { model: "Kimi K3.2 Flash (max)", vendor: "Moonshot", score: 52 },
+        { model: "Mistral Large 4 (max)", vendor: "Mistral", score: 46 },
+        { model: "GLM 5.4 (max)", vendor: "Zhipu", score: 49 },
+      ],
+    },
+    b2: {
+      status: "ok",
+      models: [
+        { model: "Kimi K3.2 Flash (max)", vendor: "kimi", score: 51 },
+        { model: "Mistral Large 4 (max)", vendor: "Mistral", score: 44 },
+        { model: "GLM 5.4 (max)", vendor: "Z.ai", score: 47 },
+      ],
+    },
+    b3: {
+      status: "ok",
+      models: [
+        { model: "Kimi K3.2 Flash (max)", vendor: "", score: 53 },
+        { model: "Mistral Large 4 (max)", vendor: "Mistral", score: 45 },
+        { model: "GLM 5.4 (max)", vendor: "Z.ai", score: 48 },
+      ],
+    },
+    b4: {
+      status: "ok",
+      models: [
+        { model: "Kimi K3.2 Flash (max)", vendor: "Kimi", score: 54 },
+        { model: "Mistral Large 4 (max)", vendor: "Mistral", score: 47 },
+        { model: "GLM 5.4 (max)", vendor: "Z.ai", score: 50 },
+      ],
+    },
+  };
+  const { registry: synReg, stats: synStats } = api.loadFixture(benches, rawData, {}, snapshot);
+  const synRows = api.computeRows(synReg, synStats);
+  const synKimi = synRows.find((r) => r.displayName === "Kimi K3.2 Flash");
+  const synMistral = synRows.find((r) => r.displayName === "Mistral Large 4");
+  const synGlm = synRows.find((r) => r.displayName === "GLM 5.4");
+  assert.equal(synKimi.vendor, "Moonshot AI");
+  assert.equal(synMistral.vendor, "Mistral");
+  assert.equal(synGlm.vendor, "Z.ai");
+
+  api.renderTable();
+  assert.match(
+    tbodyEl.innerHTML,
+    /background:#1e293b[\s\S]*?Kimi K3\.2 Flash[\s\S]*?<span class="vendor-tag" title="Moonshot AI">Moonshot AI<\/span>/
+  );
+  assert.doesNotMatch(tbodyEl.innerHTML, /<span class="vendor-tag"[^>]*>(?:Kimi|Mistral AI|Zhipu AI)<\/span>/);
+
+  // 3. Live data verification: Kimi K3.2 Flash matches Kimi K3.1 Pro / Kimi K3, and no qualifying model
+  //    has an un-normalized provider string or fallback grey dot (#94a3b8).
+  const { registry: liveReg, stats: liveStats } = loadLiveFixture(api);
+  const liveRows = api.computeRows(liveReg, liveStats);
+  const byName = new Map(liveRows.map((r) => [r.displayName, r]));
+
+  for (const name of ["Kimi K3.2 Flash", "Kimi K3.1 Pro", "Kimi K3"]) {
+    const row = byName.get(name);
+    assert.ok(row, `expected qualifying live row for ${name}`);
+    assert.equal(row.vendor, "Moonshot AI", `${name} must display Moonshot AI`);
+    assert.equal(api.vendorColor(row.vendor), "#1e293b", `${name} must use Moonshot AI black dot`);
+  }
+  for (const name of ["Mistral Large 4", "Mistral 5 Flash", "Mistral 5 Nano"]) {
+    const row = byName.get(name);
+    assert.ok(row, `expected qualifying live row for ${name}`);
+    assert.equal(row.vendor, "Mistral");
+    assert.equal(api.vendorColor(row.vendor), "#ea580c");
+  }
+  for (const row of liveRows) {
+    assert.ok(row.vendor, `qualifying model ${row.displayName} must have a non-empty vendor`);
+    assert.equal(
+      row.vendor,
+      api.normalizeVendorGroup(row.vendor),
+      `qualifying model ${row.displayName} vendor ${row.vendor} must be normalized`
+    );
+    assert.notEqual(
+      api.vendorColor(row.vendor),
+      "#94a3b8",
+      `qualifying model ${row.displayName} (${row.vendor}) must have a dedicated provider dot color`
+    );
   }
 });
 

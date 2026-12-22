@@ -12,6 +12,7 @@ from scripts.common import (
     extract_effort_from_name,
     fetch_json,
     normalize_effort,
+    normalize_vendor_name,
 )
 
 API_URL = "https://api.arenaofbias.icu/api/leaderboard?by=config&audience=curated"
@@ -60,7 +61,7 @@ def fetch() -> list[dict]:
             continue
         if _is_gray_release(raw_key, raw_model, display_name):
             continue
-        vendor = row.get("vendor") or ""
+        vendor = normalize_vendor_name(row.get("vendor"))
         extra = {
             "games": row.get("games"),
             "winRate": row.get("winRate"),

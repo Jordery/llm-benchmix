@@ -24,6 +24,7 @@ from scripts.common import (
     fetch_json,
     iter_rsc_arrays,
     normalize_effort,
+    normalize_vendor_name,
 )
 
 PAGE_URL = "https://arena.ai/leaderboard/agent"
@@ -34,33 +35,9 @@ HF_ROWS_URL = (
 )
 PREVIOUS_PATH = os.path.join(DATA_DIR, "agent_arena.json")
 
-_ORG_LABELS = {
-    "anthropic": "Anthropic",
-    "openai": "OpenAI",
-    "google": "Google",
-    "deepseek": "DeepSeek",
-    "alibaba": "Alibaba",
-    "moonshot": "Moonshot AI",
-    "zai": "Z.ai",
-    "minimax": "MiniMax",
-    "meta": "Meta",
-    "mistral": "Mistral AI",
-    "xai": "xAI",
-    "tencent": "Tencent",
-    "xiaomi": "Xiaomi",
-    "amazon": "Amazon",
-    "nvidia": "NVIDIA",
-    "thinky": "Thinking Machines Lab",
-    "upstage": "Upstage",
-    "stepfun": "StepFun",
-    "reflection": "Reflection",
-    "synlan": "Synlan",
-}
-
 
 def _org_label(value: str) -> str:
-    raw = (value or "").strip()
-    return _ORG_LABELS.get(raw.lower(), raw)
+    return normalize_vendor_name(value)
 
 
 def _fetch_arena_html() -> str:
@@ -150,7 +127,7 @@ def _parse_arena_payload(text: str) -> list[dict]:
         }
         out.append({
             "model": base,
-            "vendor": orgs.get(key) or "",
+            "vendor": _org_label(orgs.get(key) or ""),
             "score": round(float(score), 2),
             "rank": entry.get("rank"),
             "extra": extra,
