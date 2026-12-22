@@ -328,13 +328,13 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
   );
   assert.deepEqual(api.PRESETS.recommended.weights, {
     terminal_bench_41: 10,
-    frontiercode_2_0: 10,
+    frontiercode_2_0: 5,
     swesweep: 10,
     modeldial_coding: 5,
     hle_diamond: 10,
     terminal_bench_science_01: 10,
     zhizhi: 15,
-    octathlon: 15,
+    octathlon: 20,
     agent_arena: 10,
     arenaofbias_curated: 5,
   });
@@ -434,7 +434,7 @@ test("Finalized 5 weight presets sum to 100 within 0..30, default to 综合推�
   assert.ok(appSrc.includes(expectedPhrase), "assets/app.js must include new methodology copy");
   assert.ok(htmlSrc.includes(expectedPhrase), "index.html must include new methodology copy");
   assert.ok(readmeSrc.includes(expectedPhrase), "README.md must include new methodology copy");
-  assert.ok(htmlSrc.includes("assets/app.js?v=28"), "index.html must bump app.js cache query");
+  assert.ok(htmlSrc.includes("assets/app.js?v=29"), "index.html must bump app.js cache query");
   assert.ok(htmlSrc.includes("assets/style.css?v=20"), "index.html must bump style.css cache query");
   assert.ok(htmlSrc.includes("经验混合权重"), "index.html must describe 75%/25% honestly as 经验混合权重");
   assert.ok(readmeSrc.includes("经验混合权重"), "README.md must describe 75%/25% honestly as 经验混合权重");
@@ -1032,18 +1032,20 @@ test("Shared-benchmark primary tier selection on live data (eliminates Simpson's
   }
 
   // Genuine effort inversions respected (never hardcoding max):
-  // GPT-6.2 Astra -> xhigh under recommended/coding/equal in both modes (and balanced in zscore).
+  // GPT-6.2 Astra -> xhigh under coding/equal in both modes, recommended/balanced in zscore;
+  // under recommended in minmax (octathlon 20 / frontiercode 5) and science in both modes it adapts to max.
   for (const method of ["zscore", "minmax"]) {
-    for (const profile of ["recommended", "coding", "equal"]) {
+    for (const profile of ["coding", "equal"]) {
       assert.equal(
         winnerFor(profile, method, "GPT-6.2 Astra").winningEffort,
         "xhigh",
         `GPT-6.2 Astra should respect genuine xhigh > max inversion (${method}/${profile})`
       );
     }
-    // Under heavy science/reasoning weights, GPT-6.2 Astra adapts to max where max leads on HLE-D.
     assert.equal(winnerFor("science", method, "GPT-6.2 Astra").winningEffort, "max");
   }
+  assert.equal(winnerFor("recommended", "zscore", "GPT-6.2 Astra").winningEffort, "xhigh");
+  assert.equal(winnerFor("recommended", "minmax", "GPT-6.2 Astra").winningEffort, "max");
   assert.equal(winnerFor("balanced", "zscore", "GPT-6.2 Astra").winningEffort, "xhigh");
 
   // Claude Fable 5.1 -> xhigh under recommended/balanced/coding/equal in both modes; adapts to max under science.
@@ -1060,7 +1062,7 @@ test("Shared-benchmark primary tier selection on live data (eliminates Simpson's
 
   // Grok 4.7 adapts primary tier dynamically with active weights in both Z-Score and Min-Max.
   for (const method of ["zscore", "minmax"]) {
-    assert.equal(winnerFor("recommended", method, "Grok 4.7").winningEffort, "xhigh");
+    assert.equal(winnerFor("recommended", method, "Grok 4.7").winningEffort, method === "minmax" ? "high" : "xhigh");
     assert.equal(winnerFor("balanced", method, "Grok 4.7").winningEffort, "xhigh");
     assert.equal(winnerFor("science", method, "Grok 4.7").winningEffort, "xhigh");
     assert.equal(winnerFor("coding", method, "Grok 4.7").winningEffort, "high");
@@ -2155,6 +2157,8 @@ test("Layer 2 hover tooltip exposes exact active-mode equivalent raw value (GPT-
 
   for (const method of ["zscore", "minmax"]) {
     api.applyDefaultState();
+    // Preserve previous recommended weights so GPT-6.2 Astra keeps xhigh as primary tier in Min-Max.
+    Object.assign(state.weights, { frontiercode_2_0: 10, octathlon: 15 });
     state.method = method;
     const rows = api.computeRows(registry, stats);
     const byName = new Map(rows.map((r) => [r.displayName, r]));
