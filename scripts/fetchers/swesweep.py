@@ -24,6 +24,7 @@ from scripts.common import (
     find_table_near_text,
     normalize_effort,
     normalize_vendor_effort,
+    normalize_vendor_name,
     to_float,
 )
 
@@ -34,7 +35,7 @@ _SLUG_EFFORT_RE = re.compile(r"-(minimal|low|medium|high|xhigh|max)/?$")
 # 厂商名列表，按词数从多到少排列，保证优先匹配 "Moonshot AI" 这种两个词的
 _VENDOR_SUFFIXES = [
     "Moonshot AI", "Zhipu AI", "Mistral AI",
-    "OpenAI", "Anthropic", "Google", "DeepSeek", "MiniMax", "xAI", "Meta", "Alibaba", "Amazon",
+    "OpenAI", "Anthropic", "Google", "DeepSeek", "MiniMax", "xAI", "Meta", "Alibaba", "Amazon", "Z.ai",
 ]
 
 # 这个站对 OpenAI / Anthropic 模型只用代号（不带 "GPT-"/"Claude" 前缀），
@@ -116,6 +117,7 @@ def fetch() -> list[dict]:
         if score is None:
             continue
         model_part, vendor = _split_vendor(row[model_i])
+        vendor = normalize_vendor_name(vendor)
         model_name = _canonicalize(model_part, vendor)
         base, effort = extract_effort_from_name(model_name)
         if not effort:

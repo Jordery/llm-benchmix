@@ -373,7 +373,7 @@ def parse_aa_evaluation_rows(models_raw: list, bench_key: str) -> list[dict]:
             extra["effort"] = effort
         out.append({
             "model": base,
-            "vendor": _aa_label(m.get("creator")),
+            "vendor": normalize_vendor_name(_aa_label(m.get("creator"))),
             "score": float(score),
             "rank": None,
             "extra": extra,
@@ -669,6 +669,60 @@ def canonicalize_model_name(name: str, vendor: str = "") -> str:
     return compact
 
 
+# --- 跨榜单厂商/提供方名规范化 ---
+VENDOR_ALIASES = {
+    "anthropic": "Anthropic",
+    "openai": "OpenAI",
+    "google": "Google",
+    "deepseek": "DeepSeek",
+    "alibaba": "Alibaba",
+    "kimi": "Moonshot AI",
+    "moonshot": "Moonshot AI",
+    "moonshot ai": "Moonshot AI",
+    "moonshotai": "Moonshot AI",
+    "z.ai": "Z.ai",
+    "zai": "Z.ai",
+    "zhipu": "Z.ai",
+    "zhipu ai": "Z.ai",
+    "zhipuai": "Z.ai",
+    "minimax": "MiniMax",
+    "meta": "Meta",
+    "mistral": "Mistral",
+    "mistral ai": "Mistral",
+    "xai": "xAI",
+    "spacexai": "xAI",
+    "spacex ai": "xAI",
+    "tencent": "Tencent",
+    "xiaomi": "Xiaomi",
+    "amazon": "Amazon",
+    "nvidia": "NVIDIA",
+    "thinky": "Thinking Machines Lab",
+    "thinking machines": "Thinking Machines Lab",
+    "thinking machines lab": "Thinking Machines Lab",
+    "upstage": "Upstage",
+    "stepfun": "StepFun",
+    "reflection": "Reflection",
+    "reflection ai": "Reflection",
+    "inclusionai": "InclusionAI",
+    "inclusion ai": "InclusionAI",
+    "bytedance": "ByteDance",
+    "bytedance seed": "ByteDance",
+    "meituan": "Meituan",
+    "longcat": "Meituan",
+    "xiaohongshu": "Xiaohongshu",
+    "rednote hilab": "Xiaohongshu",
+    "baidu": "Baidu",
+    "synlan": "Synlan",
+}
+
+
+def normalize_vendor_name(vendor: str | None) -> str:
+    raw = re.sub(r"\s+", " ", str(vendor or "")).strip()
+    if not raw:
+        return ""
+    return VENDOR_ALIASES.get(raw.lower(), raw)
+
+
 def normalize_model_row(row: dict) -> dict:
     extra = dict(row.get("extra") or {})
     raw_name = row.get("model") or ""
@@ -676,7 +730,7 @@ def normalize_model_row(row: dict) -> dict:
     name_wo_effort, parsed_effort = extract_effort_from_name(raw_name)
     if not effort:
         effort = parsed_effort
-    vendor = row.get("vendor") or ""
+    vendor = normalize_vendor_name(row.get("vendor"))
     canonical_model = canonicalize_model_name(name_wo_effort, vendor)
     effort = normalize_vendor_effort(canonical_model, effort)
     if effort:

@@ -10,7 +10,7 @@ Harbor 的 metrics.accuracy 已经是百分制（例如 Inkling Small = 0.91）�
 """
 from __future__ import annotations
 
-from scripts.common import fetch_json_post, normalize_effort, to_float
+from scripts.common import fetch_json_post, normalize_effort, normalize_vendor_name, to_float
 
 API_URL = "https://api.harborframework.com/functions/v1/leaderboard-read"
 PACKAGE = "terminal-bench/terminal-bench"
@@ -56,7 +56,7 @@ def fetch() -> list[dict]:
         metrics = row.get("metrics") or row
         name = _label(_pick(meta, "model_display", "model", "model_name", "name", "modelName"))
         agent = _label(_pick(meta, "agent_display", "agent", "agent_name", "harness"))
-        vendor = _label(_pick(meta, "model_org", "org", "vendor"))
+        vendor = normalize_vendor_name(_label(_pick(meta, "model_org", "org", "vendor")))
         effort = normalize_effort(_pick(meta, "reasoning_effort", "effort", "reasoningEffort"))
         # Harbor's JSON schema marks reasoning_effort as a required non-null string and uses
         # "none" as the sentinel when no reasoning_effort parameter was passed (not non-reasoning).

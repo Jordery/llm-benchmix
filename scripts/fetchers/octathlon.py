@@ -1,5 +1,5 @@
 """AI 十项全能挑战赛（octathlon.wendystars.com）抓取脚本。"""
-from scripts.common import fetch_json, normalize_effort
+from scripts.common import fetch_json, normalize_effort, normalize_vendor_name
 
 MODELS_URL = "https://octathlon.wendystars.com/decathlon/data/models.json"
 SCORES_URL = "https://octathlon.wendystars.com/decathlon/data/scores.json"
@@ -30,7 +30,7 @@ def fetch() -> list[dict]:
             extra["effort"] = effort
         out.append({
             "model": info.get("name", model_id),
-            "vendor": info.get("vendor", ""),
+            "vendor": normalize_vendor_name(info.get("vendor")),
             "score": float(total),
             "rank": s.get("rank"),
             "extra": extra,
