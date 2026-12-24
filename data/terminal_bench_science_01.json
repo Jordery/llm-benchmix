@@ -2,7 +2,7 @@
   "id": "terminal_bench_science_01",
   "name": "Terminal-Bench-Science 0.1",
   "source_url": "https://snorkel.ai/leaderboard/terminal-bench-science/",
-  "fetched_at": "2026-12-23T00:15:41Z",
+  "fetched_at": "2026-12-24T00:04:31Z",
   "status": "ok",
   "models": [
     {
@@ -1786,7 +1786,8 @@
       "score": 0.48,
       "rank": 180,
       "extra": {
-        "benchmark": "terminal_bench_science"
+        "benchmark": "terminal_bench_science",
+        "effort": "max"
       }
     },
     {

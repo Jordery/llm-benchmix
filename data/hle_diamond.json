@@ -2,7 +2,7 @@
   "id": "hle_diamond",
   "name": "HLE-Diamond",
   "source_url": "https://lastexam.ai/blog/hle-diamond",
-  "fetched_at": "2026-12-23T00:15:41Z",
+  "fetched_at": "2026-12-24T00:04:31Z",
   "status": "ok",
   "models": [
     {
@@ -1762,7 +1762,8 @@
       "score": 12.8,
       "rank": 178,
       "extra": {
-        "benchmark": "hle_diamond"
+        "benchmark": "hle_diamond",
+        "effort": "max"
       }
     },
     {

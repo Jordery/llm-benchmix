@@ -2,7 +2,7 @@
   "id": "frontiercode_2_0",
   "name": "FrontierCode-AA 2.0",
   "source_url": "https://artificialanalysis.ai/evaluations/frontiercode-2-0",
-  "fetched_at": "2026-12-23T00:15:40Z",
+  "fetched_at": "2026-12-24T00:04:30Z",
   "status": "ok",
   "models": [
     {
@@ -1764,7 +1764,8 @@
       "score": 5.08,
       "rank": 178,
       "extra": {
-        "benchmark": "frontiercode_2_0"
+        "benchmark": "frontiercode_2_0",
+        "effort": "max"
       }
     },
     {
