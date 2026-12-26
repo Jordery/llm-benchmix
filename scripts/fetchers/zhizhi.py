@@ -1,6 +1,6 @@
 """致知（llm2014 智力长期追踪）抓取脚本 —— 保留 Agentic 与推理双路真实成绩。
 
-- 「Agentic」：读 docs/data/code_v3/ 最新月 CSV，字母档位量化 + 两向加性难度校正
+- 「Agentic」：读 docs/data/code_v3/ 最新月 JSON（若缺失则回退 CSV），字母档位量化 + 两向加性难度校正
   （min_observed = 3，防止"跳过难任务"刷分），映射到 Perfect=100 的百分制。
 - 「推理」：读 docs/data/logic/ 最新月 CSV 的「中位分数」列（0~100 分制），过滤 low 档位。
 - 严格按 (canonical_model, effort) 独立保留两张表的真实推理档位，绝不跨档位混拼
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 from datetime import datetime, timezone
 
@@ -48,6 +49,7 @@ GRADE_SCORE = {
 _GRADE_SCORE_LOWER = {k.lower(): v for k, v in GRADE_SCORE.items()}
 _MISSING_PREFIX_RE = re.compile(r"^(?:skip|pending)(?:\b|\s|\(|$)", re.IGNORECASE)
 _ZERO_PREFIX_RE = re.compile(r"^(?:failed|timeout)(?:\b|\s|\(|$)", re.IGNORECASE)
+_AGENTIC_META_COLUMNS = {"model", "scaffold", "think", "unprompted"}
 
 
 def _canonical_model_and_effort(raw_name: str, aliases: dict[str, str] | None = None) -> tuple[str, str | None, tuple[str, str]]:
@@ -61,26 +63,33 @@ def _canonical_model_and_effort(raw_name: str, aliases: dict[str, str] | None = 
     return canonical, effort, key
 
 
-def _try_month(base_url: str, year: int, month: int):
-    url = f"{base_url}{year:04d}-{month:02d}.csv"
+def _try_month(base_url: str, year: int, month: int, ext: str = "csv") -> str | None:
+    url = f"{base_url}{year:04d}-{month:02d}.{ext}"
     try:
         return http_get(url).text
     except Exception:  # noqa: BLE001
         return None
 
 
-def _fetch_latest_csv(base_url: str) -> str:
+def _fetch_latest_file(base_url: str, exts: tuple[str, ...] = ("csv",)) -> tuple[str, str]:
     now = datetime.now(timezone.utc)
     year, month = now.year, now.month
     for _ in range(6):
-        text = _try_month(base_url, year, month)
-        if text:
-            return text
+        for ext in exts:
+            text = _try_month(base_url, year, month, ext=ext)
+            if text:
+                return ext, text
         month -= 1
         if month == 0:
             month = 12
             year -= 1
-    raise RuntimeError(f"没能在最近 6 个月内找到 {base_url} 下的 CSV 文件")
+    exts_label = " / ".join(f".{ext}" for ext in exts)
+    raise RuntimeError(f"没能在最近 6 个月内找到 {base_url} 下的 {exts_label} 文件")
+
+
+def _fetch_latest_csv(base_url: str) -> str:
+    _, text = _fetch_latest_file(base_url, ("csv",))
+    return text
 
 
 def _parse_agentic_cell(raw: str | None) -> float | None:
@@ -173,28 +182,20 @@ def parse_logic_csv(text: str, aliases: dict[str, str] | None = None) -> dict[tu
     return out
 
 
-def parse_agentic_csv(text: str, aliases: dict[str, str] | None = None, min_observed: int = 3) -> dict[tuple[str, str], dict]:
+def _parse_agentic_json_cell(cell) -> float | None:
+    if isinstance(cell, dict):
+        return _parse_agentic_cell(cell.get("grade"))
+    return _parse_agentic_cell(cell)
+
+
+def _score_agentic_matrix(
+    models: list[str],
+    matrix: list[list[float | None]],
+    total_tasks: int,
+    aliases: dict[str, str] | None = None,
+    min_observed: int = 3,
+) -> dict[tuple[str, str], dict]:
     alias_map = aliases if aliases is not None else load_alias_map()
-    reader = csv.reader(io.StringIO(text))
-    rows = [r for r in reader if r]
-    if len(rows) < 2:
-        return {}
-    header = rows[0]
-    try:
-        scaffold_idx = header.index("Scaffold")
-    except ValueError:
-        scaffold_idx = len(header) - 2
-    task_cols = list(range(1, scaffold_idx))
-    total_tasks = len(task_cols)
-
-    models = []
-    matrix = []
-    for row in rows[1:]:
-        if not row or not row[0].strip():
-            continue
-        models.append(row[0].strip())
-        matrix.append([_parse_agentic_cell(row[i]) if i < len(row) else None for i in task_cols])
-
     raw_scores = _two_way_additive(matrix, min_observed=min_observed)
 
     out: dict[tuple[str, str], dict] = {}
@@ -215,12 +216,85 @@ def parse_agentic_csv(text: str, aliases: dict[str, str] | None = None, min_obse
     return out
 
 
+def parse_agentic_json(
+    payload: dict | str | bytes | bytearray,
+    aliases: dict[str, str] | None = None,
+    min_observed: int = 3,
+) -> dict[tuple[str, str], dict]:
+    data = json.loads(payload) if isinstance(payload, (str, bytes, bytearray)) else payload
+    if not data:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError(f"Agentic JSON payload must be a dict, got {type(data).__name__}")
+    columns = data.get("columns")
+    rows = data.get("rows")
+    if not isinstance(columns, dict) or not isinstance(rows, list) or not rows:
+        return {}
+    task_cols = [k for k in columns if str(k).lower() not in _AGENTIC_META_COLUMNS]
+    if not task_cols:
+        return {}
+
+    models = []
+    matrix = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        cells = row.get("cells")
+        if not isinstance(cells, dict):
+            continue
+        model = str(cells.get("model") or "").strip()
+        if not model:
+            continue
+        models.append(model)
+        matrix.append([_parse_agentic_json_cell(cells.get(col)) for col in task_cols])
+
+    return _score_agentic_matrix(
+        models,
+        matrix,
+        total_tasks=len(task_cols),
+        aliases=aliases,
+        min_observed=min_observed,
+    )
+
+
+def parse_agentic_csv(text: str, aliases: dict[str, str] | None = None, min_observed: int = 3) -> dict[tuple[str, str], dict]:
+    reader = csv.reader(io.StringIO(text))
+    rows = [r for r in reader if r]
+    if len(rows) < 2:
+        return {}
+    header = rows[0]
+    try:
+        scaffold_idx = header.index("Scaffold")
+    except ValueError:
+        scaffold_idx = len(header) - 2
+    task_cols = list(range(1, scaffold_idx))
+
+    models = []
+    matrix = []
+    for row in rows[1:]:
+        if not row or not row[0].strip():
+            continue
+        models.append(row[0].strip())
+        matrix.append([_parse_agentic_cell(row[i]) if i < len(row) else None for i in task_cols])
+
+    return _score_agentic_matrix(
+        models,
+        matrix,
+        total_tasks=len(task_cols),
+        aliases=aliases,
+        min_observed=min_observed,
+    )
+
+
 def _fetch_logic_scores() -> dict[tuple[str, str], dict]:
     return parse_logic_csv(_fetch_latest_csv(LOGIC_BASE))
 
 
 def _fetch_agentic_scores() -> dict[tuple[str, str], dict]:
-    return parse_agentic_csv(_fetch_latest_csv(AGENTIC_BASE))
+    ext, text = _fetch_latest_file(AGENTIC_BASE, ("json", "csv"))
+    if ext == "json":
+        return parse_agentic_json(text)
+    return parse_agentic_csv(text)
 
 
 def merge_subchannel_rows(

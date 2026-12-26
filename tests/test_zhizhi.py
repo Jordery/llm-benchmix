@@ -1,12 +1,20 @@
 import json
 import os
 import unittest
+from datetime import datetime, timezone
+from unittest.mock import MagicMock, patch
 
+import requests
+
+from scripts.fetchers import zhizhi
 from scripts.fetchers.zhizhi import (
+    AGENTIC_BASE,
+    _fetch_agentic_scores,
     _parse_agentic_cell,
     _two_way_additive,
     merge_subchannel_rows,
     parse_agentic_csv,
+    parse_agentic_json,
     parse_logic_csv,
 )
 
@@ -187,6 +195,331 @@ class TestZhizhiFetcher(unittest.TestCase):
                 self.assertAlmostEqual(m["score"], a, delta=0.02)
             else:
                 self.assertAlmostEqual(m["score"], l, delta=0.02)
+
+    def test_parse_agentic_json_mixed_cells_and_string_or_dict_input(self):
+        payload = {
+            "schemaVersion": 2,
+            "defaultLocale": "zh-CN",
+            "columns": {
+                "model": "Model",
+                "H": "Simple Model(H)",
+                "J": "Animation(J)",
+                "K": "Data Process(K)",
+                "L": "Metal(L)",
+                "unprompted": "Unprompted",
+                "scaffold": "Scaffold",
+                "think": "Think",
+            },
+            "rows": [
+                {
+                    "cells": {
+                        "model": "Opus 5.5 (max)",
+                        "H": {"minus": 0, "grade": "Perfect", "cost": "10.00", "duration": 50.0},
+                        "J": {"minus": 4, "grade": "A+", "cost": "12.00", "duration": 80.0},
+                        "K": "Pass",
+                        "L": "Skip",
+                        "unprompted": "2",
+                        "scaffold": "Claude Code",
+                        "think": "1",
+                    },
+                    "insights": {},
+                },
+                {
+                    "cells": {
+                        "model": "MiniMax-M4 (max)",
+                        "H": {"minus": 6, "grade": "A", "cost": "3.00", "duration": 60.0},
+                        "J": {"grade": "Failed", "duration": 100.0},
+                        "K": "Timeout",
+                        "L": None,
+                        "unprompted": "0",
+                        "scaffold": "Claude Code",
+                        "think": "1",
+                    }
+                },
+                {
+                    "cells": {
+                        "model": "GLM-5.3-Flash (max)",
+                        "H": {"grade": "B", "minus": 10},
+                        "J": {"grade": None},
+                        "K": {},
+                        "L": "Pending",
+                        "unprompted": "1",
+                        "scaffold": "Claude Code",
+                        "think": "1",
+                    }
+                },
+                {
+                    "cells": {
+                        "model": "Qwen4-Max (xhigh)",
+                        "H": "Failed",
+                        "J": "Pass",
+                        "K": "",
+                        "L": {"grade": "B+", "minus": 8},
+                        "unprompted": "3",
+                        "scaffold": "Claude Code",
+                        "think": "1",
+                    }
+                },
+            ],
+        }
+        aliases = {
+            "opus55": "Claude Opus 5.5",
+            "minimaxm4": "MiniMax M4",
+            "glm53flash": "GLM 5.3 Flash",
+            "qwen4max": "Qwen4 Max",
+        }
+        from_dict = parse_agentic_json(payload, aliases=aliases, min_observed=3)
+        from_str = parse_agentic_json(json.dumps(payload), aliases=aliases, min_observed=3)
+        self.assertEqual(from_dict, from_str)
+
+        # unprompted/model/scaffold/think are excluded -> 4 task columns (H, J, K, L).
+        self.assertIn(("claudeopus55", "max"), from_dict)
+        self.assertEqual(from_dict[("claudeopus55", "max")]["observed"], 3)
+        self.assertEqual(from_dict[("claudeopus55", "max")]["total_tasks"], 4)
+
+        self.assertIn(("minimaxm4", "max"), from_dict)
+        self.assertEqual(from_dict[("minimaxm4", "max")]["observed"], 3)
+        self.assertEqual(from_dict[("minimaxm4", "max")]["total_tasks"], 4)
+
+        self.assertIn(("qwen4max", "xhigh"), from_dict)
+        self.assertEqual(from_dict[("qwen4max", "xhigh")]["observed"], 3)
+
+        # GLM-5.3-Flash has only 1 observed task ({"grade": None}, {}, "Pending" all missing).
+        self.assertNotIn(("glm53flash", "max"), from_dict)
+
+        # Merge contract unchanged.
+        merged = merge_subchannel_rows(
+            parse_logic_csv("模型,极限分数,中位分数\nMiniMax-M4 (max),50.0,45.08", aliases=aliases),
+            from_dict,
+        )
+        mm = next(r for r in merged if r["model"] == "MiniMax M4")
+        self.assertEqual(set(mm["extra"].keys()), {"agentic", "logic", "observed", "total_tasks", "effort"})
+        self.assertEqual(mm["extra"]["observed"], 3)
+        self.assertEqual(mm["extra"]["total_tasks"], 4)
+        self.assertEqual(mm["extra"]["effort"], "max")
+        self.assertAlmostEqual(mm["extra"]["logic"], 45.08, places=2)
+        self.assertAlmostEqual(mm["score"], round(0.6 * mm["extra"]["agentic"] + 0.4 * 45.08, 2), delta=0.02)
+
+    def test_parse_agentic_json_matches_equivalent_csv(self):
+        csv_text = "\n".join([
+            "Model,H,J,K,L,Scaffold,Think",
+            "Opus 5.5 (max),Perfect($1),4/A+($2),Pass,Skip,Claude Code,Yes",
+            "GPT-6 Astra (max),6/A($1),8/B+($2),Failed(5/9),Pending,Codex,Yes",
+            "MiniMax-M4 (max),10/B($1),Timeout(60),14/C+($3),Skip,Claude Code,Yes",
+        ])
+        json_payload = {
+            "schemaVersion": 2,
+            "defaultLocale": "zh-CN",
+            "columns": {
+                "model": "Model",
+                "H": "Simple Model(H)",
+                "J": "Animation(J)",
+                "K": "Data Process(K)",
+                "L": "Metal(L)",
+                "scaffold": "Scaffold",
+                "think": "Think",
+            },
+            "rows": [
+                {"cells": {"model": "Opus 5.5 (max)", "H": {"grade": "Perfect"}, "J": {"minus": 4, "grade": "A+"}, "K": "Pass", "L": "Skip", "scaffold": "Claude Code", "think": "1"}},
+                {"cells": {"model": "GPT-6 Astra (max)", "H": {"minus": 6, "grade": "A"}, "J": {"minus": 8, "grade": "B+"}, "K": {"grade": "Failed"}, "L": "Pending", "scaffold": "Codex", "think": "1"}},
+                {"cells": {"model": "MiniMax-M4 (max)", "H": {"minus": 10, "grade": "B"}, "J": {"grade": "Timeout"}, "K": {"minus": 14, "grade": "C+"}, "L": "Skip", "scaffold": "Claude Code", "think": "1"}},
+            ],
+        }
+        aliases = {"opus55": "Claude Opus 5.5", "gpt6astra": "GPT-6 Astra", "minimaxm4": "MiniMax M4"}
+        from_csv = parse_agentic_csv(csv_text, aliases=aliases, min_observed=3)
+        from_json = parse_agentic_json(json_payload, aliases=aliases, min_observed=3)
+        self.assertEqual(set(from_csv.keys()), set(from_json.keys()))
+        for key in from_csv:
+            self.assertEqual(from_csv[key]["model"], from_json[key]["model"])
+            self.assertEqual(from_csv[key]["effort"], from_json[key]["effort"])
+            self.assertEqual(from_csv[key]["observed"], from_json[key]["observed"])
+            self.assertEqual(from_csv[key]["total_tasks"], from_json[key]["total_tasks"])
+            self.assertAlmostEqual(from_csv[key]["score"], from_json[key]["score"], places=9)
+
+    def test_parse_agentic_json_dual_scaffold_selects_higher_score(self):
+        payload = {
+            "schemaVersion": 2,
+            "defaultLocale": "zh-CN",
+            "columns": {
+                "model": "Model",
+                "H": "Simple Model(H)",
+                "J": "Animation(J)",
+                "K": "Data Process(K)",
+                "L": "Metal(L)",
+                "M": "Science(M)",
+                "N": "Rust App(N)",
+                "O": "Debug(O)",
+                "P": "Layout(P)",
+                "Q": "Optimization(Q)",
+                "scaffold": "Scaffold",
+                "think": "Think",
+            },
+            "rows": [
+                {
+                    "cells": {
+                        "model": "Kimi-K3.2-Flash (max)",
+                        "H": {"minus": 5, "grade": "B+"},
+                        "J": {"minus": 15, "grade": "B"},
+                        "K": {"minus": 13, "grade": "B"},
+                        "L": "Skip",
+                        "M": {"minus": 15, "grade": "B"},
+                        "N": "Skip",
+                        "O": {"minus": 30, "grade": "D"},
+                        "P": {"minus": 34, "grade": "D"},
+                        "Q": {"grade": "C+"},
+                        "scaffold": "Kimi Code",
+                        "think": "1",
+                    }
+                },
+                {
+                    "cells": {
+                        "model": "Kimi-K3.2-Flash (max)",
+                        "H": {"minus": 4, "grade": "A"},
+                        "J": {"minus": 6, "grade": "A+"},
+                        "K": {"minus": 8, "grade": "B+"},
+                        "L": "Skip",
+                        "M": {"minus": 9, "grade": "A"},
+                        "N": "Skip",
+                        "O": {"minus": 10, "grade": "B+"},
+                        "P": "Skip",
+                        "Q": {"grade": "A"},
+                        "scaffold": "Claude Code",
+                        "think": "1",
+                    }
+                },
+                {
+                    "cells": {
+                        "model": "Opus 5.5 (max)",
+                        "H": {"grade": "Perfect"},
+                        "J": {"grade": "A+"},
+                        "K": {"grade": "A+"},
+                        "L": {"grade": "A"},
+                        "M": {"grade": "A+"},
+                        "N": "Skip",
+                        "O": {"grade": "A+"},
+                        "P": "Skip",
+                        "Q": "Pass",
+                        "scaffold": "Claude Code",
+                        "think": "1",
+                    }
+                },
+            ],
+        }
+        aliases = {"opus55": "Claude Opus 5.5"}
+        parsed = parse_agentic_json(payload, aliases=aliases, min_observed=3)
+        self.assertEqual(len(parsed), 2)
+        kimi = parsed[("kimik32flash", "max")]
+        self.assertEqual(kimi["model"], "Kimi K3.2 Flash")
+        self.assertEqual(kimi["effort"], "max")
+        # Claude Code row has 6 observed tasks and much higher grades than Kimi Code's 7 tasks.
+        self.assertEqual(kimi["observed"], 6)
+        self.assertEqual(kimi["total_tasks"], 9)
+
+        # Score must strictly exceed what Kimi Code alone would produce.
+        kimi_code_only = dict(payload, rows=[payload["rows"][0], payload["rows"][2]])
+        lower = parse_agentic_json(kimi_code_only, aliases=aliases, min_observed=3)[("kimik32flash", "max")]
+        self.assertGreater(kimi["score"], lower["score"])
+
+    def test_parse_agentic_json_edge_cases(self):
+        self.assertEqual(parse_agentic_json({}), {})
+        self.assertEqual(parse_agentic_json({"columns": {}, "rows": []}), {})
+        self.assertEqual(parse_agentic_json({"columns": {"model": "Model"}, "rows": [{"cells": {"model": "A"}}]}), {})
+        with self.assertRaises(ValueError):
+            parse_agentic_json(["not", "a", "dict"])
+
+    def test_fetch_agentic_scores_prefers_json_and_falls_back_to_csv(self):
+        sample_json = json.dumps({
+            "schemaVersion": 2,
+            "columns": {"model": "Model", "H": "H", "J": "J", "K": "K", "scaffold": "Scaffold", "think": "Think"},
+            "rows": [
+                {"cells": {"model": "Opus 5.5 (max)", "H": {"grade": "A"}, "J": {"grade": "A+"}, "K": "Pass", "scaffold": "Claude Code", "think": "1"}},
+            ],
+        })
+        sample_csv = "\n".join([
+            "Model,H,J,K,Scaffold,Think",
+            "Opus 5.5 (max),6/A($1),4/A+($2),Pass,Claude Code,Yes",
+        ])
+
+        def _resp(text: str):
+            r = MagicMock()
+            r.text = text
+            return r
+
+        def _not_found(url: str):
+            err_resp = MagicMock()
+            err_resp.status_code = 404
+            raise requests.HTTPError(f"404 Not Found: {url}", response=err_resp)
+
+        fixed_now = datetime(2026, 12, 26, 12, 0, 0, tzinfo=timezone.utc)
+
+        # Case 1: .json exists -> uses JSON and never fetches .csv.
+        requested = []
+
+        def fake_get_json(url: str):
+            requested.append(url)
+            if url == f"{AGENTIC_BASE}2026-12.json":
+                return _resp(sample_json)
+            _not_found(url)
+
+        with patch.object(zhizhi, "datetime") as mock_dt, patch.object(zhizhi, "http_get", side_effect=fake_get_json):
+            mock_dt.now.return_value = fixed_now
+            res = _fetch_agentic_scores()
+        self.assertEqual(requested, [f"{AGENTIC_BASE}2026-12.json"])
+        self.assertIn(("claudeopus55", "max"), res)
+
+        # Case 2: 2026-12.json returns 404 -> falls back to 2026-12.csv before checking 2026-11.
+        requested = []
+
+        def fake_get_csv_fallback(url: str):
+            requested.append(url)
+            if url == f"{AGENTIC_BASE}2026-12.csv":
+                return _resp(sample_csv)
+            _not_found(url)
+
+        with patch.object(zhizhi, "datetime") as mock_dt, patch.object(zhizhi, "http_get", side_effect=fake_get_csv_fallback):
+            mock_dt.now.return_value = fixed_now
+            res = _fetch_agentic_scores()
+        self.assertEqual(requested, [f"{AGENTIC_BASE}2026-12.json", f"{AGENTIC_BASE}2026-12.csv"])
+        self.assertIn(("claudeopus55", "max"), res)
+
+        # Case 3: both 2026-12.json and 2026-12.csv return 404 -> advances to 2026-11.json.
+        requested = []
+
+        def fake_get_prev_month(url: str):
+            requested.append(url)
+            if url == f"{AGENTIC_BASE}2026-11.json":
+                return _resp(sample_json)
+            _not_found(url)
+
+        with patch.object(zhizhi, "datetime") as mock_dt, patch.object(zhizhi, "http_get", side_effect=fake_get_prev_month):
+            mock_dt.now.return_value = fixed_now
+            res = _fetch_agentic_scores()
+        self.assertEqual(
+            requested,
+            [
+                f"{AGENTIC_BASE}2026-12.json",
+                f"{AGENTIC_BASE}2026-12.csv",
+                f"{AGENTIC_BASE}2026-11.json",
+            ],
+        )
+        self.assertIn(("claudeopus55", "max"), res)
+
+        # Case 4: all 6 months missing for both .json and .csv -> raises RuntimeError.
+        requested = []
+
+        def fake_get_all_404(url: str):
+            requested.append(url)
+            _not_found(url)
+
+        with patch.object(zhizhi, "datetime") as mock_dt, patch.object(zhizhi, "http_get", side_effect=fake_get_all_404):
+            mock_dt.now.return_value = fixed_now
+            with self.assertRaises(RuntimeError):
+                _fetch_agentic_scores()
+        self.assertEqual(len(requested), 12)
+        self.assertEqual(requested[0], f"{AGENTIC_BASE}2026-12.json")
+        self.assertEqual(requested[1], f"{AGENTIC_BASE}2026-12.csv")
+        self.assertEqual(requested[-2], f"{AGENTIC_BASE}2026-07.json")
+        self.assertEqual(requested[-1], f"{AGENTIC_BASE}2026-07.csv")
 
 
 if __name__ == "__main__":
