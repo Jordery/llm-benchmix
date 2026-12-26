@@ -2,8 +2,8 @@
   "id": "zhizhi",
   "name": "致知｜llm2014 智力长期追踪",
   "source_url": "https://llm2014.github.io/llm_benchmark/",
-  "fetched_at": "2026-12-25T23:49:00Z",
-  "status": "ok",
+  "fetched_at": "2026-12-26T08:57:04Z",
+  "status": "error",
   "models": [
     {
       "model": "Claude Opus 5.5",
@@ -629,5 +629,7 @@
         "effort": "max"
       }
     }
-  ]
+  ],
+  "error": "没能在最近 6 个月内找到 https://raw.githubusercontent.com/llm2014/llm_benchmark/main/docs/data/code_v3/ 下的 CSV 文件",
+  "stale_since": "2026-12-25T23:49:00Z"
 }
