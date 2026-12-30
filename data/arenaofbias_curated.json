@@ -2,13 +2,13 @@
   "id": "arenaofbias_curated",
   "name": "亿模亿样·精选总榜",
   "source_url": "https://gallery.arenaofbias.icu/#/leaderboard/curated",
-  "fetched_at": "2026-12-29T02:52:01Z",
+  "fetched_at": "2026-12-30T01:15:53Z",
   "status": "ok",
   "models": [
     {
       "model": "GPT-6.3 Astra",
       "vendor": "OpenAI",
-      "score": 1537.0,
+      "score": 1536.0,
       "rank": 1,
       "extra": {
         "games": 40,
@@ -23,7 +23,7 @@
     {
       "model": "GPT-6.3 Astra",
       "vendor": "OpenAI",
-      "score": 1509.0,
+      "score": 1508.0,
       "rank": 2,
       "extra": {
         "games": 119,
@@ -38,7 +38,7 @@
     {
       "model": "Claude Fable 5.2",
       "vendor": "Anthropic",
-      "score": 1407.0,
+      "score": 1406.0,
       "rank": 3,
       "extra": {
         "games": 174,
@@ -83,7 +83,7 @@
     {
       "model": "Claude Fable 5.2",
       "vendor": "Anthropic",
-      "score": 1373.0,
+      "score": 1372.0,
       "rank": 6,
       "extra": {
         "games": 42,
@@ -113,7 +113,7 @@
     {
       "model": "GPT-6.2 Astra",
       "vendor": "OpenAI",
-      "score": 1327.0,
+      "score": 1326.0,
       "rank": 8,
       "extra": {
         "games": 123,
@@ -173,38 +173,23 @@
     {
       "model": "Gemini 4 Helium",
       "vendor": "Google",
-      "score": 1291.0,
+      "score": 1287.0,
       "rank": 12,
       "extra": {
-        "games": 31,
-        "winRate": 0.7419354838709677,
-        "interval": 131,
-        "tasks": 9,
+        "games": 32,
+        "winRate": 0.734375,
+        "interval": 129,
+        "tasks": 10,
         "provisional": false,
         "audience": "curated",
         "effort": "xhigh"
       }
     },
     {
-      "model": "MiniMax M4",
-      "vendor": "MiniMax",
-      "score": 1272.0,
-      "rank": 13,
-      "extra": {
-        "games": 224,
-        "winRate": 0.6897321428571429,
-        "interval": 54,
-        "tasks": 24,
-        "provisional": false,
-        "audience": "curated",
-        "effort": "max"
-      }
-    },
-    {
       "model": "Claude Mythos 5.2",
       "vendor": "Anthropic",
       "score": 1271.0,
-      "rank": 14,
+      "rank": 13,
       "extra": {
         "games": 24,
         "winRate": 0.7083333333333334,
@@ -216,9 +201,24 @@
       }
     },
     {
+      "model": "MiniMax M4",
+      "vendor": "MiniMax",
+      "score": 1267.0,
+      "rank": 14,
+      "extra": {
+        "games": 227,
+        "winRate": 0.6850220264317181,
+        "interval": 53,
+        "tasks": 24,
+        "provisional": false,
+        "audience": "curated",
+        "effort": "max"
+      }
+    },
+    {
       "model": "Claude Opus 5.5",
       "vendor": "Anthropic",
-      "score": 1265.0,
+      "score": 1264.0,
       "rank": 15,
       "extra": {
         "games": 101,
@@ -233,11 +233,11 @@
     {
       "model": "GPT-6.2 Astra",
       "vendor": "OpenAI",
-      "score": 1259.0,
+      "score": 1261.0,
       "rank": 16,
       "extra": {
-        "games": 68,
-        "winRate": 0.5808823529411765,
+        "games": 69,
+        "winRate": 0.5869565217391305,
         "interval": 88,
         "tasks": 11,
         "provisional": false,
@@ -248,7 +248,7 @@
     {
       "model": "GPT-6.2 Sol",
       "vendor": "OpenAI",
-      "score": 1226.0,
+      "score": 1225.0,
       "rank": 17,
       "extra": {
         "games": 118,
@@ -263,7 +263,7 @@
     {
       "model": "Claude Opus 5.5",
       "vendor": "Anthropic",
-      "score": 1225.0,
+      "score": 1224.0,
       "rank": 18,
       "extra": {
         "games": 159,
@@ -278,7 +278,7 @@
     {
       "model": "Gemini 4 Neon",
       "vendor": "Google",
-      "score": 1223.0,
+      "score": 1222.0,
       "rank": 19,
       "extra": {
         "games": 221,
@@ -293,12 +293,12 @@
     {
       "model": "DeepSeek V4.1 Flash 1214",
       "vendor": "DeepSeek",
-      "score": 1214.0,
+      "score": 1217.0,
       "rank": 20,
       "extra": {
-        "games": 110,
-        "winRate": 0.6772727272727272,
-        "interval": 74,
+        "games": 111,
+        "winRate": 0.6801801801801802,
+        "interval": 73,
         "tasks": 25,
         "provisional": false,
         "audience": "curated",
@@ -323,12 +323,12 @@
     {
       "model": "Claude Sonnet 5.5",
       "vendor": "Anthropic",
-      "score": 1165.0,
+      "score": 1168.0,
       "rank": 22,
       "extra": {
-        "games": 105,
-        "winRate": 0.5476190476190477,
-        "interval": 71,
+        "games": 106,
+        "winRate": 0.5518867924528302,
+        "interval": 70,
         "tasks": 10,
         "provisional": false,
         "audience": "curated",
@@ -338,7 +338,7 @@
     {
       "model": "DeepSeek V4.1 Flash 1017",
       "vendor": "DeepSeek",
-      "score": 1160.0,
+      "score": 1159.0,
       "rank": 23,
       "extra": {
         "games": 59,
@@ -353,7 +353,7 @@
     {
       "model": "GPT-6 Astra Pro",
       "vendor": "OpenAI",
-      "score": 1154.0,
+      "score": 1153.0,
       "rank": 24,
       "extra": {
         "games": 248,
@@ -367,7 +367,7 @@
     {
       "model": "GPT-6 Astra",
       "vendor": "OpenAI",
-      "score": 1148.0,
+      "score": 1147.0,
       "rank": 25,
       "extra": {
         "games": 616,
@@ -382,7 +382,7 @@
     {
       "model": "Gemini 4 Helium",
       "vendor": "Google",
-      "score": 1144.0,
+      "score": 1143.0,
       "rank": 26,
       "extra": {
         "games": 25,
@@ -425,31 +425,31 @@
       }
     },
     {
-      "model": "Claude Sonnet 5.5",
-      "vendor": "Anthropic",
-      "score": 1131.0,
-      "rank": 29,
-      "extra": {
-        "games": 238,
-        "winRate": 0.5567226890756303,
-        "interval": 48,
-        "tasks": 13,
-        "provisional": false,
-        "audience": "curated",
-        "effort": "high"
-      }
-    },
-    {
       "model": "DeepSeek V4.1 Flash 1214",
       "vendor": "DeepSeek",
-      "score": 1131.0,
-      "rank": 30,
+      "score": 1133.0,
+      "rank": 29,
       "extra": {
         "games": 28,
         "winRate": 0.5892857142857143,
         "interval": 128,
         "tasks": 7,
         "provisional": true,
+        "audience": "curated",
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Claude Sonnet 5.5",
+      "vendor": "Anthropic",
+      "score": 1131.0,
+      "rank": 30,
+      "extra": {
+        "games": 238,
+        "winRate": 0.5567226890756303,
+        "interval": 48,
+        "tasks": 13,
+        "provisional": false,
         "audience": "curated",
         "effort": "high"
       }
@@ -485,25 +485,10 @@
       }
     },
     {
-      "model": "GPT-6.2 Sol",
-      "vendor": "OpenAI",
-      "score": 1119.0,
-      "rank": 33,
-      "extra": {
-        "games": 24,
-        "winRate": 0.4791666666666667,
-        "interval": 139,
-        "tasks": 4,
-        "provisional": true,
-        "audience": "curated",
-        "effort": "xhigh"
-      }
-    },
-    {
       "model": "GPT-6.1 Sol",
       "vendor": "OpenAI",
       "score": 1117.0,
-      "rank": 34,
+      "rank": 33,
       "extra": {
         "games": 60,
         "winRate": 0.5416666666666666,
@@ -518,7 +503,7 @@
       "model": "Gemini 4 Hydrogen",
       "vendor": "Google",
       "score": 1114.0,
-      "rank": 35,
+      "rank": 34,
       "extra": {
         "games": 142,
         "winRate": 0.545774647887324,
@@ -533,7 +518,7 @@
       "model": "GLM 5.4",
       "vendor": "Z.ai",
       "score": 1112.0,
-      "rank": 36,
+      "rank": 35,
       "extra": {
         "games": 43,
         "winRate": 0.5465116279069767,
@@ -547,8 +532,8 @@
     {
       "model": "GLM 5.4",
       "vendor": "Z.ai",
-      "score": 1108.0,
-      "rank": 37,
+      "score": 1109.0,
+      "rank": 36,
       "extra": {
         "games": 49,
         "winRate": 0.5204081632653061,
@@ -563,7 +548,7 @@
       "model": "GPT-6.1 Sol",
       "vendor": "OpenAI",
       "score": 1107.0,
-      "rank": 38,
+      "rank": 37,
       "extra": {
         "games": 633,
         "winRate": 0.5458135860979463,
@@ -575,16 +560,16 @@
       }
     },
     {
-      "model": "Claude Fable 5.1",
-      "vendor": "Anthropic",
-      "score": 1105.0,
-      "rank": 39,
+      "model": "GPT-6.2 Sol",
+      "vendor": "OpenAI",
+      "score": 1106.0,
+      "rank": 38,
       "extra": {
-        "games": 51,
-        "winRate": 0.5980392156862745,
-        "interval": 99,
+        "games": 25,
+        "winRate": 0.46,
+        "interval": 136,
         "tasks": 4,
-        "provisional": false,
+        "provisional": true,
         "audience": "curated",
         "effort": "xhigh"
       }
@@ -593,7 +578,7 @@
       "model": "GPT-6.1 Sol",
       "vendor": "OpenAI",
       "score": 1104.0,
-      "rank": 40,
+      "rank": 39,
       "extra": {
         "games": 117,
         "winRate": 0.5042735042735043,
@@ -602,6 +587,21 @@
         "provisional": false,
         "audience": "curated",
         "effort": "high"
+      }
+    },
+    {
+      "model": "Claude Fable 5.1",
+      "vendor": "Anthropic",
+      "score": 1104.0,
+      "rank": 40,
+      "extra": {
+        "games": 51,
+        "winRate": 0.5980392156862745,
+        "interval": 99,
+        "tasks": 4,
+        "provisional": false,
+        "audience": "curated",
+        "effort": "xhigh"
       }
     },
     {
@@ -651,11 +651,11 @@
     {
       "model": "DeepSeek V4.1 Flash 1017",
       "vendor": "DeepSeek",
-      "score": 1087.0,
+      "score": 1086.0,
       "rank": 44,
       "extra": {
-        "games": 632,
-        "winRate": 0.5102848101265823,
+        "games": 633,
+        "winRate": 0.509478672985782,
         "interval": 31,
         "tasks": 34,
         "provisional": false,
@@ -664,10 +664,24 @@
       }
     },
     {
+      "model": "Grok 4.7",
+      "vendor": "xAI",
+      "score": 1086.0,
+      "rank": 45,
+      "extra": {
+        "games": 45,
+        "winRate": 0.6,
+        "interval": 104,
+        "tasks": 1,
+        "provisional": false,
+        "audience": "curated"
+      }
+    },
+    {
       "model": "Claude Opus 5.5",
       "vendor": "Anthropic",
-      "score": 1087.0,
-      "rank": 45,
+      "score": 1086.0,
+      "rank": 46,
       "extra": {
         "games": 24,
         "winRate": 0.6041666666666666,
@@ -676,20 +690,6 @@
         "provisional": true,
         "audience": "curated",
         "effort": "ultracode"
-      }
-    },
-    {
-      "model": "Grok 4.7",
-      "vendor": "xAI",
-      "score": 1086.0,
-      "rank": 46,
-      "extra": {
-        "games": 45,
-        "winRate": 0.6,
-        "interval": 104,
-        "tasks": 1,
-        "provisional": false,
-        "audience": "curated"
       }
     },
     {
@@ -784,11 +784,11 @@
     {
       "model": "GPT-6 Astra",
       "vendor": "OpenAI",
-      "score": 1059.0,
+      "score": 1061.0,
       "rank": 53,
       "extra": {
-        "games": 314,
-        "winRate": 0.5238853503184714,
+        "games": 315,
+        "winRate": 0.5253968253968254,
         "interval": 42,
         "tasks": 12,
         "provisional": false,
@@ -889,11 +889,11 @@
     {
       "model": "GPT-6 Sol",
       "vendor": "OpenAI",
-      "score": 1036.0,
+      "score": 1035.0,
       "rank": 60,
       "extra": {
-        "games": 303,
-        "winRate": 0.5033003300330033,
+        "games": 304,
+        "winRate": 0.5016447368421053,
         "interval": 42,
         "tasks": 14,
         "provisional": false,
@@ -933,7 +933,7 @@
     {
       "model": "DeepSeek V4.1 Flash",
       "vendor": "DeepSeek",
-      "score": 1031.0,
+      "score": 1030.0,
       "rank": 63,
       "extra": {
         "games": 65,
@@ -948,7 +948,7 @@
     {
       "model": "Qwen4 Max Preview",
       "vendor": "Alibaba",
-      "score": 1031.0,
+      "score": 1030.0,
       "rank": 64,
       "extra": {
         "games": 26,
@@ -1034,25 +1034,10 @@
       }
     },
     {
-      "model": "Gemini 4 Argon",
-      "vendor": "Google",
-      "score": 1014.0,
-      "rank": 70,
-      "extra": {
-        "games": 171,
-        "winRate": 0.4152046783625731,
-        "interval": 56,
-        "tasks": 9,
-        "provisional": false,
-        "audience": "curated",
-        "effort": "medium"
-      }
-    },
-    {
       "model": "Hy4",
       "vendor": "Tencent",
       "score": 1013.0,
-      "rank": 71,
+      "rank": 70,
       "extra": {
         "games": 437,
         "winRate": 0.459954233409611,
@@ -1061,6 +1046,21 @@
         "provisional": false,
         "audience": "curated",
         "effort": "high"
+      }
+    },
+    {
+      "model": "Gemini 4 Argon",
+      "vendor": "Google",
+      "score": 1013.0,
+      "rank": 71,
+      "extra": {
+        "games": 172,
+        "winRate": 0.4127906976744186,
+        "interval": 56,
+        "tasks": 9,
+        "provisional": false,
+        "audience": "curated",
+        "effort": "medium"
       }
     },
     {
@@ -1155,7 +1155,7 @@
     {
       "model": "Gemini 4 Neon",
       "vendor": "Google",
-      "score": 994.0,
+      "score": 995.0,
       "rank": 78,
       "extra": {
         "games": 22,
@@ -1215,7 +1215,7 @@
     {
       "model": "MiMo V2.6 Flash",
       "vendor": "Xiaomi",
-      "score": 988.0,
+      "score": 987.0,
       "rank": 82,
       "extra": {
         "games": 145,
@@ -1230,7 +1230,7 @@
     {
       "model": "Gemini 3.7 Flash",
       "vendor": "Google",
-      "score": 984.0,
+      "score": 983.0,
       "rank": 83,
       "extra": {
         "games": 41,
@@ -1424,7 +1424,7 @@
     {
       "model": "Muse Wonder Full",
       "vendor": "Meta",
-      "score": 968.0,
+      "score": 967.0,
       "rank": 96,
       "extra": {
         "games": 87,
@@ -1499,7 +1499,7 @@
     {
       "model": "Grok 4.7",
       "vendor": "xAI",
-      "score": 957.0,
+      "score": 956.0,
       "rank": 101,
       "extra": {
         "games": 94,
@@ -1633,7 +1633,7 @@
     {
       "model": "Qwen3.8 Flash next",
       "vendor": "Alibaba",
-      "score": 936.0,
+      "score": 935.0,
       "rank": 110,
       "extra": {
         "games": 62,
@@ -1676,25 +1676,10 @@
       }
     },
     {
-      "model": "Claude Haiku 5.5",
-      "vendor": "Anthropic",
-      "score": 929.0,
-      "rank": 113,
-      "extra": {
-        "games": 23,
-        "winRate": 0.41304347826086957,
-        "interval": 136,
-        "tasks": 2,
-        "provisional": true,
-        "audience": "curated",
-        "effort": "xhigh"
-      }
-    },
-    {
       "model": "GLM 5.3 Flash",
       "vendor": "Z.ai",
       "score": 928.0,
-      "rank": 114,
+      "rank": 113,
       "extra": {
         "games": 141,
         "winRate": 0.4716312056737589,
@@ -1706,9 +1691,24 @@
       }
     },
     {
+      "model": "Claude Haiku 5.5",
+      "vendor": "Anthropic",
+      "score": 928.0,
+      "rank": 114,
+      "extra": {
+        "games": 23,
+        "winRate": 0.41304347826086957,
+        "interval": 136,
+        "tasks": 2,
+        "provisional": true,
+        "audience": "curated",
+        "effort": "xhigh"
+      }
+    },
+    {
       "model": "Ling 3.2 Flash",
       "vendor": "InclusionAI",
-      "score": 927.0,
+      "score": 926.0,
       "rank": 115,
       "extra": {
         "games": 89,
@@ -1784,8 +1784,8 @@
       "score": 917.0,
       "rank": 120,
       "extra": {
-        "games": 266,
-        "winRate": 0.40037593984962405,
+        "games": 267,
+        "winRate": 0.40074906367041196,
         "interval": 46,
         "tasks": 17,
         "provisional": false,
@@ -1810,7 +1810,7 @@
     {
       "model": "HY4 Flash",
       "vendor": "Tencent",
-      "score": 907.0,
+      "score": 906.0,
       "rank": 122,
       "extra": {
         "games": 35,
@@ -1898,7 +1898,7 @@
     {
       "model": "Seed 2.1 Pro",
       "vendor": "ByteDance",
-      "score": 893.0,
+      "score": 892.0,
       "rank": 128,
       "extra": {
         "games": 52,
@@ -1911,30 +1911,30 @@
       }
     },
     {
-      "model": "GPT-6 Luna",
+      "model": "GPT-5.6 Terra",
       "vendor": "OpenAI",
       "score": 891.0,
       "rank": 129,
       "extra": {
-        "games": 380,
-        "winRate": 0.4026315789473684,
-        "interval": 39,
-        "tasks": 22,
+        "games": 211,
+        "winRate": 0.4549763033175355,
+        "interval": 50,
+        "tasks": 16,
         "provisional": false,
         "audience": "curated",
         "effort": "max"
       }
     },
     {
-      "model": "GPT-5.6 Terra",
+      "model": "GPT-6 Luna",
       "vendor": "OpenAI",
-      "score": 891.0,
+      "score": 890.0,
       "rank": 130,
       "extra": {
-        "games": 211,
-        "winRate": 0.4549763033175355,
-        "interval": 50,
-        "tasks": 16,
+        "games": 380,
+        "winRate": 0.4026315789473684,
+        "interval": 39,
+        "tasks": 22,
         "provisional": false,
         "audience": "curated",
         "effort": "max"
@@ -1957,7 +1957,7 @@
     {
       "model": "SWE-2 Flash",
       "vendor": "Cognition",
-      "score": 883.0,
+      "score": 882.0,
       "rank": 132,
       "extra": {
         "games": 97,
@@ -2017,7 +2017,7 @@
     {
       "model": "MiMo V2.6 Flash",
       "vendor": "Xiaomi",
-      "score": 867.0,
+      "score": 866.0,
       "rank": 136,
       "extra": {
         "games": 74,
@@ -2046,7 +2046,7 @@
     {
       "model": "Seed 2.1 Lite",
       "vendor": "ByteDance",
-      "score": 853.0,
+      "score": 852.0,
       "rank": 138,
       "extra": {
         "games": 28,
@@ -2135,7 +2135,7 @@
     {
       "model": "DeepSeek V4 Pro",
       "vendor": "DeepSeek",
-      "score": 823.0,
+      "score": 822.0,
       "rank": 144,
       "extra": {
         "games": 75,
@@ -2299,7 +2299,7 @@
     {
       "model": "MiniMax M3",
       "vendor": "MiniMax",
-      "score": 740.0,
+      "score": 739.0,
       "rank": 155,
       "extra": {
         "games": 32,
