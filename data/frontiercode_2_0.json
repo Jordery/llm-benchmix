@@ -2,7 +2,7 @@
   "id": "frontiercode_2_0",
   "name": "FrontierCode-AA 2.0",
   "source_url": "https://artificialanalysis.ai/evaluations/frontiercode-2-0",
-  "fetched_at": "2026-12-30T01:15:42Z",
+  "fetched_at": "2026-12-31T00:56:48Z",
   "status": "ok",
   "models": [
     {
@@ -1348,10 +1348,19 @@
       }
     },
     {
+      "model": "Xing4.1 flash",
+      "vendor": "China Telecom AI",
+      "score": 17.97,
+      "rank": 136,
+      "extra": {
+        "benchmark": "frontiercode_2_0"
+      }
+    },
+    {
       "model": "Claude Sonnet 5",
       "vendor": "Anthropic",
       "score": 17.62,
-      "rank": 136,
+      "rank": 137,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "max"
@@ -1361,7 +1370,7 @@
       "model": "GPT-5.6 Luna",
       "vendor": "OpenAI",
       "score": 17.57,
-      "rank": 137,
+      "rank": 138,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "max"
@@ -1371,7 +1380,7 @@
       "model": "Ling 3.2 Flash",
       "vendor": "InclusionAI",
       "score": 17.39,
-      "rank": 138,
+      "rank": 139,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1380,7 +1389,7 @@
       "model": "Ling 3.1 Flash 1019",
       "vendor": "InclusionAI",
       "score": 17.24,
-      "rank": 139,
+      "rank": 140,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1389,7 +1398,7 @@
       "model": "GLM 5.3 Flash",
       "vendor": "Z.ai",
       "score": 17.2,
-      "rank": 140,
+      "rank": 141,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "max"
@@ -1399,7 +1408,7 @@
       "model": "DeepSeek V4 Pro 0813",
       "vendor": "DeepSeek",
       "score": 17.07,
-      "rank": 141,
+      "rank": 142,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "max"
@@ -1409,7 +1418,7 @@
       "model": "Qwen4 35B A3B",
       "vendor": "Alibaba",
       "score": 16.94,
-      "rank": 142,
+      "rank": 143,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1419,7 +1428,7 @@
       "model": "DeepSeek V4.1 Flash 1017",
       "vendor": "DeepSeek",
       "score": 16.84,
-      "rank": 143,
+      "rank": 144,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1429,7 +1438,7 @@
       "model": "Solar Mini 4.5",
       "vendor": "Upstage",
       "score": 16.78,
-      "rank": 144,
+      "rank": 145,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "max"
@@ -1439,7 +1448,7 @@
       "model": "DeepSeek V4 Pro 0813",
       "vendor": "DeepSeek",
       "score": 16.67,
-      "rank": 145,
+      "rank": 146,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1449,7 +1458,7 @@
       "model": "Agnes 2.5 Pro Theta",
       "vendor": "Sapiens AI",
       "score": 16.55,
-      "rank": 146,
+      "rank": 147,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1458,7 +1467,7 @@
       "model": "Gemini 3.8 Flash",
       "vendor": "Google",
       "score": 16.47,
-      "rank": 147,
+      "rank": 148,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "medium"
@@ -1468,7 +1477,7 @@
       "model": "GLM 5.4",
       "vendor": "Z.ai",
       "score": 16.16,
-      "rank": 148,
+      "rank": 149,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1478,7 +1487,7 @@
       "model": "Claude Haiku 5.5",
       "vendor": "Anthropic",
       "score": 16.09,
-      "rank": 149,
+      "rank": 150,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "medium"
@@ -1488,7 +1497,7 @@
       "model": "Qwen4 35B A3B",
       "vendor": "Alibaba",
       "score": 16.06,
-      "rank": 150,
+      "rank": 151,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
@@ -1498,7 +1507,7 @@
       "model": "Qwen4 35B A3B",
       "vendor": "Alibaba",
       "score": 15.91,
-      "rank": 151,
+      "rank": 152,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1508,7 +1517,7 @@
       "model": "Claude Opus 5.5",
       "vendor": "Anthropic",
       "score": 15.84,
-      "rank": 152,
+      "rank": 153,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1518,7 +1527,7 @@
       "model": "DeepSeek V4.1 Flash 1214",
       "vendor": "DeepSeek",
       "score": 15.44,
-      "rank": 153,
+      "rank": 154,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "none"
@@ -1528,7 +1537,7 @@
       "model": "Inkling 2 Mini",
       "vendor": "Thinking Machines Lab",
       "score": 15.1,
-      "rank": 154,
+      "rank": 155,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1537,7 +1546,7 @@
       "model": "Mistral Large 4",
       "vendor": "Mistral",
       "score": 14.96,
-      "rank": 155,
+      "rank": 156,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1547,7 +1556,7 @@
       "model": "Qwen3.8 27B",
       "vendor": "Alibaba",
       "score": 14.91,
-      "rank": 156,
+      "rank": 157,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
@@ -1557,7 +1566,7 @@
       "model": "Quasar 1.2 358B",
       "vendor": "Multiverse Computing",
       "score": 13.99,
-      "rank": 157,
+      "rank": 158,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "max"
@@ -1567,7 +1576,7 @@
       "model": "Mistral Large 4 Preview",
       "vendor": "Mistral",
       "score": 13.58,
-      "rank": 158,
+      "rank": 159,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1576,7 +1585,7 @@
       "model": "Mistral Large 4",
       "vendor": "Mistral",
       "score": 13.32,
-      "rank": 159,
+      "rank": 160,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "medium"
@@ -1586,7 +1595,7 @@
       "model": "GPT-6 Luna",
       "vendor": "OpenAI",
       "score": 12.77,
-      "rank": 160,
+      "rank": 161,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "medium"
@@ -1596,7 +1605,7 @@
       "model": "GLM 5.3",
       "vendor": "Z.ai",
       "score": 12.74,
-      "rank": 161,
+      "rank": 162,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1606,7 +1615,7 @@
       "model": "Qwen3.8 27B",
       "vendor": "Alibaba",
       "score": 12.37,
-      "rank": 162,
+      "rank": 163,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1616,7 +1625,7 @@
       "model": "K2 Horizon 375B A23B",
       "vendor": "Institute of Foundation Models",
       "score": 11.64,
-      "rank": 163,
+      "rank": 164,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1626,7 +1635,7 @@
       "model": "Step 5 Preview",
       "vendor": "StepFun",
       "score": 11.58,
-      "rank": 164,
+      "rank": 165,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1635,7 +1644,7 @@
       "model": "Qwen3.8 27B",
       "vendor": "Alibaba",
       "score": 11.29,
-      "rank": 165,
+      "rank": 166,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "medium"
@@ -1645,7 +1654,7 @@
       "model": "Claude Sonnet 5.5",
       "vendor": "Anthropic",
       "score": 10.97,
-      "rank": 166,
+      "rank": 167,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "medium"
@@ -1655,7 +1664,7 @@
       "model": "Kimi K3",
       "vendor": "Moonshot AI",
       "score": 10.9,
-      "rank": 167,
+      "rank": 168,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1665,7 +1674,7 @@
       "model": "Nanbeige4.3 33B",
       "vendor": "Nanbeige",
       "score": 10.72,
-      "rank": 168,
+      "rank": 169,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1674,7 +1683,7 @@
       "model": "DeepSeek V4 Pro 0813",
       "vendor": "DeepSeek",
       "score": 10.31,
-      "rank": 169,
+      "rank": 170,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "none"
@@ -1684,7 +1693,7 @@
       "model": "Kimi K3.2 Flash",
       "vendor": "Moonshot AI",
       "score": 9.61,
-      "rank": 170,
+      "rank": 171,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1694,7 +1703,7 @@
       "model": "Gemini 4 Helium",
       "vendor": "Google",
       "score": 9.56,
-      "rank": 171,
+      "rank": 172,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1704,7 +1713,7 @@
       "model": "Gemini 4 Hydrogen",
       "vendor": "Google",
       "score": 9.29,
-      "rank": 172,
+      "rank": 173,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1714,7 +1723,7 @@
       "model": "Ling 3.2 air",
       "vendor": "InclusionAI",
       "score": 8.07,
-      "rank": 173,
+      "rank": 174,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1723,7 +1732,7 @@
       "model": "Gemini 3.8 Flash",
       "vendor": "Google",
       "score": 8.06,
-      "rank": 174,
+      "rank": 175,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1733,7 +1742,7 @@
       "model": "Claude Haiku 5.5",
       "vendor": "Anthropic",
       "score": 8.04,
-      "rank": 175,
+      "rank": 176,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1743,7 +1752,7 @@
       "model": "Muse Spark Open",
       "vendor": "Meta",
       "score": 7.6,
-      "rank": 176,
+      "rank": 177,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
@@ -1753,7 +1762,7 @@
       "model": "Qwen4 35B A3B",
       "vendor": "Alibaba",
       "score": 7.4,
-      "rank": 177,
+      "rank": 178,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "none"
@@ -1763,7 +1772,7 @@
       "model": "Claude Sonnet 5.5",
       "vendor": "Anthropic",
       "score": 7.13,
-      "rank": 178,
+      "rank": 179,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1773,7 +1782,7 @@
       "model": "JT 4.1 Flash 236B A21B",
       "vendor": "China Mobile",
       "score": 6.96,
-      "rank": 179,
+      "rank": 180,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1782,7 +1791,7 @@
       "model": "Apodex 1.1",
       "vendor": "Apodex",
       "score": 6.93,
-      "rank": 180,
+      "rank": 181,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1791,7 +1800,7 @@
       "model": "Nemotron 3.5 Super VL",
       "vendor": "NVIDIA",
       "score": 6.11,
-      "rank": 181,
+      "rank": 182,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1801,7 +1810,7 @@
       "model": "DeepSeek V4.1 Flash 1017",
       "vendor": "DeepSeek",
       "score": 6.1,
-      "rank": 182,
+      "rank": 183,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "none"
@@ -1811,7 +1820,7 @@
       "model": "Gemini 4 Helium",
       "vendor": "Google",
       "score": 6.06,
-      "rank": 183,
+      "rank": 184,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "minimal"
@@ -1821,7 +1830,7 @@
       "model": "Gemini 3.5 Flash Lite",
       "vendor": "Google",
       "score": 6.03,
-      "rank": 184,
+      "rank": 185,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1831,7 +1840,7 @@
       "model": "Beam 1.0",
       "vendor": "Reflection",
       "score": 5.08,
-      "rank": 185,
+      "rank": 186,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "max"
@@ -1841,7 +1850,7 @@
       "model": "Inkling Small",
       "vendor": "Thinking Machines Lab",
       "score": 4.77,
-      "rank": 186,
+      "rank": 187,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1850,7 +1859,7 @@
       "model": "K2 Horizon MoVA 36B A4B",
       "vendor": "Institute of Foundation Models",
       "score": 4.5,
-      "rank": 187,
+      "rank": 188,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1859,7 +1868,7 @@
       "model": "Solar Pro 4",
       "vendor": "Upstage",
       "score": 4.08,
-      "rank": 188,
+      "rank": 189,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1868,7 +1877,7 @@
       "model": "Inkling",
       "vendor": "Thinking Machines Lab",
       "score": 3.92,
-      "rank": 189,
+      "rank": 190,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "xhigh"
@@ -1878,7 +1887,7 @@
       "model": "Nanbeige4.3 3B",
       "vendor": "Nanbeige",
       "score": 3.91,
-      "rank": 190,
+      "rank": 191,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1887,7 +1896,7 @@
       "model": "Qwen3.8 27B",
       "vendor": "Alibaba",
       "score": 3.72,
-      "rank": 191,
+      "rank": 192,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "none"
@@ -1897,7 +1906,7 @@
       "model": "Inkling",
       "vendor": "Thinking Machines Lab",
       "score": 2.83,
-      "rank": 192,
+      "rank": 193,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1907,7 +1916,7 @@
       "model": "MiniCPM5 15B A2.5B",
       "vendor": "OpenBMB",
       "score": 2.76,
-      "rank": 193,
+      "rank": 194,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1916,7 +1925,7 @@
       "model": "K2 Horizon 32B",
       "vendor": "Institute of Foundation Models",
       "score": 2.26,
-      "rank": 194,
+      "rank": 195,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1925,7 +1934,7 @@
       "model": "GPT-6 Luna",
       "vendor": "OpenAI",
       "score": 2.2,
-      "rank": 195,
+      "rank": 196,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "low"
@@ -1935,7 +1944,7 @@
       "model": "Mi:dm K 3.0 Pro",
       "vendor": "Korea Telecom",
       "score": 2.18,
-      "rank": 196,
+      "rank": 197,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1945,7 +1954,7 @@
       "model": "Mistral Medium 3.5",
       "vendor": "Mistral",
       "score": 1.77,
-      "rank": 197,
+      "rank": 198,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1955,7 +1964,7 @@
       "model": "GPT-6 Luna",
       "vendor": "OpenAI",
       "score": 1.58,
-      "rank": 198,
+      "rank": 199,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "none"
@@ -1965,7 +1974,7 @@
       "model": "Inkling Small",
       "vendor": "Thinking Machines Lab",
       "score": 1.5,
-      "rank": 199,
+      "rank": 200,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1975,7 +1984,7 @@
       "model": "Muse Glimmer",
       "vendor": "Meta",
       "score": 1.27,
-      "rank": 200,
+      "rank": 201,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -1985,7 +1994,7 @@
       "model": "K2 Horizon 7B",
       "vendor": "Institute of Foundation Models",
       "score": 1.16,
-      "rank": 201,
+      "rank": 202,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -1994,7 +2003,7 @@
       "model": "Nemotron 3 Ultra 550B A55B",
       "vendor": "NVIDIA",
       "score": 1.09,
-      "rank": 202,
+      "rank": 203,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2003,7 +2012,7 @@
       "model": "K2 Horizon 3.7B",
       "vendor": "Institute of Foundation Models",
       "score": 0.91,
-      "rank": 203,
+      "rank": 204,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2012,7 +2021,7 @@
       "model": "K EXAONE 2.0",
       "vendor": "LG AI Research",
       "score": 0.83,
-      "rank": 204,
+      "rank": 205,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2021,7 +2030,7 @@
       "model": "Gemini 3.1 Flash Lite",
       "vendor": "Google",
       "score": 0.63,
-      "rank": 205,
+      "rank": 206,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -2031,7 +2040,7 @@
       "model": "Claude 4.5 Haiku",
       "vendor": "Anthropic",
       "score": 0.44,
-      "rank": 206,
+      "rank": 207,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2040,7 +2049,7 @@
       "model": "North Mini Code",
       "vendor": "Cohere",
       "score": 0.19,
-      "rank": 207,
+      "rank": 208,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2049,7 +2058,7 @@
       "model": "A.X K2",
       "vendor": "SK Telecom",
       "score": 0.0,
-      "rank": 208,
+      "rank": 209,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2058,7 +2067,7 @@
       "model": "Command A+",
       "vendor": "Cohere",
       "score": 0.0,
-      "rank": 209,
+      "rank": 210,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2067,7 +2076,7 @@
       "model": "Gemma 4 12B",
       "vendor": "Google",
       "score": 0.0,
-      "rank": 210,
+      "rank": 211,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2076,7 +2085,7 @@
       "model": "Gemma 4 26B A4B",
       "vendor": "Google",
       "score": 0.0,
-      "rank": 211,
+      "rank": 212,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2085,7 +2094,7 @@
       "model": "Gemma 4 31B",
       "vendor": "Google",
       "score": 0.0,
-      "rank": 212,
+      "rank": 213,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2094,7 +2103,7 @@
       "model": "Gemma 4 E4B",
       "vendor": "Google",
       "score": 0.0,
-      "rank": 213,
+      "rank": 214,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2103,7 +2112,7 @@
       "model": "gpt oss 120b",
       "vendor": "OpenAI",
       "score": 0.0,
-      "rank": 214,
+      "rank": 215,
       "extra": {
         "benchmark": "frontiercode_2_0",
         "effort": "high"
@@ -2113,7 +2122,7 @@
       "model": "K2 Horizon 0.9B",
       "vendor": "Institute of Foundation Models",
       "score": 0.0,
-      "rank": 215,
+      "rank": 216,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2122,7 +2131,7 @@
       "model": "LFM3 1.7B",
       "vendor": "Liquid AI",
       "score": 0.0,
-      "rank": 216,
+      "rank": 217,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2131,7 +2140,7 @@
       "model": "LFM3 VL 2B",
       "vendor": "Liquid AI",
       "score": 0.0,
-      "rank": 217,
+      "rank": 218,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2140,7 +2149,7 @@
       "model": "Mistral Small 4",
       "vendor": "Mistral",
       "score": 0.0,
-      "rank": 218,
+      "rank": 219,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2149,7 +2158,7 @@
       "model": "Nemotron 3.5 Lightning",
       "vendor": "NVIDIA",
       "score": 0.0,
-      "rank": 219,
+      "rank": 220,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
@@ -2158,7 +2167,7 @@
       "model": "NVIDIA Nemotron 3 Nano 4B",
       "vendor": "NVIDIA",
       "score": 0.0,
-      "rank": 220,
+      "rank": 221,
       "extra": {
         "benchmark": "frontiercode_2_0"
       }
