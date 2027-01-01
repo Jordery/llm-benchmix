@@ -2,12 +2,12 @@
   "id": "swesweep",
   "name": "SWE-sweep",
   "source_url": "https://swesweep.com/",
-  "fetched_at": "2026-12-31T00:56:48Z",
+  "fetched_at": "2027-01-01T01:18:24Z",
   "status": "ok",
   "models": [
     {
-      "model": "GPT-6.2 Astra",
-      "vendor": "OpenAI",
+      "model": "Astra 6.2",
+      "vendor": "",
       "score": 12.9,
       "rank": 1,
       "extra": {
@@ -16,7 +16,7 @@
     },
     {
       "model": "Gemini 4 Neon",
-      "vendor": "Google",
+      "vendor": "",
       "score": 12.3,
       "rank": 2,
       "extra": {
@@ -24,8 +24,8 @@
       }
     },
     {
-      "model": "GPT-6.2 Sol",
-      "vendor": "OpenAI",
+      "model": "Sol 6.2",
+      "vendor": "",
       "score": 11.9,
       "rank": 3,
       "extra": {
@@ -34,7 +34,7 @@
     },
     {
       "model": "Claude Opus 5.6",
-      "vendor": "Anthropic",
+      "vendor": "",
       "score": 11.5,
       "rank": 4,
       "extra": {
@@ -43,7 +43,7 @@
     },
     {
       "model": "Claude Fable 5.2",
-      "vendor": "Anthropic",
+      "vendor": "",
       "score": 11.4,
       "rank": 5,
       "extra": {
@@ -51,8 +51,8 @@
       }
     },
     {
-      "model": "GPT-6.2 Astra",
-      "vendor": "OpenAI",
+      "model": "Astra 6.2",
+      "vendor": "",
       "score": 11.4,
       "rank": 6,
       "extra": {
@@ -61,7 +61,7 @@
     },
     {
       "model": "Gemini 4 Helium",
-      "vendor": "Google",
+      "vendor": "",
       "score": 9.4,
       "rank": 7,
       "extra": {
@@ -70,14 +70,14 @@
     },
     {
       "model": "Gemini 4 Carbon",
-      "vendor": "Google",
+      "vendor": "",
       "score": 9.1,
       "rank": 8,
       "extra": {}
     },
     {
-      "model": "GPT-6 Astra",
-      "vendor": "OpenAI",
+      "model": "Astra 6",
+      "vendor": "",
       "score": 8.9,
       "rank": 9,
       "extra": {
@@ -86,7 +86,7 @@
     },
     {
       "model": "Claude Sonnet 5.6",
-      "vendor": "Anthropic",
+      "vendor": "",
       "score": 8.9,
       "rank": 10,
       "extra": {
@@ -94,8 +94,8 @@
       }
     },
     {
-      "model": "GPT-6.1 Sol",
-      "vendor": "OpenAI",
+      "model": "Sol 6.1",
+      "vendor": "",
       "score": 8.4,
       "rank": 11,
       "extra": {
@@ -104,14 +104,14 @@
     },
     {
       "model": "Gemini 4 Neon",
-      "vendor": "Google",
+      "vendor": "",
       "score": 7.6,
       "rank": 12,
       "extra": {}
     },
     {
       "model": "Gemini 4 Argon",
-      "vendor": "Google",
+      "vendor": "",
       "score": 6.2,
       "rank": 13,
       "extra": {
@@ -119,8 +119,8 @@
       }
     },
     {
-      "model": "GPT-6.1 Terra",
-      "vendor": "OpenAI",
+      "model": "Terra 6.1",
+      "vendor": "",
       "score": 6.2,
       "rank": 14,
       "extra": {
@@ -129,7 +129,7 @@
     },
     {
       "model": "Claude Sonnet 5.5",
-      "vendor": "Anthropic",
+      "vendor": "",
       "score": 6.1,
       "rank": 15,
       "extra": {
@@ -138,7 +138,7 @@
     },
     {
       "model": "Gemini 4 Hydrogen",
-      "vendor": "Google",
+      "vendor": "",
       "score": 5.3,
       "rank": 16,
       "extra": {
@@ -146,8 +146,8 @@
       }
     },
     {
-      "model": "GPT-5.6 Sol",
-      "vendor": "OpenAI",
+      "model": "Sol 5.6",
+      "vendor": "",
       "score": 4.7,
       "rank": 17,
       "extra": {
@@ -155,193 +155,211 @@
       }
     },
     {
-      "model": "Claude Opus 5.5",
-      "vendor": "Anthropic",
-      "score": 3.6,
+      "model": "Muse Ember 1.1",
+      "vendor": "",
+      "score": 4.4,
       "rank": 18,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Claude Opus 5.5",
+      "vendor": "",
+      "score": 3.6,
+      "rank": 19,
       "extra": {
         "effort": "xhigh"
       }
     },
     {
       "model": "Claude Fable 5.1",
-      "vendor": "Anthropic",
+      "vendor": "",
       "score": 2.9,
-      "rank": 19,
-      "extra": {
-        "effort": "max"
-      }
-    },
-    {
-      "model": "GPT-6 Luna",
-      "vendor": "OpenAI",
-      "score": 2.7,
       "rank": 20,
       "extra": {
         "effort": "max"
       }
     },
     {
-      "model": "GPT-5.6 Luna",
-      "vendor": "OpenAI",
-      "score": 2.5,
+      "model": "Luna 6",
+      "vendor": "",
+      "score": 2.7,
       "rank": 21,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Luna 5.6",
+      "vendor": "",
+      "score": 2.5,
+      "rank": 22,
       "extra": {
         "effort": "xhigh"
       }
     },
     {
       "model": "Kimi K3.1 Pro",
-      "vendor": "Moonshot AI",
+      "vendor": "",
       "score": 2.5,
-      "rank": 22,
+      "rank": 23,
       "extra": {
         "effort": "max"
       }
     },
     {
       "model": "Kimi K3.1 Pro",
-      "vendor": "Moonshot AI",
+      "vendor": "",
       "score": 2.2,
-      "rank": 23,
+      "rank": 24,
       "extra": {
         "effort": "high"
       }
     },
     {
-      "model": "Claude Haiku 5.5",
-      "vendor": "Anthropic",
-      "score": 1.7,
-      "rank": 24,
-      "extra": {
-        "effort": "max"
-      }
-    },
-    {
-      "model": "DeepSeek V4.1 Flash",
-      "vendor": "DeepSeek",
-      "score": 1.6,
+      "model": "Muse Spark 1.3",
+      "vendor": "",
+      "score": 1.8,
       "rank": 25,
       "extra": {
         "effort": "max"
       }
     },
     {
-      "model": "GPT-5.6 Terra",
-      "vendor": "OpenAI",
-      "score": 1.5,
+      "model": "Claude Haiku 5.5",
+      "vendor": "",
+      "score": 1.7,
       "rank": 26,
-      "extra": {
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GPT-5.6 Luna",
-      "vendor": "OpenAI",
-      "score": 1.4,
-      "rank": 27,
-      "extra": {
-        "effort": "high"
-      }
-    },
-    {
-      "model": "Claude Opus 5",
-      "vendor": "Anthropic",
-      "score": 1.3,
-      "rank": 28,
-      "extra": {
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GLM 5.3",
-      "vendor": "Z.ai",
-      "score": 1.0,
-      "rank": 29,
-      "extra": {
-        "effort": "high"
-      }
-    },
-    {
-      "model": "GLM 5.3",
-      "vendor": "Z.ai",
-      "score": 0.9,
-      "rank": 30,
       "extra": {
         "effort": "max"
       }
     },
     {
       "model": "DeepSeek V4.1 Flash",
-      "vendor": "DeepSeek",
-      "score": 0.9,
+      "vendor": "",
+      "score": 1.6,
+      "rank": 27,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Terra 5.6",
+      "vendor": "",
+      "score": 1.5,
+      "rank": 28,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "Luna 5.6",
+      "vendor": "",
+      "score": 1.4,
+      "rank": 29,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "Claude Opus 5",
+      "vendor": "",
+      "score": 1.3,
+      "rank": 30,
+      "extra": {
+        "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GLM 5.3",
+      "vendor": "",
+      "score": 1.0,
       "rank": 31,
       "extra": {
         "effort": "high"
       }
     },
     {
-      "model": "GLM 5.3 Flash",
-      "vendor": "Z.ai",
-      "score": 0.7,
+      "model": "GLM 5.3",
+      "vendor": "",
+      "score": 0.9,
       "rank": 32,
       "extra": {
         "effort": "max"
       }
     },
     {
-      "model": "MiniMax M3.1 Flash",
-      "vendor": "MiniMax",
-      "score": 0.7,
+      "model": "DeepSeek V4.1 Flash",
+      "vendor": "",
+      "score": 0.9,
       "rank": 33,
+      "extra": {
+        "effort": "high"
+      }
+    },
+    {
+      "model": "GLM 5.3 Flash",
+      "vendor": "",
+      "score": 0.7,
+      "rank": 34,
+      "extra": {
+        "effort": "max"
+      }
+    },
+    {
+      "model": "MiniMax M3.1 Flash",
+      "vendor": "",
+      "score": 0.7,
+      "rank": 35,
       "extra": {
         "effort": "max"
       }
     },
     {
       "model": "GLM 5.3 Flash",
-      "vendor": "Z.ai",
+      "vendor": "",
       "score": 0.6,
-      "rank": 34,
+      "rank": 36,
       "extra": {
         "effort": "high"
       }
     },
     {
       "model": "Kimi K3",
-      "vendor": "Moonshot AI",
+      "vendor": "",
       "score": 0.6,
-      "rank": 35,
+      "rank": 37,
       "extra": {}
     },
     {
-      "model": "GPT-5.6 Luna",
-      "vendor": "OpenAI",
+      "model": "Luna 5.6",
+      "vendor": "",
       "score": 0.5,
-      "rank": 36,
+      "rank": 38,
       "extra": {}
     },
     {
       "model": "GPT-5.4 Mini",
-      "vendor": "OpenAI",
+      "vendor": "",
       "score": 0.5,
-      "rank": 37,
+      "rank": 39,
       "extra": {
         "effort": "high"
       }
     },
     {
       "model": "GPT-5.4 Mini",
-      "vendor": "OpenAI",
+      "vendor": "",
       "score": 0.2,
-      "rank": 38,
+      "rank": 40,
       "extra": {}
     },
     {
       "model": "Gemini 3.5 Flash Lite",
-      "vendor": "Google",
+      "vendor": "",
       "score": 0.1,
-      "rank": 39,
+      "rank": 41,
       "extra": {}
     }
   ]
