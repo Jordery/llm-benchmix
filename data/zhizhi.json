@@ -2,7 +2,7 @@
   "id": "zhizhi",
   "name": "致知｜llm2014 智力长期追踪",
   "source_url": "https://llm2014.github.io/llm_benchmark/",
-  "fetched_at": "2027-01-01T01:18:26Z",
+  "fetched_at": "2027-01-02T01:08:16Z",
   "status": "ok",
   "models": [
     {
@@ -86,11 +86,11 @@
     {
       "model": "GPT-6 Astra",
       "vendor": "",
-      "score": 79.18,
+      "score": 76.86,
       "rank": 7,
       "extra": {
         "agentic": null,
-        "logic": 79.18,
+        "logic": 76.86,
         "observed": null,
         "total_tasks": null,
         "effort": "xhigh"
@@ -99,11 +99,11 @@
     {
       "model": "Gemini 4 Helium",
       "vendor": "",
-      "score": 74.65,
+      "score": 73.65,
       "rank": 8,
       "extra": {
         "agentic": 82.49,
-        "logic": 62.9,
+        "logic": 60.4,
         "observed": 7,
         "total_tasks": 10,
         "effort": "xhigh"
@@ -123,36 +123,10 @@
       }
     },
     {
-      "model": "Kimi K3.2 Flash",
-      "vendor": "",
-      "score": 68.32,
-      "rank": 10,
-      "extra": {
-        "agentic": 83.53,
-        "logic": 45.5,
-        "observed": 8,
-        "total_tasks": 10,
-        "effort": "max"
-      }
-    },
-    {
-      "model": "GPT-6.2 Sol",
-      "vendor": "",
-      "score": 68.28,
-      "rank": 11,
-      "extra": {
-        "agentic": null,
-        "logic": 68.28,
-        "observed": null,
-        "total_tasks": null,
-        "effort": "xhigh"
-      }
-    },
-    {
       "model": "DeepSeek V4.1 Flash 1214",
       "vendor": "",
       "score": 67.75,
-      "rank": 12,
+      "rank": 10,
       "extra": {
         "agentic": 73.53,
         "logic": 59.07,
@@ -162,13 +136,26 @@
       }
     },
     {
-      "model": "Claude Opus 5.5",
+      "model": "Kimi K3.2 Flash",
       "vendor": "",
-      "score": 62.6,
-      "rank": 13,
+      "score": 67.03,
+      "rank": 11,
+      "extra": {
+        "agentic": 83.53,
+        "logic": 42.29,
+        "observed": 8,
+        "total_tasks": 10,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "GPT-6.2 Sol",
+      "vendor": "",
+      "score": 65.6,
+      "rank": 12,
       "extra": {
         "agentic": null,
-        "logic": 62.6,
+        "logic": 65.6,
         "observed": null,
         "total_tasks": null,
         "effort": "xhigh"
@@ -177,24 +164,37 @@
     {
       "model": "Gemini 4 Carbon",
       "vendor": "",
-      "score": 61.51,
-      "rank": 14,
+      "score": 59.9,
+      "rank": 13,
       "extra": {
         "agentic": null,
-        "logic": 61.51,
+        "logic": 59.9,
         "observed": null,
         "total_tasks": null,
         "effort": "high"
       }
     },
     {
+      "model": "Claude Opus 5.5",
+      "vendor": "",
+      "score": 59.57,
+      "rank": 14,
+      "extra": {
+        "agentic": null,
+        "logic": 59.57,
+        "observed": null,
+        "total_tasks": null,
+        "effort": "xhigh"
+      }
+    },
+    {
       "model": "MiniMax M4",
       "vendor": "",
-      "score": 59.22,
+      "score": 58.22,
       "rank": 15,
       "extra": {
         "agentic": 68.64,
-        "logic": 45.08,
+        "logic": 42.58,
         "observed": 10,
         "total_tasks": 10,
         "effort": "max"
@@ -203,11 +203,11 @@
     {
       "model": "Claude Fable 5.1",
       "vendor": "",
-      "score": 55.38,
+      "score": 55.2,
       "rank": 16,
       "extra": {
         "agentic": null,
-        "logic": 55.38,
+        "logic": 55.2,
         "observed": null,
         "total_tasks": null,
         "effort": "xhigh"
@@ -216,11 +216,11 @@
     {
       "model": "Hy4",
       "vendor": "",
-      "score": 55.0,
+      "score": 53.57,
       "rank": 17,
       "extra": {
         "agentic": 62.53,
-        "logic": 43.7,
+        "logic": 40.13,
         "observed": 10,
         "total_tasks": 10,
         "effort": "high"
@@ -242,11 +242,11 @@
     {
       "model": "Kimi K3.1 Pro",
       "vendor": "",
-      "score": 51.61,
+      "score": 50.54,
       "rank": 19,
       "extra": {
         "agentic": 53.99,
-        "logic": 48.05,
+        "logic": 45.37,
         "observed": 8,
         "total_tasks": 10,
         "effort": "max"
@@ -255,64 +255,51 @@
     {
       "model": "Qwen4 Max",
       "vendor": "",
-      "score": 49.83,
+      "score": 48.97,
       "rank": 20,
       "extra": {
         "agentic": 52.4,
-        "logic": 45.96,
+        "logic": 43.82,
         "observed": 7,
         "total_tasks": 10,
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "Muse Wonder 1.0",
-      "vendor": "",
-      "score": 48.99,
-      "rank": 21,
-      "extra": {
-        "agentic": null,
-        "logic": 48.99,
-        "observed": null,
-        "total_tasks": null,
         "effort": "xhigh"
       }
     },
     {
       "model": "Hy4.1 flash",
       "vendor": "",
-      "score": 46.87,
-      "rank": 22,
+      "score": 45.45,
+      "rank": 21,
       "extra": {
         "agentic": 51.26,
-        "logic": 40.3,
+        "logic": 36.73,
         "observed": 5,
         "total_tasks": 10,
         "effort": "high"
       }
     },
     {
-      "model": "GLM 5.4",
+      "model": "Muse Wonder 1.0",
       "vendor": "",
-      "score": 46.39,
-      "rank": 23,
+      "score": 45.42,
+      "rank": 22,
       "extra": {
-        "agentic": 52.4,
-        "logic": 37.37,
-        "observed": 7,
-        "total_tasks": 10,
-        "effort": "max"
+        "agentic": null,
+        "logic": 45.42,
+        "observed": null,
+        "total_tasks": null,
+        "effort": "xhigh"
       }
     },
     {
-      "model": "Muse Ember 1.1",
+      "model": "GLM 5.4",
       "vendor": "",
-      "score": 44.57,
-      "rank": 24,
+      "score": 45.1,
+      "rank": 23,
       "extra": {
-        "agentic": 44.35,
-        "logic": 44.91,
-        "observed": 4,
+        "agentic": 52.4,
+        "logic": 34.15,
+        "observed": 7,
         "total_tasks": 10,
         "effort": "max"
       }
@@ -320,11 +307,24 @@
     {
       "model": "Coze 2.2 turbo",
       "vendor": "",
-      "score": 44.36,
+      "score": 43.28,
+      "rank": 24,
+      "extra": {
+        "agentic": 44.35,
+        "logic": 41.69,
+        "observed": 4,
+        "total_tasks": 10,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Muse Ember 1.1",
+      "vendor": "",
+      "score": 43.28,
       "rank": 25,
       "extra": {
         "agentic": 44.35,
-        "logic": 44.37,
+        "logic": 41.69,
         "observed": 4,
         "total_tasks": 10,
         "effort": "max"
@@ -333,11 +333,11 @@
     {
       "model": "Mistral 5 Flash",
       "vendor": "",
-      "score": 41.06,
+      "score": 39.98,
       "rank": 26,
       "extra": {
         "agentic": 42.37,
-        "logic": 39.09,
+        "logic": 36.41,
         "observed": 5,
         "total_tasks": 10,
         "effort": "max"
@@ -346,24 +346,11 @@
     {
       "model": "Claude Sonnet 5.5",
       "vendor": "",
-      "score": 39.6,
+      "score": 36.79,
       "rank": 27,
       "extra": {
         "agentic": null,
-        "logic": 39.6,
-        "observed": null,
-        "total_tasks": null,
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "Grok 4.7",
-      "vendor": "",
-      "score": 38.68,
-      "rank": 28,
-      "extra": {
-        "agentic": null,
-        "logic": 38.68,
+        "logic": 36.79,
         "observed": null,
         "total_tasks": null,
         "effort": "xhigh"
@@ -372,47 +359,8 @@
     {
       "model": "MiniMax M3.1 Flash",
       "vendor": "",
-      "score": 38.65,
-      "rank": 29,
-      "extra": {
-        "agentic": null,
-        "logic": 38.65,
-        "observed": null,
-        "total_tasks": null,
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Amazon Ergo 1.0",
-      "vendor": "",
-      "score": 36.87,
-      "rank": 30,
-      "extra": {
-        "agentic": null,
-        "logic": 36.87,
-        "observed": null,
-        "total_tasks": null,
-        "effort": "max"
-      }
-    },
-    {
-      "model": "Step 5",
-      "vendor": "",
-      "score": 36.46,
-      "rank": 31,
-      "extra": {
-        "agentic": 38.4,
-        "logic": 33.56,
-        "observed": 6,
-        "total_tasks": 10,
-        "effort": "max"
-      }
-    },
-    {
-      "model": "DeepSeek V4 Pro 0813",
-      "vendor": "",
       "score": 35.97,
-      "rank": 32,
+      "rank": 28,
       "extra": {
         "agentic": null,
         "logic": 35.97,
@@ -422,55 +370,107 @@
       }
     },
     {
+      "model": "Step 5",
+      "vendor": "",
+      "score": 35.53,
+      "rank": 29,
+      "extra": {
+        "agentic": 38.4,
+        "logic": 31.23,
+        "observed": 6,
+        "total_tasks": 10,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Grok 4.7",
+      "vendor": "",
+      "score": 35.11,
+      "rank": 30,
+      "extra": {
+        "agentic": null,
+        "logic": 35.11,
+        "observed": null,
+        "total_tasks": null,
+        "effort": "xhigh"
+      }
+    },
+    {
       "model": "Seed 2.2 Turbo",
       "vendor": "",
-      "score": 34.39,
-      "rank": 33,
+      "score": 33.46,
+      "rank": 31,
       "extra": {
         "agentic": 33.24,
-        "logic": 36.13,
+        "logic": 33.8,
         "observed": 4,
         "total_tasks": 10,
         "effort": "max"
       }
     },
     {
-      "model": "Qwen3.8 Flash",
+      "model": "Amazon Ergo 1.0",
       "vendor": "",
-      "score": 29.85,
-      "rank": 34,
+      "score": 33.3,
+      "rank": 32,
       "extra": {
         "agentic": null,
-        "logic": 29.85,
-        "observed": null,
-        "total_tasks": null,
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "GLM 5.3 Flash",
-      "vendor": "",
-      "score": 28.58,
-      "rank": 35,
-      "extra": {
-        "agentic": null,
-        "logic": 28.58,
+        "logic": 33.3,
         "observed": null,
         "total_tasks": null,
         "effort": "max"
       }
     },
     {
+      "model": "DeepSeek V4 Pro 0813",
+      "vendor": "",
+      "score": 32.4,
+      "rank": 33,
+      "extra": {
+        "agentic": null,
+        "logic": 32.4,
+        "observed": null,
+        "total_tasks": null,
+        "effort": "max"
+      }
+    },
+    {
+      "model": "Qwen3.8 Flash",
+      "vendor": "",
+      "score": 29.36,
+      "rank": 34,
+      "extra": {
+        "agentic": null,
+        "logic": 29.36,
+        "observed": null,
+        "total_tasks": null,
+        "effort": "xhigh"
+      }
+    },
+    {
       "model": "Claude Haiku 5.5",
       "vendor": "",
-      "score": 25.34,
-      "rank": 36,
+      "score": 25.28,
+      "rank": 35,
       "extra": {
         "agentic": 25.99,
-        "logic": 24.37,
+        "logic": 24.23,
         "observed": 3,
         "total_tasks": 10,
         "effort": "xhigh"
+      }
+    },
+    {
+      "model": "GLM 5.3 Flash",
+      "vendor": "",
+      "score": 25.01,
+      "rank": 36,
+      "extra": {
+        "agentic": null,
+        "logic": 25.01,
+        "observed": null,
+        "total_tasks": null,
+        "effort": "max"
       }
     },
     {
@@ -489,37 +489,24 @@
     {
       "model": "Spark X2.6",
       "vendor": "",
-      "score": 22.24,
+      "score": 18.67,
       "rank": 38,
       "extra": {
         "agentic": null,
-        "logic": 22.24,
+        "logic": 18.67,
         "observed": null,
         "total_tasks": null,
         "effort": null
       }
     },
     {
-      "model": "Ling 3.1 flash",
+      "model": "Qwen3.8 27B",
       "vendor": "",
-      "score": 22.15,
+      "score": 17.36,
       "rank": 39,
       "extra": {
         "agentic": null,
-        "logic": 22.15,
-        "observed": null,
-        "total_tasks": null,
-        "effort": "xhigh"
-      }
-    },
-    {
-      "model": "Qwen3.8 27B",
-      "vendor": "",
-      "score": 20.93,
-      "rank": 40,
-      "extra": {
-        "agentic": null,
-        "logic": 20.93,
+        "logic": 17.36,
         "observed": null,
         "total_tasks": null,
         "effort": "xhigh"
@@ -528,11 +515,11 @@
     {
       "model": "ERNIE 5.5 Flash Preview",
       "vendor": "",
-      "score": 19.09,
-      "rank": 41,
+      "score": 16.77,
+      "rank": 40,
       "extra": {
         "agentic": null,
-        "logic": 19.09,
+        "logic": 16.77,
         "observed": null,
         "total_tasks": null,
         "effort": "max"
@@ -541,11 +528,11 @@
     {
       "model": "GPT-6 Luna",
       "vendor": "",
-      "score": 18.81,
-      "rank": 42,
+      "score": 15.23,
+      "rank": 41,
       "extra": {
         "agentic": null,
-        "logic": 18.81,
+        "logic": 15.23,
         "observed": null,
         "total_tasks": null,
         "effort": "xhigh"
@@ -554,11 +541,11 @@
     {
       "model": "openPangu 2.1 Pro",
       "vendor": "",
-      "score": 5.24,
-      "rank": 43,
+      "score": 4.12,
+      "rank": 42,
       "extra": {
         "agentic": null,
-        "logic": 5.24,
+        "logic": 4.12,
         "observed": null,
         "total_tasks": null,
         "effort": null
@@ -567,11 +554,11 @@
     {
       "model": "LongCat 2.6 Flash Preview",
       "vendor": "",
-      "score": 3.8,
-      "rank": 44,
+      "score": 1.79,
+      "rank": 43,
       "extra": {
         "agentic": null,
-        "logic": 3.8,
+        "logic": 1.79,
         "observed": null,
         "total_tasks": null,
         "effort": "max"
